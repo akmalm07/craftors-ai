@@ -229,6 +229,9 @@ def edit(spec, operations):
                 part.dependencies = [key for key in part.dependencies if key != affected.id]
             product.graph.connections = [wire for wire in product.graph.connections
                                          if affected.id not in (wire.component_a, wire.component_b)]
+        elif tool in {"apply_boolean_operation", "replace_feature", "delete_feature"} and affected and                 affected.shape in {"device_case", "device"}:
+            raise ValueError("A fitted case is defined by its case parameters. Use set_case_parameters, "
+                             "for example a larger bumper or wall, instead of adding solid features.")
         elif tool == "apply_boolean_operation":
             if not affected or not op.feature or affected.shape == "import":
                 raise ValueError("Choose a modeled part and a boolean feature.")

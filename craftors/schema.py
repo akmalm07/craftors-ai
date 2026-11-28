@@ -120,6 +120,8 @@ class Component(Model):
             from .devices import device
             if not self.case:
                 raise ValueError("A device case needs case parameters with a device_id.")
+            if self.features:
+                raise ValueError("A fitted case is defined by its case parameters, not solid features.")
             device(self.case.device_id)
             if self.shape == "device" and self.printable:
                 raise ValueError("A reference device is not printable.")

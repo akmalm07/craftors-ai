@@ -71,7 +71,7 @@ def is_cancelled(job_id):
         return not job or job.status == "cancelled"
 
 
-async def bounded(coroutine, timeout, job_id=None):
+async def bounded(coroutine, timeout, job_id=None, message="The operation timed out. Simplify the design and try again."):
     task = asyncio.create_task(coroutine)
     started = time.monotonic()
     try:
@@ -82,7 +82,7 @@ async def bounded(coroutine, timeout, job_id=None):
             if job_id and is_cancelled(job_id):
                 raise Cancelled
             if time.monotonic() - started > timeout:
-                raise ValueError("The operation timed out. Simplify the design and try again.")
+                raise ValueError(message)
         return task.result()
     finally:
         if not task.done():

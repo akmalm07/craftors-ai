@@ -391,3 +391,53 @@ def test_contradictory_ai_tests_are_dropped_individually():
         {"id": "worse", "kind": "run_python", "title": "Not a test"},
     ]})
     assert [row.id for row in plan.tests] == ["good"]
+
+
+def test_solid_features_cannot_be_added_to_a_fitted_case():
+    from craftors.designs import edit
+    spec = device_case(CaseSpec(device_id="iphone-18-pro"))
+    with pytest.raises(ValueError, match="set_case_parameters"):
+        edit(spec, [Operation(tool="apply_boolean_operation", component_id="case",
+                              feature={"operation": "box", "dimensions": [5, 5, 5]})])
+    with pytest.raises(ValueError, match="not solid features"):
+        Component(id="case", name="Case", shape="device_case", case=CaseSpec(device_id="iphone-18-pro"),
+                  features=[{"operation": "box"}])
+
+
+def test_invalid_ai_repairs_fall_back_to_the_last_good_candidate(client, monkeypatch):
+    from craftors.engineering_types import EngineeringPlan
+
+    async def provider(context, *_args, planning=False, stage=None):
+        if planning:
+            return EngineeringPlan(summary="Case", intent="build", subsystems=["mechanical"],
+                                   target_device="iPhone 18 Pro"), "openai", "f", {}
+        if stage == "tests":
+            return VerificationPlan(summary="None"), "openai", "f", {}
+        if "failed_tests" in context or "error" in context:
+            # Every repair is unusable: a solid feature on the fitted case.
+            return Decision(message="Add ribs.", operations=[Operation(
+                tool="apply_boolean_operation", component_id="case",
+                feature={"operation": "box", "dimensions": [5, 5, 5]})]), "openai", "f", {}
+        return Decision(message="Case.", operations=[Operation(
+            tool="create_device_case", case=CaseUpdate(device_id="iphone-18-pro"))]), "openai", "f", {}
+
+    monkeypatch.setattr("craftors.agent.generate", provider)
+    path, job, revision = case_revision(client, "Make an iPhone 18 Pro case")
+    summary = assert_verified_case(client, path, revision)
+    assert revision["operations"][-1]["tool"] == "set_case_parameters"
+    assert len(summary["iterations"]) >= 2
+
+
+def test_wall_minimum_can_target_one_case_dimension(tmp_path):
+    spec = device_case(CaseSpec(device_id="iphone-18-pro", bumper=2.6))
+    tests = [VerificationTest(id="rugged-bumper", kind="wall_minimum", title="Bumper", component_id="case",
+                              feature="bumper", minimum=3.5),
+             VerificationTest(id="rugged-wall", kind="wall_minimum", title="Wall", component_id="case",
+                              feature="wall", minimum=2.0)]
+    rows = results(compile_case(tmp_path / "a", spec, tests))
+    assert rows["rugged-bumper"]["status"] == rows["rugged-wall"]["status"] == "FAIL"
+    case, _, _ = auto_repair(spec, list(rows.values()))
+    assert case.bumper >= 3.5 and case.wall >= 2.0 and case.back == spec.graph.components[0].case.back
+    spec.graph.components[0].case = case
+    rows = results(compile_case(tmp_path / "b", ProductSpec.model_validate(spec.model_dump()), tests))
+    assert rows["rugged-bumper"]["status"] == rows["rugged-wall"]["status"] == "PASS"

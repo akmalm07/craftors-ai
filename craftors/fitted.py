@@ -11,6 +11,7 @@ from .devices import device
 from .verification import MATERIALS
 
 VERTICAL_GAP_MIN = 0.1
+WALLS = {"wall", "back", "lip_thickness", "bumper"}  # Case dimensions a wall_minimum test may name.
 MIN_BRIDGE = 2.0  # Openings closer than this are merged. Thinner wall bridges tear and print poorly.
 
 
@@ -365,14 +366,17 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
     if kind == "wall_minimum":
         part = subject
         minimum = test.minimum if test.minimum is not None else 1.0
-        if part and part.shape == "device_case":
+        if part and part.shape == "device_case" and test.feature in WALLS:
+            nominal = getattr(part.case, test.feature)
+        elif part and part.shape == "device_case":
             nominal = min(part.case.wall, part.case.back, part.case.lip_thickness)
         else:
             nominal = next((p.value for p in spec.parameters if p.key == "wall"), None)
         if nominal is None:
             return result(test, "UNKNOWN", "No nominal wall parameter is available for this part.")
         return result(test, "PASS" if nominal >= minimum - 1e-6 else "FAIL",
-                      f"Thinnest nominal wall is {nominal:g} mm.", nominal, f">= {minimum:g}", "mm",
+                      (f"Nominal {test.feature.replace('_', ' ')} is {nominal:g} mm." if test.feature in WALLS
+                       else f"Thinnest nominal wall is {nominal:g} mm."), nominal, f">= {minimum:g}", "mm",
                       "Nominal design parameters. Local thinning at fillets and cutouts is not measured.")
     if kind == "watertight":
         part = subject

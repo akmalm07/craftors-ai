@@ -97,10 +97,12 @@ def auto_repair(spec, results, lock_material=False):
 
     handled = set()
     for row in results:
-        if row["status"] != "FAIL" or (row["kind"], row["kind"] == "fit_clearance" and bool(row.get("feature"))) in handled:
+        key = (row["kind"], row.get("feature") if row["kind"] == "wall_minimum" else
+               row["kind"] == "fit_clearance" and bool(row.get("feature")))
+        if row["status"] != "FAIL" or key in handled:
             continue
         kind = row["kind"]
-        handled.add((kind, kind == "fit_clearance" and bool(row.get("feature"))))
+        handled.add(key)
         if kind == "drop_energy" and MATERIALS.get(material, {}).get("strain", 0) < 0.1 and not lock_material:
             material = "TPU"
             notes.append("Switched to TPU because rigid plastics cannot absorb the drop energy elastically.")
@@ -148,9 +150,12 @@ def auto_repair(spec, results, lock_material=False):
             values["lip"] = bounded("lip", max(values["lip"], 0.8))
             notes.append(f"Set the screen lip to {values['lip']:g} mm.")
         elif kind == "wall_minimum":
-            for name in ("wall", "back", "lip_thickness"):
-                values[name] = bounded(name, max(values[name], 1.2))
-            notes.append("Raised thin walls to 1.2 mm.")
+            minimum = max(row.get("minimum") or 1.0, 1.0)
+            names = [row["feature"]] if row.get("feature") in {"wall", "back", "lip_thickness", "bumper"} else [
+                "wall", "back", "lip_thickness"]
+            for name in names:
+                values[name] = bounded(name, max(values[name], minimum + 0.05))
+            notes.append(f"Raised the {', '.join(n.replace('_', ' ') for n in names)} to at least {minimum:g} mm.")
         elif kind == "mass_limit":
             values["bumper"] = bounded("bumper", values["bumper"] * 0.8)
             values["wall"] = bounded("wall", max(1.2, values["wall"] * 0.9))

@@ -26,6 +26,9 @@ from .verification import auto_repair, failing, merge, readiness
 
 MAX_COMPILES = 5
 MAX_AI_REPAIRS = 3
+# A provider call may include one schema-repair retry, so its budget covers two model responses.
+PROVIDER_TIMEOUT = 150
+PROVIDER_LATE = "The AI provider did not respond in time. Retry the request."
 MATERIAL_WORDS = r"\b(?:pla|petg|abs|tpu|pa12|nylon|resin|aluminum|aluminium|steel)\b"
 
 
@@ -64,6 +67,7 @@ class State(TypedDict, total=False):
     iterations: list
     repair_notes: list
     pending_approval: dict | None
+    good: dict | None
     error: str | None
     outcome: str
 
@@ -125,7 +129,7 @@ async def understand(state):
         plan = EngineeringPlan.model_validate(saved["plan"])
     else:
         plan, name, model, usage = await hooks.bounded(agent.generate(
-            context, settings.get("provider"), req.model or settings.get("model"), planning=True), 70, job.id)
+            context, settings.get("provider"), req.model or settings.get("model"), planning=True), PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
         agent.checkpoint(job.id, plan=plan.model_dump(mode="json"), usage=usage, provider=name, model=model)
     agent.plan_memory(job, job.project_id, plan)
     device_id, note = resolve_device(plan.target_device or "")
@@ -216,7 +220,16 @@ async def design(state):
         decision = reference
         agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage)
     else:
-        decision, name, model, extra = await hooks.bounded(agent.generate(state["context"], name, model), 70, job.id)
+        try:
+            decision, name, model, extra = await hooks.bounded(agent.generate(state["context"], name, model),
+                                                               PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
+        except ValueError as error:
+            if not (is_case_request(state) and not state["spec"].graph.components):
+                raise
+            # The device envelope fully defines a first fitted case, so a provider failure need not block it.
+            decision, extra = Decision(message=f"The AI design step failed ({str(error)[:160]}). Built the case "
+                                               "from the reviewed device envelope and default case values.",
+                                       operations=[case_operation(state)]), {}
         usage = add_usage(state, extra)
         decision = decision.model_copy(update={"operations": complete_case_ops(state, decision.operations)})
         blank = not state["spec"].graph.components
@@ -334,7 +347,7 @@ async def plan_tests(state):
                                              for s in state["sources"][:6]]}
             try:
                 plan, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"],
-                                                                       stage="tests"), 70, job.id)
+                                                                       stage="tests"), PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
                 ai_tests = plan.tests
                 usage = add_usage(state, extra)
                 records.append({"tool": "create_verification_plan", "result": {
@@ -384,8 +397,10 @@ async def verify(state):
     records.append({"tool": "run_verification_tests", "result": {
         key: report["verification"][key] for key in ("tests", "passed", "failed", "unverified", "ai_generated")}})
     agent.checkpoint(job.id, report=report, usage=state["usage"], tool_records=records)
+    good = {"ops": state["ops"], "result": result, "manifest": manifest, "report": report,
+            "answer": state.get("answer"), "decision": state.get("decision")}
     return {"report": report, "builds": builds, "iterations": report["verification"]["iterations"],
-            "tool_records": records, "tool_results": []}
+            "tool_records": records, "tool_results": [], "good": good}
 
 
 def summary(state, report):
@@ -427,7 +442,8 @@ async def repair(state):
     failures = failing(report) if report else []
     if error and (not provider_mode(state) or not state.get("plan") or state["compiles"] >= MAX_COMPILES
                   or state["ai_repairs"] >= MAX_AI_REPAIRS):
-        raise ValueError(error)
+        state = restore_good(state, error)
+        error, failures = None, failing(state["report"])
     if not error and not failures:
         return {}
     hooks.progress(job.id, "Repairing design", message=(error or "; ".join(
@@ -446,16 +462,17 @@ async def repair(state):
                            repair_instruction="Return the complete operation list for the original request, "
                                               "changed so every failed verification test passes.")
         try:
-            repaired, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"]), 70, job.id)
+            repaired, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"]), PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
             usage = add_usage(state, extra)
             candidate = composed(state["spec"], ops, complete_case_ops(state, list(repaired.operations)))
             if candidate and [op.model_dump() for op in candidate] != [op.model_dump() for op in ops]:
                 new_ops, answer = candidate, repaired.message
         except ValueError:
-            if error:
-                raise ValueError(error) from None
+            pass
     if new_ops is None and error:
-        raise ValueError(error)
+        # The AI could not produce a valid plan. Continue from the last compiled candidate instead of failing.
+        state = restore_good(state, error)
+        ops, answer = list(state["ops"]), state.get("answer")
     if new_ops is None:
         locked = bool(re.search(MATERIAL_WORDS, (state["req"].prompt or "").casefold()))
         fixed = auto_repair(state["result"], state["manifest"].get("verification", []), lock_material=locked)
@@ -474,6 +491,14 @@ async def repair(state):
     return {"ops": decision.operations, "decision": decision, "answer": decision.message, "usage": usage,
             "ai_repairs": state["ai_repairs"] + used_ai, "repair_notes": state.get("repair_notes", []),
             "error": None}
+
+
+def restore_good(state, error):
+    """Return to the last candidate that compiled and verified, or fail with the kernel error."""
+    good = state.get("good")
+    if not good or not can_repair(state):
+        raise ValueError(error)
+    return {**state, **good, "error": None}
 
 
 def composed(spec, previous, candidate):
