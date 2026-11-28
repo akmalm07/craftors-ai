@@ -248,3 +248,22 @@ test("Engineering validation · confirm requirements, check a manufacturer, and 
   await page.screenshot({path:"output/playwright/engineering-validation.png"});
 });
 
+
+test("Device case · build a verified iPhone 18 case instead of a box",async({page})=>{
+  await create(page,"iPhone 18 case");
+  await prompt(page,"Make an iPhone 18 case");
+  await expect(page.getByText(/has not published a base iPhone 18/).last()).toBeVisible();
+  await expect(page.getByRole("button",{name:/iPhone 18 Pro case/}).first()).toBeVisible();
+  await expect(page.getByRole("button",{name:/iPhone 18 Pro reference body/}).first()).toBeVisible();
+  const summary=page.getByTestId("verification-summary");
+  await expect(summary).toContainText(/Verification tests: (\d+) of \1 passed/);
+  await expect(summary).toContainText("Drop-test production samples");
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  const exported=page.waitForEvent("download");
+  await page.getByRole("link",{name:"STL",exact:true}).click();
+  const bytes=await readFile((await (await exported).path())!);
+  const ys=[];
+  for(let face=0;face<bytes.readUInt32LE(80);face++)for(let vertex=0;vertex<3;vertex++)ys.push(bytes.readFloatLE(100+50*face+12*vertex));
+  expect(Math.max(...ys)-Math.min(...ys)).toBeGreaterThan(150);
+  await page.screenshot({path:"output/playwright/device-case.png"});
+});

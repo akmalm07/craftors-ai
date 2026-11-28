@@ -15,3 +15,16 @@ Inspection, validation, clearance analysis, revision operations, and export are 
 
 See the provider documentation for [OpenAI tool calls](https://developers.openai.com/api/docs/guides/function-calling), [Anthropic tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview), and [Gemini function calling](https://ai.google.dev/gemini-api/docs/function-calling).
 
+## Engineering graph and AI-native verification
+
+Prompt jobs run through a LangGraph state graph in `craftors/pipeline.py`:
+
+`understand → research → design → apply → plan_tests → compile → verify → (repair → apply …) → finish | approve`
+
+- **understand** produces the structured engineering plan, including `target_device` for fitted accessories. Device names resolve against the reviewed registry in `craftors/devices.py`.
+- **research** searches the local reviewed corpus. With the OpenAI provider it also calls the Responses API `web_search` tool, falling back to `web_search_preview`. Citations are stored as untrusted `web` sources. Set `CRAFTORS_WEB_SEARCH=0` to disable it, or `OPENAI_WEB_SEARCH_MODEL` to use a different model. A failed or slow search never blocks a design.
+- **design** returns bounded operations. A case, cover or bumper for a registered device always comes from `create_device_case`. A primitive box answer is replaced, which fixes the earlier "rectangle instead of a case" behavior.
+- **plan_tests** asks the model for additional declarative tests through `create_verification_plan`. These tests are data, not code. Product defaults always run and cannot be removed or weakened. Individually invalid proposals, such as a minimum above its maximum, are dropped.
+- **compile / verify** run the CAD subprocess, which also executes every test against the compiled solids (`craftors/fitted.py`). Results become `TEST_*` findings and a `verification` summary in the report.
+- **repair** sends failed tests to the model. A change-only answer is composed onto the previous plan. If the model cannot produce an applicable plan, deterministic engineering rules (`verification.auto_repair`) continue from the last compiled candidate. An explicitly requested material is kept, and a conflict is reported rather than silently changed. The loop is bounded to five compiles and three AI repairs.
+- **approve**: edits to an existing design are verified and repaired first. Consent is then requested once for the final candidate, together with its verification summary.

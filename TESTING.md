@@ -40,3 +40,14 @@ The browser suite also renders the live CAD hero at desktop and phone sizes, tog
 
 Live OpenAI verification ran through the browser in AI provider mode. GPT-4.1 mini generated an 85 mm phone stand, then revised it to 105 mm through a follow-up prompt. The downloaded STL contained 716 triangles and measured 105 mm wide. The malformed-plan retry is covered by the deterministic HTTP fixture.
 
+
+## Device cases and AI verification (2026-11-28)
+
+- 78 pytest cases passed, including `tests/test_device_case.py`. It covers every registered device, defective-parameter detection, joint clearance repair, consent for case edits, invalid AI repairs, and the mocked provider path where the model answers with a box.
+- Nine Playwright tests passed against a native API and Next.js stack, including the new device-case scenario.
+- Live OpenAI runs (gpt-4.1-mini, web search on) through the API, worker and LangGraph pipeline:
+  - "Make an iPhone 18 case": 15–19 of 15–19 tests passed, 7–11 of them AI-generated, after 3–4 iterations.
+  - "Make it more rugged so it survives a 2 meter drop": 16–17 of 16–17 passed, including the AI's own 2 m drop test.
+  - iPhone 17 Pro and iPhone 18 Pro Max cases: all tests passed.
+  - "Slim iPhone 17 case in PETG under 25 g": PETG is kept as requested, and the report correctly states that the drop and mass requirements conflict for a rigid material.
+- Each live run found defects that were then fixed and covered by regression tests: zero-thickness bridges between adjacent openings, bumpers covering grilles, reduced clearance at opening corners, a reference body that did not follow the case parameters, a consent bypass for case edits, delta-only AI repairs, and contradictory AI test bounds.
