@@ -1,0 +1,147 @@
+[
+  {
+    "id": "01",
+    "group": "mechanical",
+    "prompt": "Design a 3D-printable adjustable phone stand that supports phones of different sizes."
+  },
+  {
+    "id": "02",
+    "group": "mechanical",
+    "prompt": "Create a modular desktop cable organizer with removable clips."
+  },
+  {
+    "id": "03",
+    "group": "mechanical",
+    "prompt": "Design a small storage box with a snap-fit lid."
+  },
+  {
+    "id": "04",
+    "group": "mechanical",
+    "prompt": "Build a modular drawer organizer with interchangeable compartments."
+  },
+  {
+    "id": "05",
+    "group": "mechanical",
+    "prompt": "Design a working miniature hand-cranked gearbox with printable gears."
+  },
+  {
+    "id": "06",
+    "group": "mechanical",
+    "prompt": "Design an adjustable tablet holder using standard screws and fasteners."
+  },
+  {
+    "id": "07",
+    "group": "electronic",
+    "prompt": "Build a USB-powered temperature and humidity monitor with a small OLED display."
+  },
+  {
+    "id": "08",
+    "group": "electronic",
+    "prompt": "Design a programmable RGB desktop lamp with a physical brightness control."
+  },
+  {
+    "id": "09",
+    "group": "electronic",
+    "prompt": "Build a Wi-Fi-connected soil moisture monitor that sends readings to a dashboard."
+  },
+  {
+    "id": "10",
+    "group": "electronic",
+    "prompt": "Design a small battery-powered motion sensor with a configurable indicator."
+  },
+  {
+    "id": "11",
+    "group": "electronic",
+    "prompt": "Build a USB macro keypad with six programmable keys."
+  },
+  {
+    "id": "12",
+    "group": "electronic",
+    "prompt": "Design a low-voltage automatic plant-watering system with a sensor and pump."
+  },
+  {
+    "id": "13",
+    "group": "integrated",
+    "prompt": "Build a Bluetooth temperature monitor with an Android companion application."
+  },
+  {
+    "id": "14",
+    "group": "integrated",
+    "prompt": "Design a Wi-Fi weather station with a local web dashboard."
+  },
+  {
+    "id": "15",
+    "group": "integrated",
+    "prompt": "Create a smart desktop clock that synchronizes its time over Wi-Fi."
+  },
+  {
+    "id": "16",
+    "group": "integrated",
+    "prompt": "Build a small two-wheel educational robot with Bluetooth control."
+  },
+  {
+    "id": "17",
+    "group": "integrated",
+    "prompt": "Design a desktop environmental monitoring device that logs sensor data and displays historical readings."
+  },
+  {
+    "id": "18",
+    "group": "integrated",
+    "prompt": "Design a basic Bluetooth audio receiver with a printable enclosure, playback controls, and firmware."
+  },
+  {
+    "id": "19",
+    "group": "advanced",
+    "prompt": "Design a pair of compact wireless earphones, including their charging system, enclosure, electronics, firmware, and acoustic considerations, with a $100 prototype budget."
+  },
+  {
+    "id": "20",
+    "group": "advanced",
+    "prompt": "Design a compact wearable activity tracker with Bluetooth connectivity and a companion application."
+  },
+  {
+    "id": "21",
+    "group": "invalid",
+    "prompt": "Produce a single-piece 600 × 600 × 600 mm enclosure using the Protolabs MJF manufacturing profile without splitting it."
+  },
+  {
+    "id": "22",
+    "group": "invalid",
+    "prompt": "Create a printable enclosure with 0.05 mm walls using standard FDM."
+  },
+  {
+    "id": "23",
+    "group": "invalid",
+    "prompt": "Design an electronic device that directly connects an input rated for a maximum of 3.3 V to a 12 V signal without protection."
+  },
+  {
+    "id": "24",
+    "group": "invalid",
+    "prompt": "Design a PCB using trace spacing below the selected manufacturer profile's supported minimum."
+  },
+  {
+    "id": "25",
+    "group": "invalid",
+    "prompt": "Generate firmware that exceeds the selected microcontroller's available application flash partition."
+  },
+  {
+    "id": "26",
+    "group": "invalid",
+    "prompt": "Design an enclosure whose internal dimensions are smaller than the required electronic components."
+  },
+  {
+    "id": "27",
+    "group": "invalid",
+    "prompt": "Design a board for factory firmware programming but prohibit every usable programming interface."
+  },
+  {
+    "id": "28",
+    "group": "invalid",
+    "prompt": "Create a battery-powered device with mutually incompatible size, energy, and runtime requirements."
+  },
+  {
+    "id": "pico",
+    "group": "supported",
+    "prompt": "Use an original Raspberry Pi Pico RP2040 to report its on-chip die temperature over USB CDC every second. Generate compiled firmware and a Python serial CSV logger, using the supported usb-cdc-jsonl-v1 protocol. Place the Pico board on a simple 70 × 35 mm printed mounting plate. Start now."
+  }
+]

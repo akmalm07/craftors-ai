@@ -1,0 +1,68 @@
+export type Vector = [number, number, number];
+export type MotionKeyframe = {seconds:number;offset:Vector;rotation:Vector};
+export type MotionStudy = {component_id:string;kind:"animation";keyframes:MotionKeyframe[]} |
+  {component_id:string;kind:"drop";height_mm:number;restitution:number};
+export type MotionPose = {part:string;offset:Vector;rotation:Vector;reach:number};
+export type Parameter = {key:string; label:string; value:number; minimum:number; maximum:number; step:number};
+export type Component = {id:string; name:string; shape:string; material:string; color?:string|null; dimensions:Vector; position:Vector;
+  rotation:Vector; catalog_id:string|null; dependencies:string[]; printable:boolean};
+export type Connection = {component_a:string; pin_a:string; component_b:string; pin_b:string};
+export type Design = {name:string; family:string; description:string; parameters:Parameter[]; requirements:string[];
+  assumptions:string[]; mounts:boolean; ventilation:boolean; connector_side:string;
+  graph:{components:Component[];connections:Connection[]};engineering?:{profile_id:string|null};motion_studies?:MotionStudy[]};
+export type Statistics = {bounds:Vector; bed_fit:boolean; volume_mm3:number|null; solid_mass_g:number|null;
+  material_g:number|null; overhang_pct:number; watertight:boolean; non_manifold_edges:number; open_edges:number;
+  triangles:number; tolerance_mm:number};
+export type Part = {id:string;name:string;position:Vector;rotation:Vector;color:string;formats:string[];
+  reused:boolean;stats:Statistics;world_bounds?:[Vector,Vector]};
+export type PreviewPart = Pick<Part,"id"|"name"|"position"|"rotation"|"color"|"world_bounds"> & {stats:Pick<Statistics,"bounds">;draftUrl?:string};
+export type Draft = {token:string;frames:{sequence:number;action:string;part:PreviewPart;removed:boolean}[]};
+export type Finding = {severity:string;message:string};
+export type EngineeringFinding = Finding & {id:string;code:string;status:string;category:string;component_id?:string;
+  actual?:unknown;expected?:unknown;unit?:string;source_url?:string;evidence?:string;manufacturer?:string;process?:string;suggested_fixes?:string[]};
+export type Requirement = {id:string;status:string;text:string;category:string;comparison:"eq"|"gte"|"lte";
+  parameter?:string|null;value?:string|number|null;source_message_id?:string|null};
+export type EngineeringReport = {status:string;findings:EngineeringFinding[];compatibility:{profile_id:string;status:string}[];
+  verified_revision_id?:string};
+export type BOM = {part:string;material:string;quantity:number;catalog_id:string|null;provenance:string};
+export type Summary = {id:string;parent_id:string|null;created_at:string;instruction:string;provider:string;
+  model:string|null;usage:Record<string,number>};
+export type Revision = Summary & {design:Design;manifest:{engine:string;components:Part[];exports:string[];
+  checks:Finding[];bom:BOM[];engineering_report?:EngineeringReport};operations:Operation[]};
+export type Project = {id:string;name:string;description:string;example:string|null;updated_at:string;head_id:string|null};
+export type Detail = Project & {revision:Revision|null;history:Summary[];
+  messages:{id:string;role:string;content:string}[];active_job:Job|null;latest_job?:Job|null};
+export type Catalog = {id:string;name:string;category:string;dimensions:Vector;pins:Record<string,number|null>;
+  mounting_points:[number,number][];connectors:{label:string;at:Vector}[];color:string;provenance:string};
+export type Approval = {id:string;summary?:string|null;parts:{id:string;name:string;changes:string[]}[];configuration:string[];added:string[]};
+export type Job = {id:string;status:"queued"|"running"|"awaiting_approval"|"completed"|"failed"|"cancelled";stage:string;error:string|null;
+  revision_id:string|null;events:{stage:string;status:string;message:string|null;at:string}[];report?:EngineeringReport|null;approval?:Approval|null;
+  draft?:Draft|null;plan_summary?:string|null};
+export type Operation = {tool:string;[key:string]:unknown};
+export type Account = {id:string;email:string|null;settings:Partial<Preferences>};
+export type Preferences = {provider:string;model:string|null;units:"mm"|"in";appearance:"graphite"|"high-contrast"};
+export type Session = {user:Account|null;providers:{name:string;model:string;configured:boolean}[];default_provider:string};
+export type PrintSettings = {orientation:Vector;bed:Vector;layer:number;infill:number;nozzle:number;wall:number;material:string};
+
+export async function api<T>(path:string, init?:RequestInit):Promise<T> {
+  const response=await fetch(`/api${path}`, {cache:"no-store",...init});
+  if (!response.ok) {
+    const json = await response.json().catch(()=>null);
+    const detail = json?.detail;
+    throw new Error(typeof detail==="string" ? detail : Array.isArray(detail)
+      ? detail.map((error:{msg:string})=>error.msg).join(" · ") : `Request failed (${response.status})`);
+  }
+  return response.json() as Promise<T>;
+}
+export const json=(data:unknown, method="POST"):RequestInit=>({
+  method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data),
+});
+export const asset=(project:string, revision:string, part:string, format:string, download=false)=>
+  `/api/projects/${project}/revisions/${revision}/assets/${part}/${format}${download?"?download=true":""}`;
+export const docs=(project:string, revision:string, format:"csv"|"json")=>
+  `/api/projects/${project}/revisions/${revision}/documentation/${format}`;
+export const guest=()=>api<Account>("/auth/guest",{method:"POST"});
+export const materials=["PLA","PETG","ABS","TPU","PA12","Resin","Stainless Steel","Aluminum"] as const;
+export const defaults:Preferences={provider:"openai",model:null,units:"mm",appearance:"graphite"};
+export const terminal=(status:Job["status"])=>status==="completed" || status==="failed" || status==="cancelled";
+

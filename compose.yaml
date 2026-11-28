@@ -1,0 +1,88 @@
+name: craftors
+
+x-backend: &backend
+  image: craftors-backend:local
+  pull_policy: never
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-craftors}:${POSTGRES_PASSWORD:-local-development}@db:5432/${POSTGRES_DB:-craftors}
+    CRAFTORS_DATA: /data
+    CRAFTORS_PUBLIC_ORIGIN: ${CRAFTORS_PUBLIC_ORIGIN:-http://localhost:3000}
+    CRAFTORS_ENV: ${CRAFTORS_ENV:-development}
+    CRAFTORS_AI_PROVIDER: ${CRAFTORS_AI_PROVIDER:-openai}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-6}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    COMPATIBLE_BASE_URL: ${COMPATIBLE_BASE_URL:-}
+    COMPATIBLE_API_KEY: ${COMPATIBLE_API_KEY:-}
+    COMPATIBLE_MODEL: ${COMPATIBLE_MODEL:-}
+    OPENAI_ALLOWED_MODELS: ${OPENAI_ALLOWED_MODELS:-}
+    ANTHROPIC_ALLOWED_MODELS: ${ANTHROPIC_ALLOWED_MODELS:-}
+    GEMINI_ALLOWED_MODELS: ${GEMINI_ALLOWED_MODELS:-}
+    COMPATIBLE_ALLOWED_MODELS: ${COMPATIBLE_ALLOWED_MODELS:-}
+    CRAFTORS_VERIFIED_PRICING: ${CRAFTORS_VERIFIED_PRICING:-}
+  volumes: [artifacts:/data]
+  mem_limit: 2g
+  pids_limit: 128
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-craftors}
+      POSTGRES_USER: ${POSTGRES_USER:-craftors}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-ec", "alembic upgrade head && python -m craftors.seed"]
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["uvicorn", "craftors.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  worker:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "-m", "craftors.runner"]
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    environment:
+      CRAFTORS_API_ORIGIN: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:${CRAFTORS_WEB_PORT:-3000}:3000"]
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  artifacts:
+

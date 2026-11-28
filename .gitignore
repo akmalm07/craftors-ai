@@ -1,0 +1,14 @@
+/.venv/
+/node_modules/
+/.next/
+/.impeccable/hook.cache.json
+/data/
+/output/
+/test-results/
+/playwright-report/
+.env
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+next-env.d.ts
+

@@ -1,0 +1,13 @@
+# Known limitations
+
+- The editable CAD vocabulary is bounded, with a subset of operations exposed in direct controls. Templates are the quickest path for the five included design families. The sketch system handles simple closed polygons and supports selected model operations without persistent topological face references.
+- Clearance warnings use bounding envelopes. They can report false positives and do not model harness routing, mechanical loads, assembly motion, or fastener thread strength. Catalog dimensions require comparison with your physical parts.
+- The hardware wiring validator checks nominal values and endpoint use. Detailed ERC, PCB design rules, official part library search, Gerber generation, and routing are outside this release.
+- Printability is geometric. The app reports topology, size, overhang area, and estimates and exports an oriented mesh. Slicing, toolpaths, G-code, exact print-time estimates, and arbitrary-solid wall thickness analysis are unavailable. The enclosure and organizer templates expose specified wall dimensions.
+- The browser supports placement gizmos, a fixed clipping plane, and point-to-point measurements on tessellated geometry. Camera views and visual sectioning are for inspection. The print plate previews model placement from bounding geometry, while the download uses the exact minimum of the oriented mesh.
+- Curved STEP imports have bounded upload and output sizes. Individual native parsers may reject advanced CAD constructs. DXF exports one detected upward planar face. Mesh-only work cannot export as a STEP assembly.
+- Provider requests stream structured arguments to the backend and progress events to the workspace. Chat prose appears when a response finishes. Tag-level model preferences, per-user credentials, and externally verified model pricing feeds are unavailable. Live OpenAI generation and revision have been verified. The other vendor adapters were contract-tested with deterministic events.
+- The filesystem store is shared by the API and worker. S3-compatible object storage, artifact garbage collection, distributed rate limiting, MFA, and email verification or recovery remain deployment work. Deleted projects immediately lose artifact access through the API. Disk reclamation requires offline administration.
+- Compose separates the application and worker and constrains containers. CAD subprocesses do not inherit provider credentials. A hardened, network-denied CAD sandbox and tenant resource quotas are needed before enabling public uploads.
+- No fabrication certification, sourcing, marketplace, payment, or fulfillment features are included.
+

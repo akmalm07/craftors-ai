@@ -1,0 +1,250 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+async function create(page:Page,name:string) {
+  await page.goto("/projects");
+  await page.getByRole("button",{name:"New project",exact:true}).click();
+  await page.getByRole("textbox",{name:"Project name"}).fill(name);
+  await page.getByRole("button",{name:"Create project",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"A blank assembly"})).toBeVisible();
+}
+
+async function prompt(page:Page,instruction:string) {
+  await page.getByLabel("Design mode").selectOption("local");
+  await page.getByRole("textbox",{name:"Message Craftors"}).fill(instruction);
+  await page.getByRole("button",{name:"Send message",exact:true}).click();
+  await expect(page.getByText(/CAD compiled and revision saved/).last()).toBeVisible();
+}
+
+test("A, D, E, F · Generate, edit, reject invalid input, restore and export",async({page})=>{
+  await create(page,"Acceptance phone stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Stand body",exact:true}).click();
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("80");
+  await page.getByLabel("Width",{exact:true}).fill("100");
+  await page.getByRole("button",{name:"Regenerate design"}).click();
+  await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Undo revision"})).toBeEnabled();
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  const modelDownload=page.waitForEvent("download");
+  await page.getByRole("link",{name:"STL",exact:true}).click();
+  const model=await readFile((await (await modelDownload).path())!);
+  const xs=[];
+  for(let face=0;face<model.readUInt32LE(80);face++)
+    for(let vertex=0;vertex<3;vertex++)xs.push(model.readFloatLE(96+50*face+12*vertex));
+  expect(Math.max(...xs)-Math.min(...xs)).toBeCloseTo(100,3);
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  await page.getByLabel("Width",{exact:true}).fill("5");
+  await page.getByRole("button",{name:"Regenerate design"}).click();
+  await expect(page.getByRole("alert").filter({hasText:"Width must be between"})).toBeVisible();
+  await page.getByRole("button",{name:"Dismiss error"}).click();
+  await page.getByRole("button",{name:"History",exact:true}).click();
+  await page.getByRole("button",{name:"Compare",exact:true}).first().click();
+  await expect(page.getByText("width: 80 → 100 mm")).toBeVisible();
+  await page.getByRole("button",{name:"Close comparison",exact:true}).last().click();
+  await page.getByRole("button",{name:"Restore",exact:true}).first().click();
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("80");
+
+  await page.getByRole("button",{name:"Print setup",exact:true}).click();
+  await expect(page.getByText("Watertight",{exact:true})).toBeVisible();
+  await page.getByLabel("Orientation (°) X",{exact:true}).fill("90");
+  await expect(page.getByText("Oriented size",{exact:true})).toBeVisible();
+  const exported=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export STL",exact:true}).click();
+  const download=await exported;
+  const bytes=await readFile((await download.path())!);
+  const triangles=bytes.readUInt32LE(80);
+  expect(triangles).toBeGreaterThan(10);
+  expect(bytes.length).toBe(84+triangles*50);
+  const z=[];
+  for(let face=0;face<triangles;face++)for(let vertex=0;vertex<3;vertex++)z.push(bytes.readFloatLE(104+50*face+12*vertex));
+  expect(Math.min(...z)).toBeCloseTo(0,4);
+  await page.screenshot({path:"output/playwright/print-desktop.png"});
+});
+
+test("B · Build Pi enclosure with reference hardware and download solid STEP",async({page})=>{
+  await create(page,"Acceptance Pi case");
+  await prompt(page,"Build a Raspberry Pi enclosure with mounting holes, ventilation, and a removable lid.");
+  await expect(page.getByRole("button",{name:"Raspberry Pi–style SBC",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Removable lid",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Exploded view",exact:true}).click();
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  const choice=page.getByLabel("Target",{exact:true});
+  await choice.selectOption("lid");
+  const event=page.waitForEvent("download");
+  await page.getByRole("link",{name:"STEP",exact:true}).click();
+  const download=await event;
+  const content=await readFile((await download.path())!,"utf8");
+  expect(content.startsWith("ISO-10303-21;")).toBeTruthy();
+  expect(content).toContain("MANIFOLD_SOLID_BREP");
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Housing base",exact:true}).click();
+  await expect(page.getByLabel("Width",{exact:true})).toBeVisible();
+  await page.waitForTimeout(750);
+  await page.screenshot({path:"output/playwright/builder-desktop.png"});
+});
+
+test("C · Place hardware, inspect clearance, and export BOM",async({page})=>{
+  await create(page,"Acceptance electronics");
+  await prompt(page,"Create a two-part electronics enclosure.");
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Wiring & BOM",exact:true}).click();
+  await page.getByRole("button",{name:"Li-ion pouch envelope Batteries",exact:true}).click();
+  await page.getByRole("button",{name:"Add to assembly"}).click();
+  await expect(page.getByRole("button",{name:"Add to assembly"})).toBeEnabled();
+  await page.getByRole("button",{name:"Environmental sensor module Sensors",exact:true}).click();
+  await page.getByRole("button",{name:"Add to assembly"}).click();
+  await expect(page.getByRole("button",{name:"Add to assembly"})).toBeEnabled();
+  await page.getByRole("button",{name:"Bill of materials",exact:true}).click();
+  await expect(page.getByRole("cell",{name:"Environmental sensor module"})).toBeVisible();
+  await expect(page.getByRole("cell",{name:"Li-ion pouch envelope"})).toBeVisible();
+  const download=page.waitForEvent("download");
+  await page.getByRole("link",{name:"BOM CSV"}).click();
+  expect(await readFile((await (await download).path())!,"utf8")).toContain("Li-ion pouch envelope");
+  await page.getByRole("button",{name:"Back to assembly",exact:true}).click();
+  await page.getByRole("button",{name:"Li-ion pouch envelope",exact:true}).click();
+  await page.getByLabel("Location (mm) X",{exact:true}).fill("75");
+  await page.getByRole("button",{name:"Apply placement"}).click();
+  await expect(page.getByText("Li-ion pouch envelope extends beyond",{exact:false})).toBeVisible();
+});
+
+test("Builder · share CAD and hardware, edit colors, attach parts, and play motion studies",async({page})=>{
+  await create(page,"Motion and color");
+  await prompt(page,"Design a desktop phone stand.");
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByLabel("Part color",{exact:true}).fill("#f3ad67");
+  await page.getByRole("button",{name:"Apply color",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Reset color",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Stand body",exact:true}).locator(".part-dot")).toHaveCSS("background-color","rgb(243, 173, 103)");
+  await page.getByRole("button",{name:"Add hardware",exact:true}).click();
+  await page.getByLabel("Catalog component",{exact:true}).selectOption("battery");
+  await page.getByRole("button",{name:"Place hardware",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Li-ion pouch envelope",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Attach Li-ion pouch envelope to AI context",exact:true}).click();
+  await expect(page.getByRole("button",{name:"AI",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("button",{name:"Remove Li-ion pouch envelope from AI context",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Motion",exact:true}).click();
+  await page.getByLabel("Study type",{exact:true}).selectOption("drop");
+  await expect(page.getByText(/First contact: Ground plane · 0.13 s · 1.25 m\/s/)).toBeVisible();
+  await page.getByRole("button",{name:"Save study",exact:true}).click();
+  const path=`/api/projects/${page.url().split("/").pop()}`;
+  await expect.poll(async()=>(await (await page.request.get(path)).json()).revision.design.motion_studies.length).toBe(1);
+  await expect(page.getByRole("button",{name:"Verify",exact:true})).toBeEnabled();
+  await expect(page.getByLabel("Study type",{exact:true})).toHaveValue("drop");
+  await page.getByRole("button",{name:"Play study",exact:true}).click();
+  await expect(page.getByLabel("Playback time",{exact:true})).not.toHaveText(/^0\.00 /);
+  await page.getByRole("button",{name:"Reset study",exact:true}).click();
+  await expect(page.getByLabel("Playback time",{exact:true})).toHaveText(/^0\.00 /);
+  await page.getByLabel("Study type",{exact:true}).selectOption("animation");
+  await page.getByLabel("Motion timeline",{exact:true}).fill("1");
+  await expect(page.getByLabel("Playback time",{exact:true})).toHaveText("1.00 / 2.00 s");
+  await page.screenshot({path:"output/playwright/motion-builder.png"});
+  await page.getByRole("button",{name:"Add keyframe",exact:true}).click();
+  await expect(page.getByLabel("Keyframe",{exact:true})).toHaveValue("2");
+  await page.getByRole("button",{name:"Verify",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Engineering validation"})).toBeVisible();
+  await expect(page.getByText("Checks complete",{exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole("button",{name:"Verify",exact:true})).toBeVisible();
+  await page.screenshot({path:"output/playwright/builder-mobile-teal.png"});
+});
+
+test("AI presents successive CAD frames in the viewport",async({page})=>{
+  await create(page,"Live CAD preview");
+  const modes=page.getByRole("navigation",{name:"Project workspaces"});
+  await expect(modes.getByRole("button")).toHaveText(["AI","Manual"]);
+  const meshes=new Set<string>();
+  page.on("response",response=>{
+    if(response.ok()&&response.url().includes("/drafts/")&&response.url().endsWith(".glb"))meshes.add(response.url());
+  });
+  await page.evaluate(()=>{
+    const history:string[]=[];
+    document.querySelector("main")?.setAttribute("data-preview-history","[]");
+    new MutationObserver(()=>{
+      const annotation=document.querySelector('[aria-label="Live draft"] strong')?.textContent;
+      if(annotation&&history.at(-1)!==annotation){
+        history.push(annotation);
+        document.querySelector("main")?.setAttribute("data-preview-history",JSON.stringify(history));
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true});
+  });
+  await page.getByLabel("Design mode").selectOption("local");
+  await page.getByRole("textbox",{name:"Message Craftors"}).fill("Build a two-part electronics enclosure.");
+  await page.getByRole("button",{name:"Send message",exact:true}).click();
+  const draft=page.getByRole("status",{name:"Live draft"});
+  await expect(page.getByRole("button",{name:"Verify",exact:true})).toBeEnabled();
+  await expect(draft).toHaveCount(0);
+  const history=JSON.parse(await page.locator("main").getAttribute("data-preview-history")??"[]");
+  expect(history.slice(0,2)).toEqual(["Added part · Housing base","Added part · Removable lid"]);
+  expect(meshes.size).toBeGreaterThanOrEqual(2);
+});
+
+test("Landing and mobile · render CAD, toggle assembly, and enter a project",async({page})=>{
+  await page.goto("/");
+  await expect(page.getByRole("heading",{level:1})).toHaveText(/Think it\.\s*Then build it\./);
+  await expect(page.getByRole("button",{name:"Exploded",exact:true})).toBeEnabled();
+  await expect(page.locator(".hero-scene canvas")).toBeVisible();
+  await page.waitForTimeout(900);
+  await page.screenshot({path:"output/playwright/landing-desktop.png"});
+  await page.getByRole("button",{name:"Exploded",exact:true}).click();
+  await page.getByRole("region",{name:/Interactive CAD model/}).first().press("ArrowRight");
+  await expect(page.getByRole("button",{name:"Assembled",exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Assembled",exact:true}).click();
+  await page.waitForTimeout(600);
+  await page.screenshot({path:"output/playwright/landing-mobile.png"});
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth",390);
+  await page.getByRole("link",{name:"Explore a real prototype"}).click();
+  await expect(page.getByText("Example project. Make a copy to edit its design.")).toBeVisible();
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.screenshot({path:"output/playwright/builder-mobile.png"});
+});
+
+test("Account · register a guest, save preferences, and sign back in",async({page})=>{
+  await page.goto("/settings");
+  await page.getByRole("button",{name:"Continue as guest"}).click();
+  await expect(page.getByText("Guest workspace started.",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Create account",exact:true}).click();
+  const email=`maker-${Date.now()}@example.test`;
+  await page.getByLabel("Email",{exact:true}).fill(email);
+  await page.getByLabel("Password",{exact:true}).fill("acceptance-password");
+  await page.getByRole("button",{name:"Create account",exact:true}).last().click();
+  await expect(page.getByText(email,{exact:true})).toBeVisible();
+  await page.getByLabel("Display units").selectOption("in");
+  await page.getByRole("button",{name:"Save preferences"}).click();
+  await expect(page.getByText("Preferences saved.",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Sign out"}).click();
+  await page.getByRole("button",{name:"Sign in",exact:true}).first().click();
+  await page.getByLabel("Password",{exact:true}).fill("acceptance-password");
+  await page.getByRole("button",{name:"Sign in",exact:true}).last().click();
+  await expect(page.getByText(email,{exact:true})).toBeVisible();
+  await expect(page.getByLabel("Display units")).toHaveValue("in");
+});
+
+test("Engineering validation · confirm requirements, check a manufacturer, and download a package", async ({page}) => {
+  await create(page, "Engineering validation");
+  const panel=page.getByRole("region", {name:"Engineering validation"});
+  await panel.getByText("Project requirements", {exact:true}).click();
+  await panel.getByRole("textbox", {name:"Requirement",exact:true}).fill("Prototype budget below $75");
+  await panel.getByRole("combobox", {name:"Requirement category"}).selectOption("budget");
+  await panel.getByRole("button", {name:"Confirm requirement",exact:true}).click();
+  await expect(panel.getByText("confirmed · Prototype budget below $75")).toBeVisible();
+  await panel.getByText("Project requirements", {exact:true}).click();
+  await prompt(page, "Design a phone stand.");
+  await panel.getByText("Manufacturer profile", {exact:true}).click();
+  await panel.getByRole("combobox", {name:"Manufacturer profile"}).selectOption("protolabs-mjf");
+  await panel.getByRole("button", {name:"Validate with profile"}).click();
+  await expect(panel.getByText("Needs revision", {exact:true})).toBeVisible();
+  const material=panel.getByText("The part material differs from the material covered by this profile.").first();
+  await material.click();
+  await expect(panel.getByRole("link", {name:"Official source"}).first())
+    .toHaveAttribute("href", "https://www.protolabs.com/help-center/basic-design-guidelines/");
+  const download=page.waitForEvent("download");
+  await panel.getByRole("link", {name:"Download prototype"}).click();
+  expect((await download).suggestedFilename()).toBe("craftors-prototype.zip");
+  await page.screenshot({path:"output/playwright/engineering-validation.png"});
+});
+

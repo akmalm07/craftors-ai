@@ -1,0 +1,693 @@
+import asyncio
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+import csv
+from datetime import timedelta, timezone
+import hashlib
+import hmac
+from io import StringIO
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+from tempfile import TemporaryDirectory
+import time
+from typing import Annotated
+from urllib.parse import urlsplit
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import Field
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from starlette.background import BackgroundTask
+
+from .catalog import CATALOG
+from .engineering_types import RequirementInput
+from .config import ENV, MAX_UPLOAD, ROOT
+from .db import Job, Login, Message, Project, Revision, Session, User, now, uid
+from .drafts import draft_dir, draft_index
+from .knowledge import profiles, search
+from .memory import add_requirement, requirement_record, requirements
+from .providers import available, provider_config
+from .runner import ACTIVE, TERMINAL, bounded, cache_dir, event_for, geometry, project_uploads, revision_dir, worker
+from .schema import Component, JobRequest, Label, Model, Operation, PrintSettings, ProductSpec
+
+COOKIE = "craftors_session"
+FORMATS = {"glb": "model/gltf-binary", "stl": "model/stl", "step": "model/step", "obj": "model/obj",
+           "3mf": "model/3mf", "dxf": "image/vnd.dxf"}
+log = logging.getLogger("craftors.api")
+rate_buckets = defaultdict(deque)
+print_slots = asyncio.Semaphore(2)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    stop = asyncio.Event()
+    background = asyncio.create_task(worker(stop)) if os.getenv("CRAFTORS_EMBED_WORKER") == "1" else None
+    yield
+    if background:
+        stop.set()
+        background.cancel()
+        await asyncio.gather(background, return_exceptions=True)
+
+
+app = FastAPI(title="Craftors Engineering API", version="0.1.0", lifespan=lifespan,
+              docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+
+
+@app.middleware("http")
+async def protect(request, call_next):
+    if request.method in {"POST", "PATCH", "DELETE", "PUT"}:
+        origin = request.headers.get("origin")
+        expected = urlsplit(os.getenv("CRAFTORS_PUBLIC_ORIGIN", "")).netloc
+        host = request.headers.get("host", "")
+        if origin and urlsplit(origin).netloc not in {host, expected}:
+            return JSONResponse({"detail": "Request origin does not match Craftors."}, 403)
+        if request.url.path.startswith("/api/auth/") or request.url.path.endswith(("/jobs", "/import")) or "/print/" in request.url.path:
+            tag = request.client.host if request.client else "unknown"
+            cookie = request.cookies.get(COOKIE, "")
+            group = "auth" if "/auth/" in request.url.path else "print" if "/print/" in request.url.path else "work"
+            key = (group, tag if group == "auth" or not cookie else hashlib.sha256(cookie.encode()).hexdigest())
+            tick = time.monotonic()
+            if len(rate_buckets) >= 4096:
+                expired = [key for key, timestamps in rate_buckets.items() if not timestamps or timestamps[-1] <= tick-60]
+                for old in expired:
+                    rate_buckets.pop(old, None)
+                if len(rate_buckets) >= 4096 and key not in rate_buckets:
+                    return JSONResponse({"detail": "Too many requests. Try again shortly."}, 429)
+            bucket = rate_buckets[key]
+            while bucket and bucket[0] <= tick-60:
+                bucket.popleft()
+            if len(bucket) >= (18 if key[0] == "auth" else 30):
+                return JSONResponse({"detail": "Too many requests. Try again shortly."}, 429)
+            bucket.append(tick)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def session_db():
+    with Session() as db:
+        yield db
+
+
+Db = Annotated[Session, Depends(session_db)]
+
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def current(request, db, required=True):
+    token = request.cookies.get(COOKIE)
+    if token and len(token) <= 100:
+        login = db.get(Login, hash_token(token))
+        if login and login.expires_at.replace(tzinfo=timezone.utc) > now():
+            return db.get(User, login.user_id)
+    if required:
+        raise HTTPException(401, "Sign in or start a guest session.")
+    return None
+
+
+def establish(response, db, user):
+    token = secrets.token_urlsafe(32)
+    db.flush()
+    db.add(Login(token_hash=hash_token(token), user_id=user.id, expires_at=now()+timedelta(days=30)))
+    db.commit()
+    response.set_cookie(COOKIE, token, httponly=True, secure=ENV == "production", samesite="lax",
+                        max_age=30*24*3600, path="/")
+    return account(user)
+
+
+def account(user):
+    return {"id": user.id, "email": user.email, "settings": user.settings}
+
+
+class Credentials(Model):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+
+class Settings(Model):
+    provider: str = Field(pattern=r"^(openai|compatible|anthropic|gemini)$")
+    model: str | None = Field(default=None, max_length=100)
+    units: str = Field(pattern=r"^(mm|in)$")
+    appearance: str = Field(pattern=r"^(graphite|high-contrast)$")
+
+
+class NewProject(Model):
+    name: Label
+    description: str = Field(default="", max_length=1800)
+
+
+def password_hash(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
+    return f"{salt}:{digest}"
+
+
+@app.get("/api/health")
+def health(db: Db):
+    from sqlalchemy import text
+    db.execute(text("SELECT 1"))
+    return {"status": "ok"}
+
+
+@app.get("/api/auth/session")
+def get_session(request: Request, db: Db):
+    user = current(request, db, False)
+    return {"user": account(user) if user else None, "providers": available(), "default_provider": provider_config()[0]}
+
+
+@app.post("/api/auth/guest")
+def guest(request: Request, response: Response, db: Db):
+    if user := current(request, db, False):
+        return account(user)
+    user = User(id=uid())
+    db.add(user)
+    return establish(response, db, user)
+
+
+@app.post("/api/auth/register")
+def register(credentials: Credentials, request: Request, response: Response, db: Db):
+    email = credentials.email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(422, "Enter a valid email address.")
+    user = current(request, db, False)
+    if not user or user.email:
+        user = User(id=uid())
+        db.add(user)
+    user.email = email
+    user.password = password_hash(credentials.password)
+    try:
+        db.flush()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "This email already has an account.") from error
+    return establish(response, db, user)
+
+
+@app.post("/api/auth/login")
+def login(credentials: Credentials, response: Response, db: Db):
+    user = db.scalar(select(User).where(User.email == credentials.email.strip().lower()))
+    password = user.password if user else None
+    computed = password_hash(credentials.password, password.split(":")[0] if password else "a1"*16)
+    if not password or not hmac.compare_digest(computed, password):
+        raise HTTPException(401, "Email or password is incorrect.")
+    return establish(response, db, user)
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response, db: Db):
+    if token := request.cookies.get(COOKIE):
+        if login := db.get(Login, hash_token(token)):
+            db.delete(login)
+            db.commit()
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@app.patch("/api/settings")
+def save_settings(settings: Settings, request: Request, db: Db):
+    user = current(request, db)
+    user.settings = settings.model_dump()
+    db.commit()
+    return account(user)
+
+
+def project_for(db, request, key, edit=False, lock=False):
+    project = db.get(Project, key, with_for_update=lock)
+    user = current(request, db, required=False)
+    owner = user and project and project.owner_id == user.id
+    if not project or (not owner and (edit or not project.example_key)):
+        raise HTTPException(404, "Project not found.")
+    return project
+
+
+def revision_for(db, project, revision_id):
+    revision = db.get(Revision, revision_id)
+    if not revision or revision.project_id != project.id:
+        raise HTTPException(404, "Revision not found.")
+    return revision
+
+
+def project_data(p):
+    return {"id": p.id, "name": p.name, "description": p.description, "example": p.example_key,
+            "updated_at": p.updated_at, "head_id": p.head_id}
+
+
+def revision_summary(r):
+    return {"id": r.id, "parent_id": r.parent_id, "created_at": r.created_at, "instruction": r.instruction,
+            "provider": r.provider, "model": r.model, "usage": r.usage}
+
+
+def full_revision(r):
+    return {**revision_summary(r), "design": r.design, "manifest": r.manifest, "operations": r.operations}
+
+
+@app.get("/api/catalog")
+def list_catalog():
+    return list(CATALOG.values())
+
+
+@app.get("/api/projects")
+def list_projects(request: Request, db: Db):
+    user = current(request, db, False)
+    filters = Project.example_key.is_not(None)
+    if user:
+        filters = or_(filters, Project.owner_id == user.id)
+    return [project_data(p) for p in db.scalars(select(Project).where(filters).order_by(Project.updated_at.desc()))]
+
+
+@app.post("/api/projects", status_code=201)
+def new_project(data: NewProject, request: Request, db: Db):
+    user = current(request, db)
+    count = db.scalars(select(Project.id).where(Project.owner_id == user.id).limit(50)).all()
+    if len(count) >= 50:
+        raise HTTPException(409, "Delete a project before creating another. The limit is 50.")
+    p = Project(id=uid(), owner_id=user.id, name=data.name, description=data.description)
+    db.add(p)
+    db.commit()
+    return project_data(p)
+
+
+@app.get("/api/projects/{key}")
+def get_project(key: str, request: Request, db: Db):
+    p = project_for(db, request, key)
+    revisions = db.scalars(select(Revision).where(Revision.project_id == key)
+                           .order_by(Revision.created_at.desc()).limit(120)).all()
+    messages = db.scalars(select(Message).where(Message.project_id == key)
+                          .order_by(Message.created_at.desc()).limit(100)).all()
+    active = db.scalar(select(Job).where(Job.project_id == key, Job.status.in_(ACTIVE))
+                       .order_by(Job.created_at.desc()).limit(1))
+    head = db.get(Revision, p.head_id) if p.head_id else None
+    latest = db.scalar(select(Job).where(Job.project_id == key).order_by(Job.created_at.desc(), Job.id.desc()).limit(1))
+    return {**project_data(p), "revision": full_revision(head) if head else None,
+            "history": [revision_summary(r) for r in revisions],
+            "messages": [{"id": m.id, "role": m.role, "content": m.content} for m in reversed(messages)],
+            "active_job": job_data(active) if active else None, "latest_job": job_data(latest) if latest else None}
+
+
+@app.get("/api/projects/{key}/requirements")
+def read_requirements(key: str, request: Request, db: Db):
+    return requirements(db, project_for(db, request, key).id)
+
+
+@app.post("/api/projects/{key}/requirements", status_code=201)
+def confirm_requirement(key: str, data: RequirementInput, request: Request, db: Db):
+    p = project_for(db, request, key, True, True)
+    if db.scalar(select(Job.id).where(Job.project_id == p.id, Job.status.in_(ACTIVE)).limit(1)):
+        raise HTTPException(409, "Wait for the engineering task before changing confirmed requirements.")
+    try:
+        item = add_requirement(db, p, data)
+        db.commit()
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except IntegrityError as error:
+        raise HTTPException(409, "This requirement was already superseded.") from error
+    return requirement_record(item)
+
+
+@app.get("/api/engineering/manufacturers")
+def manufacturing_profiles():
+    return profiles()
+
+
+@app.get("/api/engineering/knowledge")
+def engineering_knowledge(query: str = Query(min_length=1, max_length=400)):
+    return search(query)
+
+
+@app.patch("/api/projects/{key}")
+def rename_project(key: str, data: NewProject, request: Request, db: Db):
+    p = project_for(db, request, key, True)
+    p.name, p.description, p.updated_at = data.name, data.description, now()
+    db.commit()
+    return project_data(p)
+
+
+@app.delete("/api/projects/{key}")
+def remove_project(key: str, request: Request, db: Db):
+    p = project_for(db, request, key, True, True)
+    db.delete(p)
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/projects/{key}/duplicate", status_code=201)
+def duplicate(key: str, request: Request, db: Db):
+    user = current(request, db)
+    p = project_for(db, request, key)
+    count = db.scalars(select(Project.id).where(Project.owner_id == user.id).limit(50)).all()
+    if len(count) >= 50:
+        raise HTTPException(409, "Delete a project before creating another. The limit is 50.")
+    copy = Project(id=uid(), owner_id=user.id, name=f"{p.name[:92]} copy", description=p.description)
+    db.add(copy)
+    if p.head_id:
+        r = revision_for(db, p, p.head_id)
+        target = uid()
+        revision = Revision(id=uid(), project_id=copy.id, artifact_id=target,
+                            instruction=f"Copied from {p.name}.", design=r.design, manifest=r.manifest,
+                            operations=[], provider="manual")
+        db.flush()
+        try:
+            revision_dir(target).mkdir(parents=True)
+            for fmt in r.manifest["exports"]:
+                shutil.copyfile(revision_dir(r.artifact_id) / f"assembly.{fmt}", revision_dir(target) / f"assembly.{fmt}")
+            if (revision_dir(r.artifact_id) / "prototype.zip").is_file():
+                shutil.copyfile(revision_dir(r.artifact_id) / "prototype.zip", revision_dir(target) / "prototype.zip")
+            for part in r.manifest["components"]:
+                src, dest = (cache_dir() / project_id / part["artifact_key"] for project_id in (p.id, copy.id))
+                shutil.copytree(src, dest, dirs_exist_ok=True)
+            for part in r.design["graph"]["components"]:
+                if filename := part.get("source"):
+                    project_uploads(copy.id).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(project_uploads(p.id) / filename, project_uploads(copy.id) / filename)
+            db.add(revision)
+            copy.head_id = revision.id
+            db.commit()
+        except (OSError, IntegrityError) as error:
+            db.rollback()
+            shutil.rmtree(revision_dir(target), ignore_errors=True)
+            shutil.rmtree(cache_dir() / copy.id, ignore_errors=True)
+            shutil.rmtree(project_uploads(copy.id), ignore_errors=True)
+            raise HTTPException(409, "The source project could not be copied. Try again.") from error
+    else:
+        db.commit()
+    return project_data(copy)
+
+
+def enqueue(db, p, job_request, upload=None, resumed=None):
+    if job_request.base_revision is not None and job_request.base_revision != p.head_id:
+        raise HTTPException(409, "This revision changed. Refresh and retry.")
+    active = db.scalar(select(Job.id).where(Job.project_id == p.id, Job.status.in_(ACTIVE)).limit(1))
+    if active:
+        raise HTTPException(409, "This project already has an active operation.")
+    job = Job(id=uid(), project_id=p.id, payload={"head": p.head_id,
+              "request": job_request.model_dump(mode="json"), "upload": upload},
+              events=[], status="queued", stage="Waiting for worker")
+    if resumed:
+        job.payload["message_id"] = resumed.get("message_id")
+        job.payload["checkpoint"] = {key: value for key, value in resumed.get("checkpoint", {}).items()
+                                     if key not in {"report", "approval", "approved_digest", "draft_token"}}
+    event_for(job, "Waiting for worker")
+    db.add(job)
+    if job_request.prompt and not resumed:
+        message_id = uid()
+        db.add(Message(id=message_id, project_id=p.id, role="user", content=job_request.prompt.strip()))
+        job.payload["message_id"] = message_id
+    db.commit()
+    return job_data(job)
+
+
+@app.post("/api/projects/{key}/jobs", status_code=202)
+def queue_job(key: str, payload: JobRequest, request: Request, db: Db):
+    if payload.profile_id and not any(profile["id"] == payload.profile_id for profile in profiles()):
+        raise HTTPException(422, "Choose a reviewed manufacturing profile.")
+    p = project_for(db, request, key, True, True)
+    if payload.verify and not p.head_id:
+        raise HTTPException(409, "Build a revision before running verification.")
+    if payload.context_parts:
+        revision = db.get(Revision, p.head_id) if p.head_id else None
+        parts = ProductSpec.model_validate(revision.design).graph.components if revision else []
+        if set(payload.context_parts) - {part.id for part in parts}:
+            raise HTTPException(422, "One or more attached parts are absent from the current revision.")
+    return enqueue(db, p, payload)
+
+
+@app.post("/api/projects/{key}/import", status_code=202)
+async def import_file(key: str, request: Request, db: Db, filename: str = Query(max_length=110)):
+    project_for(db, request, key, True)
+    db.rollback()
+    extension = Path(filename).suffix.lower().lstrip(".")
+    extension = "step" if extension == "stp" else extension
+    if extension not in {"step", "stl", "obj"}:
+        raise HTTPException(415, "Import a STEP, STL, or OBJ file.")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > MAX_UPLOAD:
+            raise HTTPException(413, "CAD imports must be under 8 MiB.")
+        data.extend(chunk)
+    if not data or (extension == "step" and not data.lstrip().startswith(b"ISO-10303-21;")):
+        raise HTTPException(422, "The file header does not match the selected CAD format.")
+    if extension == "obj" and re.search(rb"(?mi)^\s*(?:mtllib|call|csh)\s", data):
+        raise HTTPException(422, "OBJ files with external references are unsupported. Export a standalone OBJ or STL.")
+    if extension == "stl" and not data[:5].lower() == b"solid":
+        if len(data) < 84 or len(data) != 84 + 50 * int.from_bytes(data[80:84], "little"):
+            raise HTTPException(422, "The binary STL triangle count does not match the file size.")
+    p = project_for(db, request, key, True, True)
+    source = hashlib.sha256(data).hexdigest() + "." + extension
+    location = project_uploads(p.id)
+    location.mkdir(parents=True, exist_ok=True)
+    if not (location / source).exists():
+        temporary = location / f"{uid()}.tmp"
+        temporary.write_bytes(data)
+        temporary.replace(location / source)
+    part = Component(id=f"import-{uid()[:10]}", name=Path(filename).stem.strip()[:100] or "Imported CAD",
+                     shape="import", source=source)
+    return enqueue(db, p, JobRequest(operations=[Operation(tool="create_component", component=part)]), upload=source)
+
+
+def job_data(job):
+    state = job.payload.get("checkpoint", {})
+    token = state.get("draft_token")
+    draft = draft_index(token) if token and job.status in {"running", "completed"} else None
+    return {"id": job.id, "status": job.status, "stage": job.stage,
+            "error": job.error, "revision_id": job.revision_id, "events": job.events,
+            "report": state.get("report"), "usage": state.get("usage", {}), "tools": state.get("tool_records", []),
+            "provider": state.get("provider"), "model": state.get("model"),
+            "plan_summary": state.get("plan", {}).get("summary"),
+            "draft": {**draft, "token": token} if draft and draft["frames"] else None,
+            "approval": state.get("approval") if job.status == "awaiting_approval" else None}
+
+
+def get_owned_job(db, request, key, lock=False):
+    job = db.get(Job, key, with_for_update=lock)
+    if not job:
+        raise HTTPException(404, "Job not found.")
+    project_for(db, request, job.project_id, True)
+    return job
+
+
+@app.get("/api/jobs/{key}")
+def get_job(key: str, request: Request, db: Db):
+    return job_data(get_owned_job(db, request, key))
+
+
+@app.get("/api/projects/{key}/drafts/{job_id}/{token}/{frame}.glb")
+def draft_mesh(key: str, job_id: str, token: str, frame: int, request: Request, db: Db):
+    project = project_for(db, request, key, True)
+    job = db.get(Job, job_id)
+    if (not job or job.project_id != project.id or job.status not in {"running", "completed"}
+            or token != job.payload.get("checkpoint", {}).get("draft_token")):
+        raise HTTPException(404, "Draft preview is unavailable.")
+    base_id = job.payload.get("head")
+    if base_id:
+        revision_for(db, project, base_id)
+    if job.status == "completed":
+        revision = revision_for(db, project, job.revision_id)
+        if revision.parent_id != base_id or revision.id != project.head_id:
+            raise HTTPException(404, "Draft preview is unavailable.")
+    elif project.head_id != base_id:
+        raise HTTPException(404, "Draft preview is unavailable.")
+    index = draft_index(token)
+    if not index or not 1 <= frame <= len(index["frames"]) or index["frames"][frame-1]["removed"]:
+        raise HTTPException(404, "Draft preview is unavailable.")
+    try:
+        contents = (draft_dir(token) / f"{frame}.glb").read_bytes()
+    except FileNotFoundError as error:
+        raise HTTPException(404, "Draft preview expired.") from error
+    return Response(contents, media_type=FORMATS["glb"], headers={"Cache-Control": "private, no-store"})
+
+
+class ApprovalResponse(Model):
+    proposal_id: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    approve: bool
+
+
+@app.post("/api/jobs/{key}/approval")
+def respond_to_approval(key: str, data: ApprovalResponse, request: Request, db: Db):
+    job = get_owned_job(db, request, key, True)
+    project = project_for(db, request, job.project_id, True, True)
+    state = job.payload.get("checkpoint", {})
+    proposal = state.get("approval", {})
+    if job.status != "awaiting_approval" or data.proposal_id != proposal.get("id"):
+        raise HTTPException(409, "This proposal is no longer awaiting approval.")
+    if data.approve:
+        if job.payload.get("head") != project.head_id:
+            raise HTTPException(409, "The project revision has changed. Discard this proposal and submit a new request.")
+        job.payload = {**job.payload, "checkpoint": {**state, "approved_digest": data.proposal_id}}
+        event_for(job, "AI changes approved", "queued")
+    else:
+        job.payload = {**job.payload, "checkpoint": {k: v for k, v in state.items() if k not in {"approval", "approved_digest"}}}
+        db.add(Message(project_id=project.id, role="assistant", content="Proposal declined."))
+        event_for(job, "AI proposal declined", "cancelled")
+    db.commit()
+    return job_data(job)
+
+
+@app.post("/api/jobs/{key}/resume", status_code=202)
+def resume_job(key: str, request: Request, db: Db):
+    job = get_owned_job(db, request, key)
+    project = project_for(db, request, job.project_id, True, True)
+    if job.status not in {"failed", "cancelled"} or job.stage == "AI proposal declined" or job.payload.get("head") != project.head_id:
+        raise HTTPException(409, "Resume requires a failed or cancelled task on the current revision.")
+    return enqueue(db, project, JobRequest.model_validate(job.payload["request"]),
+                   upload=job.payload.get("upload"), resumed=job.payload)
+
+
+@app.post("/api/jobs/{key}/cancel")
+def cancel_job(key: str, request: Request, db: Db):
+    job = get_owned_job(db, request, key, True)
+    if job.status not in TERMINAL:
+        event_for(job, "Cancelled", "cancelled")
+        db.commit()
+    return job_data(job)
+
+
+@app.get("/api/jobs/{key}/events")
+def stream_job(key: str, request: Request, db: Db):
+    get_owned_job(db, request, key)
+
+    async def events():
+        previous = None
+        for tick in range(800):
+            if await request.is_disconnected():
+                break
+            with Session() as connection:
+                job = connection.get(Job, key)
+                if not job:
+                    break
+                state = job_data(job)
+            if state != previous:
+                yield f"data: {json.dumps(state)}\n\n"
+                previous = state
+            elif tick % 24 == 0:
+                yield ": keepalive\n\n"
+            if state["status"] in TERMINAL or state["status"] == "awaiting_approval":
+                break
+            await asyncio.sleep(0.35)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/projects/{key}/revisions/{revision}")
+def get_revision(key: str, revision: str, request: Request, db: Db):
+    return full_revision(revision_for(db, project_for(db, request, key), revision))
+
+
+@app.post("/api/projects/{key}/revisions/{revision}/restore")
+def restore(key: str, revision: str, request: Request, db: Db):
+    p = project_for(db, request, key, True, True)
+    if db.scalar(select(Job.id).where(Job.project_id == p.id, Job.status.in_(ACTIVE)).limit(1)):
+        raise HTTPException(409, "Resolve the active operation before restoring a revision.")
+    r = revision_for(db, p, revision)
+    p.head_id, p.updated_at = r.id, now()
+    db.commit()
+    return full_revision(r)
+
+
+@app.get("/api/projects/{key}/compare")
+def compare(key: str, a: str, b: str, request: Request, db: Db):
+    p = project_for(db, request, key)
+    old, new = revision_for(db, p, a), revision_for(db, p, b)
+
+    def changes(items_a, items_b, field):
+        left, right = [{item[field]: item for item in items} for items in (items_a, items_b)]
+        return [{"key": key, "before": left.get(key), "after": right.get(key)}
+                for key in sorted(left.keys() | right.keys()) if left.get(key) != right.get(key)]
+
+    return {"parameters": changes(old.design["parameters"], new.design["parameters"], "key"),
+            "components": changes(old.design["graph"]["components"], new.design["graph"]["components"], "id")}
+
+
+def asset_for(project, revision, component, fmt):
+    if fmt not in FORMATS:
+        raise HTTPException(415, "This format is unsupported.")
+    if component == "assembly":
+        path = revision_dir(revision.artifact_id) / f"assembly.{fmt}"
+    else:
+        part = next((item for item in revision.manifest["components"] if item["id"] == component), None)
+        if not part or fmt not in part["formats"]:
+            raise HTTPException(404, "This component does not have that export format.")
+        path = cache_dir() / project.id / part["artifact_key"] / f"model.{fmt}"
+    if not path.is_file():
+        raise HTTPException(404, "This export is unavailable for the selected revision.")
+    return path
+
+
+@app.get("/api/projects/{key}/revisions/{revision}/assets/{component}/{fmt}")
+def asset(key: str, revision: str, component: str, fmt: str, request: Request, db: Db, download: bool = False):
+    p = project_for(db, request, key)
+    r = revision_for(db, p, revision)
+    path = asset_for(p, r, component, fmt)
+    return FileResponse(path, media_type=FORMATS[fmt], filename=f"{component}.{fmt}" if download else None,
+                        headers={"Cache-Control": "public, max-age=3600, immutable" if p.example_key else "private, no-store"})
+
+
+@app.get("/api/projects/{key}/revisions/{revision}/prototype")
+def download_prototype(key: str, revision: str, request: Request, db: Db):
+    p = project_for(db, request, key)
+    r = revision_for(db, p, revision)
+    path = revision_dir(r.artifact_id) / "prototype.zip"
+    if not path.is_file():
+        raise HTTPException(404, "Generate a new engineering revision to create a prototype package.")
+    return FileResponse(path, media_type="application/zip", filename="craftors-prototype.zip")
+
+
+@app.get("/api/projects/{key}/revisions/{revision}/documentation/{fmt}")
+def documentation(key: str, revision: str, fmt: str, request: Request, db: Db):
+    r = revision_for(db, project_for(db, request, key), revision)
+    if fmt == "json":
+        return JSONResponse({"design": r.design, "manifest": r.manifest, "operations": r.operations},
+                            headers={"Content-Disposition": 'attachment; filename="design.json"'})
+    if fmt != "csv":
+        raise HTTPException(415, "Choose a JSON specification or CSV bill of materials.")
+    buffer = StringIO()
+    fields = ["part", "material", "quantity", "catalog_id", "provenance"]
+    writer = csv.DictWriter(buffer, fields)
+    writer.writeheader()
+    for row in r.manifest["bom"]:
+        writer.writerow({k: "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v
+                         for k, v in row.items()})
+    return Response(buffer.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="bill-of-materials.csv"'})
+
+
+@app.post("/api/projects/{key}/revisions/{revision}/print/{component}")
+async def prepare_print(key: str, revision: str, component: str, settings: PrintSettings,
+                        request: Request, db: Db, download: str | None = None):
+    p = project_for(db, request, key)
+    r = revision_for(db, p, revision)
+    part = next((part for part in r.design["graph"]["components"] if part["id"] == component), None)
+    if not part or not part["printable"]:
+        raise HTTPException(422, "Choose a printable component.")
+    if download not in {None, "stl", "3mf"}:
+        raise HTTPException(415, "Print preparation exports STL and 3MF.")
+    source = asset_for(p, r, component, "stl")
+    db.close()
+    directory = TemporaryDirectory(dir=ROOT)
+    target = Path(directory.name)
+    dest = target / f"{component}.{download}" if download else None
+    try:
+        async with print_slots:
+            result = await bounded(geometry({"action": "print", "source": str(source),
+                                             "settings": settings.model_dump(mode="json"),
+                                             "destination": str(dest) if dest else None, "format": download}, target), 25)
+        if dest:
+            return FileResponse(dest, media_type=FORMATS[download], filename=dest.name,
+                                background=BackgroundTask(directory.cleanup))
+        directory.cleanup()
+        return result
+    except (ValueError, OSError) as error:
+        directory.cleanup()
+        raise HTTPException(422, str(error)) from error
+

@@ -1,0 +1,14 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /srv/craftors
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 libxrender1 libsm6 gcc-arm-none-eabi libnewlib-arm-none-eabi cmake ninja-build git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git /opt/pico-sdk && git -C /opt/pico-sdk submodule update --init --depth 1 lib/tinyusb
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++-arm-none-eabi-dev && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY craftors craftors
+COPY migrations migrations
+COPY alembic.ini .
+RUN useradd --create-home --uid 10001 craftors && mkdir -p /data && chown craftors:craftors /data
+USER craftors
+

@@ -1,0 +1,237 @@
+import re
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
+from .engineering_types import EngineeringSpec
+
+Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}$")]
+Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Distance = Annotated[float, Field(ge=-2000, le=2000, allow_inf_nan=False)]
+Size = Annotated[float, Field(ge=0.05, le=1000, allow_inf_nan=False)]
+Angle = Annotated[float, Field(ge=-360, le=360, allow_inf_nan=False)]
+Vec = tuple[Distance, Distance, Distance]
+Rotation = tuple[Angle, Angle, Angle]
+Dimensions = tuple[Size, Size, Size]
+Material = Literal["PLA", "PETG", "ABS", "TPU", "PA12", "Resin", "Stainless Steel", "Aluminum", "PCB", "Hardware"]
+Family = Literal["stand", "pi", "sensor", "enclosure", "organizer", "custom"]
+
+
+def normalize_color(value):
+    if not isinstance(value, str):
+        return value
+    digits = value.strip().removeprefix("#")
+    return f"#{digits.lower()}" if re.fullmatch(r"[0-9a-fA-F]{6}", digits) else value
+
+
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$"), BeforeValidator(normalize_color),
+                  Field(description="Six hex RGB digits, preferably with a leading #, such as #44dac4.")]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_default=True)
+
+
+class Feature(Model):
+    operation: Literal["box", "cylinder", "sphere", "cone", "extrude", "revolve", "fillet",
+                       "chamfer", "shell", "hole", "pattern", "cutout", "boss"]
+    combine: Literal["union", "difference", "intersection"] = "union"
+    dimensions: Dimensions = (10, 10, 10)
+    at: Vec = (0, 0, 0)
+    radius: Size = 2
+    amount: Size = 2
+    angle: Annotated[float, Field(gt=0, le=360)] = 360
+    profile: list[tuple[Distance, Distance]] = Field(default_factory=list, max_length=32)
+    copies: int = Field(default=1, ge=1, le=12)
+    pitch: Size = 4
+    axis: Literal["x", "y"] = "x"
+
+
+class Parameter(Model):
+    key: Key
+    label: Label
+    value: Size
+    minimum: Size
+    maximum: Size
+    step: Size = 1
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if not self.minimum <= self.value <= self.maximum:
+            raise ValueError(f"{self.label} must be between {self.minimum:g} and {self.maximum:g} mm.")
+        return self
+
+
+class Component(Model):
+    id: Key
+    name: Label
+    shape: Literal["stand", "base", "lid", "tray", "hardware", "custom", "import"]
+    material: Material = "PLA"
+    color: Color | None = None
+    position: Vec = (0, 0, 0)
+    rotation: Rotation = (0, 0, 0)
+    dimensions: Dimensions = (30, 30, 10)
+    catalog_id: Key | None = None
+    source: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}\.(step|stl|obj)$")] | None = None
+    dependencies: list[Key] = Field(default_factory=list, max_length=20)
+    features: list[Feature] = Field(default_factory=list, max_length=24)
+    printable: bool = True
+
+    @model_validator(mode="after")
+    def check_shape(self):
+        if self.shape == "custom" and not self.features:
+            raise ValueError("A custom part needs at least one feature.")
+        if self.shape == "hardware" and not self.catalog_id:
+            raise ValueError("Hardware needs a catalog entry.")
+        if self.shape == "import" and not self.source:
+            raise ValueError("An imported part needs a source artifact.")
+        return self
+
+
+class Connection(Model):
+    component_a: Key
+    pin_a: Key
+    component_b: Key
+    pin_b: Key
+
+
+class DesignGraph(Model):
+    components: list[Component] = Field(default_factory=list, max_length=32)
+    connections: list[Connection] = Field(default_factory=list, max_length=80)
+
+    @model_validator(mode="after")
+    def check_references(self):
+        ids = {part.id for part in self.components}
+        if len(ids) != len(self.components):
+            raise ValueError("Component IDs must be unique.")
+        for part in self.components:
+            if set(part.dependencies) - (ids - {part.id}):
+                raise ValueError(f"{part.name} has a missing or self-referential dependency.")
+        if any({link.component_a, link.component_b} - ids for link in self.connections):
+            raise ValueError("Wiring references a missing component.")
+        return self
+
+
+class Keyframe(Model):
+    seconds: Annotated[float, Field(ge=0, le=30, allow_inf_nan=False)]
+    offset: Vec = (0, 0, 0)
+    rotation: Rotation = (0, 0, 0)
+
+
+class MotionStudy(Model):
+    component_id: Key
+    kind: Literal["animation", "drop"]
+    keyframes: list[Keyframe] = Field(default_factory=list, max_length=12)
+    height_mm: Annotated[float, Field(ge=1, le=1000, allow_inf_nan=False)] | None = None
+    restitution: Annotated[float, Field(ge=0, le=0.9, allow_inf_nan=False)] | None = None
+
+    @model_validator(mode="after")
+    def check_study(self):
+        if self.kind == "animation":
+            times = [frame.seconds for frame in self.keyframes]
+            if len(times) < 2 or times[0] != 0 or any(a >= b for a, b in zip(times, times[1:])):
+                raise ValueError("Animation needs two or more ordered keyframes starting at zero.")
+            if self.height_mm is not None or self.restitution is not None:
+                raise ValueError("Drop settings apply only to a gravity study.")
+        elif self.keyframes or self.height_mm is None or self.restitution is None:
+            raise ValueError("A gravity study needs height and restitution.")
+        return self
+
+
+class ProductSpec(Model):
+    schema_version: Literal[1, 2, 3] = 3
+    unit: Literal["mm"] = "mm"
+    name: Label
+    family: Family = "custom"
+    description: str = Field(default="", max_length=1800)
+    requirements: list[Annotated[str, StringConstraints(max_length=260)]] = Field(default_factory=list, max_length=16)
+    assumptions: list[Annotated[str, StringConstraints(max_length=260)]] = Field(default_factory=list, max_length=16)
+    parameters: list[Parameter] = Field(default_factory=list, max_length=20)
+    mounts: bool = False
+    ventilation: bool = False
+    connector_side: Literal["left", "right", "none"] = "none"
+    graph: DesignGraph = Field(default_factory=DesignGraph)
+    engineering: EngineeringSpec = Field(default_factory=EngineeringSpec)
+    motion_studies: list[MotionStudy] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def check_parameters(self):
+        if len({p.key for p in self.parameters}) != len(self.parameters):
+            raise ValueError("Parameter keys must be unique.")
+        study_keys = {(study.component_id, study.kind) for study in self.motion_studies}
+        part_ids = {part.id for part in self.graph.components}
+        if len(study_keys) != len(self.motion_studies) or any(part_id not in part_ids for part_id, _ in study_keys):
+            raise ValueError("Motion studies must reference unique existing components and study types.")
+        return self
+
+
+class Operation(Model):
+    tool: Literal["create_project_specification", "create_pico_temperature_monitor", "set_dimensions", "assign_material", "create_component",
+                  "modify_component", "delete_component", "create_primitive", "apply_boolean_operation",
+                  "add_mounting_holes", "set_enclosure_options", "place_hardware_component",
+                  "create_assembly", "inspect_geometry", "validate_design", "analyze_clearances",
+                  "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
+                  "set_part_color", "set_motion_study", "replace_feature", "delete_feature"]
+    component_id: Key | None = None
+    family: Family | None = None
+    name: Label | None = None
+    requirements: list[str] | None = Field(default=None, max_length=16)
+    parameters: dict[Key, Size] | None = Field(default=None, max_length=20)
+    material: Material | None = None
+    color: Color | None = None
+    motion: MotionStudy | None = None
+    component: Component | None = None
+    feature: Feature | None = None
+    feature_index: int | None = Field(default=None, ge=0, le=23)
+    catalog_id: Key | None = None
+    position: Vec | None = None
+    rotation: Rotation | None = None
+    dimensions: Dimensions | None = None
+    enabled: bool | None = None
+    ventilation: bool | None = None
+    connector_side: Literal["left", "right", "none"] | None = None
+    connections: list[Connection] | None = Field(default=None, max_length=80)
+    revision_id: str | None = None
+    format: Literal["step", "stl", "glb", "obj", "3mf", "dxf"] | None = None
+
+
+class ToolResult(Model):
+    tool: str
+    detail: str
+
+
+class Decision(Model):
+    message: str = Field(min_length=1, max_length=1600)
+    operations: list[Operation] = Field(max_length=12)
+    engineering: EngineeringSpec | None = None
+
+
+class JobRequest(Model):
+    prompt: str = Field(default="", max_length=3000)
+    mode: Literal["provider", "local"] = "provider"
+    operations: list[Operation] = Field(default_factory=list, max_length=12)
+    base_revision: str | None = None
+    model: str | None = Field(default=None, max_length=100)
+    profile_id: Key | None = None
+    context_parts: list[Key] = Field(default_factory=list, max_length=12)
+    verify: bool = False
+
+    @model_validator(mode="after")
+    def check_input(self):
+        if self.verify and (self.prompt.strip() or self.operations or self.profile_id or self.context_parts):
+            raise ValueError("Verify the current revision as a separate operation.")
+        if not self.verify and not self.prompt.strip() and not self.operations and not self.profile_id:
+            raise ValueError("Enter a prompt or an engineering operation.")
+        if self.context_parts and (not self.prompt.strip() or self.operations or len(set(self.context_parts)) != len(self.context_parts)):
+            raise ValueError("Attach unique parts to a design prompt.")
+        return self
+
+
+class PrintSettings(Model):
+    orientation: Rotation = (0, 0, 0)
+    bed: Dimensions = (220, 220, 250)
+    layer: Annotated[float, Field(ge=0.05, le=1)] = 0.2
+    infill: Annotated[float, Field(ge=0, le=100)] = 20
+    nozzle: Annotated[float, Field(ge=0.15, le=2)] = 0.4
+    wall: Annotated[float, Field(ge=0.3, le=10)] = 1.2
+    material: Material = "PLA"
+

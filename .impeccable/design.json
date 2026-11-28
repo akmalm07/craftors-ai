@@ -1,0 +1,15 @@
+{
+  "colors": {
+    "canvas": "#0b1115",
+    "panel": "#121b20",
+    "elevation": "#1c292e",
+    "foreground": "#ecf5f5",
+    "secondary": "#b4c5c9",
+    "accent": "#44dac4",
+    "border": "#304249"
+  },
+  "typefaces": {
+    "heading": "Space Grotesk Variable",
+    "body": "Inter Variable"
+  }
+}

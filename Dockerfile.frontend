@@ -1,0 +1,25 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /srv/craftors
+ENV NEXT_TELEMETRY_DISABLED=1 CRAFTORS_API_ORIGIN=http://api:8000
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY app app
+COPY components components
+COPY lib lib
+COPY public public
+COPY next.config.ts tsconfig.json ./
+RUN npm run build
+
+FROM node:24-bookworm-slim
+WORKDIR /srv/craftors
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 CRAFTORS_API_ORIGIN=http://api:8000
+COPY --from=build --chown=node:node /srv/craftors/package.json ./
+COPY --from=build --chown=node:node /srv/craftors/next.config.ts ./
+COPY --from=build --chown=node:node /srv/craftors/tsconfig.json ./
+COPY --from=build --chown=node:node /srv/craftors/node_modules node_modules
+COPY --from=build --chown=node:node /srv/craftors/.next .next
+COPY --from=build --chown=node:node /srv/craftors/public public
+USER node
+EXPOSE 3000
+CMD ["npm", "start"]
+

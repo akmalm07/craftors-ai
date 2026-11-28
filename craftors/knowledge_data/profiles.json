@@ -1,0 +1,793 @@
+[
+  {
+    "id": "jlc3dp-fdm-abs",
+    "manufacturer": "JLC3DP",
+    "process": "FDM",
+    "material": "ABS",
+    "tier": "abs",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-fdm-abs-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          580,
+          480,
+          480
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-fdm-abs-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.6,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-fdm-abs-3",
+        "parameter": "moving_clearance",
+        "operator": "gte",
+        "value": 0.5,
+        "unit": "mm",
+        "section": "Model Clearance B",
+        "classification": "recommendation",
+        "conditions": {
+          "simple_geometry": true
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlc3dp-fdm-tpu",
+    "manufacturer": "JLC3DP",
+    "process": "FDM",
+    "material": "TPU",
+    "tier": "tpu",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-fdm-tpu-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          250,
+          250,
+          300
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-fdm-tpu-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.6,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-fdm-tpu-3",
+        "parameter": "moving_clearance",
+        "operator": "gte",
+        "value": 0.5,
+        "unit": "mm",
+        "section": "Model Clearance B",
+        "classification": "recommendation",
+        "conditions": {
+          "simple_geometry": true
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlc3dp-sla-ledo6060",
+    "manufacturer": "JLC3DP",
+    "process": "SLA",
+    "material": "Resin",
+    "tier": "ledo6060",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-sla-ledo6060-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          780,
+          780,
+          530
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-sla-ledo6060-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-sla-ledo6060-3",
+        "parameter": "moving_clearance",
+        "operator": "gte",
+        "value": 0.5,
+        "unit": "mm",
+        "section": "Model Clearance B",
+        "classification": "recommendation",
+        "conditions": {
+          "simple_geometry": true
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlc3dp-mjf-pa12",
+    "manufacturer": "JLC3DP",
+    "process": "MJF",
+    "material": "PA12",
+    "tier": "pa12",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-mjf-pa12-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          370,
+          276,
+          360
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-mjf-pa12-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.5,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-mjf-pa12-3",
+        "parameter": "moving_clearance",
+        "operator": "gte",
+        "value": 0.6,
+        "unit": "mm",
+        "section": "Model Clearance B",
+        "classification": "recommendation",
+        "conditions": {
+          "simple_geometry": true
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlc3dp-sls-3201pa-f",
+    "manufacturer": "JLC3DP",
+    "process": "SLS",
+    "material": "PA12",
+    "tier": "3201pa-f",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-sls-3201pa-f-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          350,
+          350,
+          400
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-sls-3201pa-f-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.5,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-sls-3201pa-f-3",
+        "parameter": "moving_clearance",
+        "operator": "gte",
+        "value": 0.6,
+        "unit": "mm",
+        "section": "Model Clearance B",
+        "classification": "recommendation",
+        "conditions": {
+          "simple_geometry": true
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlc3dp-slm-316l",
+    "manufacturer": "JLC3DP",
+    "process": "SLM",
+    "material": "Stainless Steel",
+    "tier": "316l",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlc3dp-slm-316l-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          390,
+          290,
+          390
+        ],
+        "unit": "mm",
+        "section": "3D Printing Build Size",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlc3dp-slm-316l-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.5,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "footprint_mm": [
+            50,
+            50
+          ]
+        },
+        "source_url": "https://jlc3dp.com/help/article/3d-printing-design-guideline",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "protolabs-mjf",
+    "manufacturer": "Protolabs",
+    "process": "MJF",
+    "material": "PA12",
+    "tier": "US published baseline",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "protolabs-mjf-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          281,
+          378,
+          378
+        ],
+        "unit": "mm",
+        "section": "3D Printing / Metric",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/help-center/basic-design-guidelines/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "protolabs-mjf-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 0.508,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/resources/design-tips/how-to-design-for-nylon-3d-printing/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "protolabs-mjf-3",
+        "parameter": "minimum_feature",
+        "operator": "gte",
+        "value": 0.508,
+        "unit": "mm",
+        "section": "3D Printing / Metric",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/help-center/basic-design-guidelines/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "protolabs-mjf-4",
+        "parameter": "channel_clearance",
+        "operator": "gte",
+        "value": 0.762,
+        "unit": "mm",
+        "section": "Channel Gaps",
+        "classification": "recommendation",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/resources/design-tips/how-to-design-for-nylon-3d-printing/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "protolabs-sls",
+    "manufacturer": "Protolabs",
+    "process": "SLS",
+    "material": "PA12",
+    "tier": "US published baseline",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "protolabs-sls-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          482,
+          482,
+          431
+        ],
+        "unit": "mm",
+        "section": "3D Printing / Metric",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/help-center/basic-design-guidelines/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "protolabs-sls-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 0.762,
+        "unit": "mm",
+        "section": "Wall Thickness",
+        "classification": "limit",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/resources/design-tips/how-to-design-for-nylon-3d-printing/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "protolabs-network-cnc",
+    "manufacturer": "Protolabs Network",
+    "process": "CNC",
+    "material": null,
+    "tier": "3-axis milling review",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "protolabs-network-cnc-1",
+        "parameter": "minimum_feature",
+        "operator": "review",
+        "value": null,
+        "unit": "mm",
+        "section": "CNC Machining: Protolabs Network",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.protolabs.com/help-center/basic-design-guidelines/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "xometry-fdm",
+    "manufacturer": "Xometry",
+    "process": "FDM",
+    "material": null,
+    "tier": "Published FDM service",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "xometry-fdm-1",
+        "parameter": "bounds",
+        "operator": "fits",
+        "value": [
+          609.6,
+          914.4,
+          914.4
+        ],
+        "unit": "mm",
+        "section": "Tolerances / build size",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.xometry.com/capabilities/3d-printing-service/fused-deposition-modeling/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "xometry-fdm-2",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.1938,
+        "unit": "mm",
+        "section": "Tolerances / minimum wall thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "maximum_dimension_lt_mm": 406.4
+        },
+        "source_url": "https://www.xometry.com/capabilities/3d-printing-service/fused-deposition-modeling/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "xometry-fdm-3",
+        "parameter": "nominal_wall",
+        "operator": "gte",
+        "value": 1.524,
+        "unit": "mm",
+        "section": "Tolerances / minimum wall thickness",
+        "classification": "recommendation",
+        "conditions": {
+          "maximum_dimension_gt_mm": 406.4
+        },
+        "source_url": "https://www.xometry.com/capabilities/3d-printing-service/fused-deposition-modeling/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-fr4-2l-1oz",
+    "manufacturer": "JLCPCB",
+    "process": "Rigid PCB",
+    "material": "FR-4",
+    "tier": "Two-layer 1 oz",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-fr4-2l-1oz-1",
+        "parameter": "trace_width",
+        "operator": "gte",
+        "value": 0.1,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 1
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlcpcb-fr4-2l-1oz-2",
+        "parameter": "trace_spacing",
+        "operator": "gte",
+        "value": 0.1,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 1
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-fr4-2l-2oz",
+    "manufacturer": "JLCPCB",
+    "process": "Rigid PCB",
+    "material": "FR-4",
+    "tier": "Two-layer 2 oz",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-fr4-2l-2oz-1",
+        "parameter": "trace_width",
+        "operator": "gte",
+        "value": 0.16,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 2
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlcpcb-fr4-2l-2oz-2",
+        "parameter": "trace_spacing",
+        "operator": "gte",
+        "value": 0.16,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 2
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-fr4-2l-2p5oz",
+    "manufacturer": "JLCPCB",
+    "process": "Rigid PCB",
+    "material": "FR-4",
+    "tier": "Two-layer 2.5 oz",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-fr4-2l-2p5oz-1",
+        "parameter": "trace_width",
+        "operator": "gte",
+        "value": 0.2,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 2.5
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlcpcb-fr4-2l-2p5oz-2",
+        "parameter": "trace_spacing",
+        "operator": "gte",
+        "value": 0.2,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 2.5
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-fr4-2l-3p5oz",
+    "manufacturer": "JLCPCB",
+    "process": "Rigid PCB",
+    "material": "FR-4",
+    "tier": "Two-layer 3.5 oz",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-fr4-2l-3p5oz-1",
+        "parameter": "trace_width",
+        "operator": "gte",
+        "value": 0.25,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 3.5
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      },
+      {
+        "id": "jlcpcb-fr4-2l-3p5oz-2",
+        "parameter": "trace_spacing",
+        "operator": "gte",
+        "value": 0.25,
+        "unit": "mm",
+        "section": "Trace / minimum track width and spacing",
+        "classification": "limit",
+        "conditions": {
+          "layers": 2,
+          "copper_oz": 3.5
+        },
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities/",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-flex",
+    "manufacturer": "JLCPCB",
+    "process": "Flex PCB",
+    "material": null,
+    "tier": "Flex capabilities",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-flex-1",
+        "parameter": "artifact_review",
+        "operator": "review",
+        "value": null,
+        "unit": "mm",
+        "section": "Capabilities",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://jlcpcb.com/capabilities/flex-pcb-capabilities",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "jlcpcb-assembly",
+    "manufacturer": "JLCPCB",
+    "process": "PCB assembly",
+    "material": null,
+    "tier": "Assembly",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "jlcpcb-assembly-1",
+        "parameter": "artifact_review",
+        "operator": "review",
+        "value": null,
+        "unit": "mm",
+        "section": "Capabilities",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "pcbway-rigid",
+    "manufacturer": "PCBWay",
+    "process": "Rigid PCB",
+    "material": null,
+    "tier": "Published PCB capabilities",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "pcbway-rigid-1",
+        "parameter": "artifact_review",
+        "operator": "review",
+        "value": null,
+        "unit": "mm",
+        "section": "Capabilities",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.pcbway.com/capabilities.html",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  },
+  {
+    "id": "pcbway-assembly",
+    "manufacturer": "PCBWay",
+    "process": "PCB assembly",
+    "material": null,
+    "tier": "Assembly",
+    "version": "2026-11-28.1",
+    "rules": [
+      {
+        "id": "pcbway-assembly-1",
+        "parameter": "artifact_review",
+        "operator": "review",
+        "value": null,
+        "unit": "mm",
+        "section": "Capabilities",
+        "classification": "review",
+        "conditions": {},
+        "source_url": "https://www.pcbway.com/assembly-capabilities.html",
+        "retrieved": "2026-11-28",
+        "verification": "reviewed"
+      }
+    ]
+  }
+]

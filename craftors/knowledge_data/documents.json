@@ -1,0 +1,128 @@
+[
+  {
+    "id": "pico",
+    "title": "Pico target",
+    "source_url": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Original Raspberry Pi Pico uses RP2040 with 2 MB flash, 264 kB SRAM and 3.3 V GPIO. Its PCB envelope in plan view is 51 by 21 mm. Micro USB and SWD are available for programming. Board thickness and assembled component height are different values."
+  },
+  {
+    "id": "sdk",
+    "title": "Pico C/C++ SDK",
+    "source_url": "https://www.raspberrypi.com/documentation/microcontrollers/c_sdk.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Build a Pico project with CMake and an Arm cross-compiler. Import the SDK before declaring the project and select the original Pico board for RP2040."
+  },
+  {
+    "id": "programming",
+    "title": "JLCPCB post-assembly programming",
+    "source_url": "https://jlcpcb.com/help/article/pcba-programming-service",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Submit the device manufacturer part number, interface definition, board image, and HEX or BIN program file. The manufacturer requires a programming interface on the assembled board."
+  },
+  {
+    "id": "testing",
+    "title": "JLCPCB functional testing",
+    "source_url": "https://jlcpcb.com/help/article/functional-test-service",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Define test items, conditions, and expected pass criteria for the assembled board. Verify eligibility with the service."
+  },
+  {
+    "id": "waytest",
+    "title": "PCBWay assembly testing",
+    "source_url": "https://www.pcbway.com/pcb-assembly/pcb-assembly-testing.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Assembly inspection and electrical or functional tests have different coverage. Confirm testing instructions, limits, setup and fixtures with the vendor."
+  },
+  {
+    "id": "flex",
+    "title": "JLCPCB flex fabrication",
+    "source_url": "https://jlcpcb.com/capabilities/flex-pcb-capabilities",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Use the separate flex capability table for stack-up, copper dimensions and bend requirements. Rigid FR-4 rows are not a substitute."
+  },
+  {
+    "id": "assembly",
+    "title": "JLCPCB assembly",
+    "source_url": "https://jlcpcb.com/capabilities/pcb-assembly-capabilities",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Check package dimensions, panelization and accepted component placement against the selected assembly tier."
+  },
+  {
+    "id": "way",
+    "title": "PCBWay fabrication",
+    "source_url": "https://www.pcbway.com/capabilities.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Review board material, stack-up and feature limits against the appropriate service table."
+  },
+  {
+    "id": "wayassembly",
+    "title": "PCBWay assembly",
+    "source_url": "https://www.pcbway.com/assembly-capabilities.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Use PCBWay's separate assembly requirements to check components, BOM and placement data."
+  },
+  {
+    "id": "kicad",
+    "title": "KiCad 10 CLI",
+    "source_url": "https://docs.kicad.org/10.0/en/cli/cli.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "KiCad provides schematic ERC, board DRC, and fabrication exports on actual project files. An assembled wiring graph has no routed PCB DRC evidence."
+  },
+  {
+    "id": "esp",
+    "title": "ESP-IDF application partitions",
+    "source_url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/partition-tables.html",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Flash capacity must be evaluated against the selected application partition. The chip or module flash size does not establish available application space."
+  },
+  {
+    "id": "platformio",
+    "title": "PlatformIO platform documentation",
+    "source_url": "https://docs.platformio.org/en/stable/platforms/",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Choose an exact platform and board definition before building firmware."
+  },
+  {
+    "id": "nylon",
+    "title": "Design powder-based nylon parts",
+    "source_url": "https://www.protolabs.com/resources/design-tips/how-to-design-for-nylon-3d-printing/",
+    "section": "Reviewed source summary",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Review escape openings, thin walls, channel clearance and distortion before fabrication. Geometry near tapered or recessed details may need engineering review."
+  },
+  {
+    "id": "workflow-enclosure",
+    "title": "Board enclosure procedure",
+    "source_url": null,
+    "section": "Craftors workflow",
+    "retrieved": "2026-11-28",
+    "version": "1",
+    "text": "Choose the exact board, place it with its connector facing an opening, add attachment features, compare clearances, and verify connector access and fit on physical hardware."
+  }
+]

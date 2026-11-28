@@ -1,0 +1,13 @@
+.git
+.venv
+node_modules
+.next
+data
+test-results
+playwright-report
+output
+.env
+__pycache__
+.pytest_cache
+*.tsbuildinfo
+

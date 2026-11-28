@@ -1,0 +1,255 @@
+import re
+
+from .catalog import CATALOG
+from .engineering_types import EngineeringSpec, FirmwareSpec
+from .schema import Component, Decision, DesignGraph, Feature, Operation, Parameter, ProductSpec, ToolResult
+
+EXAMPLES = {
+    "sensor": ("Environmental Sensor", "A vented two-part housing with an internal sensor, carrier PCB, and battery."),
+    "stand": ("Adjustable Phone Stand", "A wide-footed desktop stand with a tilted rest and retaining lip."),
+    "pi": ("Raspberry Pi Enclosure", "A vented enclosure around a generic SBC reference envelope with mounting and USB access."),
+    "enclosure": ("Electronics Enclosure", "A two-part shell with screw bosses and a removable lid."),
+    "organizer": ("Modular Desk Organizer", "An open printable tray with a hollowed body and two dividers."),
+}
+KEYWORDS = {
+    "stand": r"phone|smartphone|stand|tablet",
+    "pi": r"raspberry|\bpi\b|single.board",
+    "sensor": r"environment|sensor",
+    "organizer": r"organizer|organiser|tray|desk compartments",
+    "enclosure": r"enclosure|housing|case|box",
+}
+PARAMETERS = {
+    "stand": [("width", "Width", 80, 45, 180), ("depth", "Depth", 71, 45, 150),
+              ("height", "Height", 95, 55, 175), ("wall", "Support thickness", 6, 3, 15)],
+    "pi": [("width", "Width", 103, 94, 240), ("depth", "Depth", 74, 66, 200),
+           ("height", "Height", 31, 23, 120), ("wall", "Wall thickness", 2.6, 1.2, 6)],
+    "sensor": [("width", "Width", 116, 74, 240), ("depth", "Depth", 80, 53, 200),
+               ("height", "Height", 30, 19, 100), ("wall", "Wall thickness", 2.6, 1.2, 6)],
+    "enclosure": [("width", "Width", 100, 45, 240), ("depth", "Depth", 68, 40, 200),
+                  ("height", "Height", 34, 14, 120), ("wall", "Wall thickness", 2.8, 1.2, 6)],
+    "organizer": [("width", "Width", 128, 65, 240), ("depth", "Depth", 88, 45, 200),
+                  ("height", "Height", 30, 12, 100), ("wall", "Wall thickness", 2.8, 1.2, 7)],
+}
+
+
+def hardware(key, part_id, position, name=None):
+    if key not in CATALOG:
+        raise ValueError(f"Catalog entry '{key}' was not found.")
+    entry = CATALOG[key]
+    return Component(id=part_id, name=name or entry["name"], shape="hardware",
+                     material="PCB" if entry["category"] in {"PCBs", "Single-board computers"} else "Hardware",
+                     dimensions=entry["dimensions"], catalog_id=key, position=position, printable=False)
+
+
+def template(family, name=None):
+    default_name, description = EXAMPLES.get(family, ("Custom product", "Product modeled in Craftors."))
+    parts = []
+    connections = []
+    if family == "stand":
+        parts = [Component(id="stand", name="Stand body", shape="stand")]
+    elif family == "organizer":
+        parts = [Component(id="tray", name="Divided tray", shape="tray")]
+    elif family in {"enclosure", "pi", "sensor"}:
+        parts = [Component(id="base", name="Housing base", shape="base", material="PETG"),
+                 Component(id="lid", name="Removable lid", shape="lid", material="PETG", dependencies=["base"])]
+        screw_x = {"sensor": 50, "pi": 43.5, "enclosure": 42}[family]
+        screw_y = {"sensor": 32, "pi": 29, "enclosure": 26}[family]
+        height = {"sensor": 30, "pi": 31, "enclosure": 34}[family]
+        parts += [hardware("m3-screw", f"screw-{i+1}", (x, y, height - 5.4), f"M3 screw {i+1}")
+                  for i, (x, y) in enumerate([(-screw_x, -screw_y), (screw_x, -screw_y),
+                                               (-screw_x, screw_y), (screw_x, screw_y)])]
+    if family == "pi":
+        parts.append(hardware("pi-board", "board", (0, 0, 6)))
+    if family == "sensor":
+        parts.extend([hardware("pcb", "board", (-20, 0, 6)),
+                      hardware("battery", "battery", (31, 1, 5)),
+                      hardware("sensor", "sensor", (-19, 0, 10))])
+        connections = [
+            {"component_a": "board", "pin_a": "v3v3", "component_b": "sensor", "pin_b": "vcc"},
+            {"component_a": "board", "pin_a": "gnd", "component_b": "sensor", "pin_b": "gnd"},
+        ]
+    return ProductSpec(name=name or default_name, family=family, description=description,
+                       requirements=["Use millimeters for all engineering dimensions."],
+                       assumptions=(["Confirm the fit and orientation against physical hardware."]
+                                    if family in {"sensor", "pi", "enclosure"} else []),
+                       parameters=[Parameter(key=k, label=l, value=v, minimum=i, maximum=a)
+                                   for k, l, v, i, a in PARAMETERS.get(family, [])],
+                       mounts=family in {"pi", "sensor", "enclosure"}, ventilation=family in {"pi", "sensor"},
+                       connector_side="right" if family in {"pi", "sensor"} else "none",
+                       graph=DesignGraph(components=parts, connections=connections))
+
+
+def edit(spec, operations):
+    product = spec.model_copy(deep=True)
+    results = []
+    for op in operations:
+        tool = op.tool
+        parts = product.graph.components
+        affected = next((part for part in parts if part.id == op.component_id), None)
+        if tool == "create_pico_temperature_monitor":
+            if parts:
+                raise ValueError("Use the Pico reference workflow on an empty project.")
+            dimensions = op.dimensions or (70, 35, 3)
+            plate = Component(id="mounting-plate", name="Pico support plate", shape="custom",
+                              material=op.material or "PLA", features=[Feature(operation="box", dimensions=dimensions)])
+            board = hardware("rp2040-pico", "pico", (0, 0, dimensions[2]))
+            product.graph.components = [plate, board]
+            product.engineering = EngineeringSpec(
+                subsystems=["mechanical", "electronics", "firmware", *(["software"] if op.enabled else [])],
+                firmware=FirmwareSpec(target="rp2040-pico", controller_id="pico", application="temperature-serial"),
+                companion="serial-logger" if op.enabled else None, protocol="usb-cdc-jsonl-v1",
+                assembly_steps=["Place the original Pico on the support plate using a removable insulating mount.",
+                                "Leave its Micro USB connector and SWD pads accessible. Verify clearance before powering."],
+            )
+            product.assumptions.append("The board height and attachment method need verification on physical parts.")
+        elif tool == "create_project_specification":
+            if not op.family:
+                raise ValueError("Choose a design family.")
+            product = template(op.family, op.name or product.name)
+            if op.requirements is not None:
+                product.requirements = op.requirements
+        elif tool == "set_dimensions":
+            if not op.parameters:
+                raise ValueError("Provide at least one dimension.")
+            parameters = {p.key: p for p in product.parameters}
+            for key, value in op.parameters.items():
+                if key not in parameters:
+                    raise ValueError(f"This design has no '{key}' parameter.")
+                parameters[key].value = value
+        elif tool == "assign_material":
+            if not op.material or (op.component_id and not affected):
+                raise ValueError("Choose a valid material and component.")
+            targets = [affected] if affected else [part for part in parts if part.printable]
+            if not targets:
+                raise ValueError("This design has no parts to assign a material to.")
+            for part in targets:
+                part.material = op.material
+        elif tool in {"create_component", "create_primitive"}:
+            if op.component:
+                parts.append(op.component)
+            elif op.component_id and op.feature:
+                parts.append(Component(id=op.component_id, name=op.name or op.component_id,
+                                       shape="custom", features=[op.feature], dimensions=op.feature.dimensions,
+                                       material=op.material or "PLA", color=op.color,
+                                       position=op.position or (0, 0, 0), rotation=op.rotation or (0, 0, 0)))
+            else:
+                raise ValueError("Supply a component or a named primitive feature.")
+        elif tool == "modify_component":
+            if not affected:
+                raise ValueError("Select an existing component.")
+            if not any(value is not None for value in (op.position, op.rotation, op.dimensions, op.name, op.material)):
+                raise ValueError("Supply a change to the selected component.")
+            if op.dimensions and affected.shape != "hardware":
+                raise ValueError("Change template parameters or custom features to resize this part.")
+            for field in ("position", "rotation", "dimensions", "name", "material"):
+                if (value := getattr(op, field)) is not None:
+                    setattr(affected, field, value)
+        elif tool == "set_part_color":
+            if not affected:
+                raise ValueError("Select an existing component to recolor.")
+            affected.color = op.color
+        elif tool == "set_motion_study":
+            if not op.motion or not any(part.id == op.motion.component_id for part in parts):
+                raise ValueError("Choose a component and supply its motion study.")
+            product.motion_studies = [
+                study for study in product.motion_studies
+                if (study.component_id, study.kind) != (op.motion.component_id, op.motion.kind)
+            ] + [op.motion]
+        elif tool == "delete_component":
+            if not affected:
+                raise ValueError("Select a component to delete.")
+            parts.remove(affected)
+            product.motion_studies = [study for study in product.motion_studies if study.component_id != affected.id]
+            for part in parts:
+                part.dependencies = [key for key in part.dependencies if key != affected.id]
+            product.graph.connections = [wire for wire in product.graph.connections
+                                         if affected.id not in (wire.component_a, wire.component_b)]
+        elif tool == "apply_boolean_operation":
+            if not affected or not op.feature or affected.shape == "import":
+                raise ValueError("Choose a modeled part and a boolean feature.")
+            affected.features.append(op.feature)
+        elif tool in {"replace_feature", "delete_feature"}:
+            if (not affected or affected.shape != "custom" or op.feature_index is None
+                    or op.feature_index >= len(affected.features)):
+                raise ValueError("Choose an existing feature on a custom component.")
+            if tool == "delete_feature":
+                del affected.features[op.feature_index]
+            elif op.feature:
+                affected.features[op.feature_index] = op.feature
+            else:
+                raise ValueError("Supply the replacement feature.")
+        elif tool in {"add_mounting_holes", "set_enclosure_options"}:
+            if product.family not in {"pi", "sensor", "enclosure"}:
+                raise ValueError("Mounts, ventilation and port placement require an enclosure.")
+            if op.enabled is not None or tool == "add_mounting_holes":
+                product.mounts = op.enabled if op.enabled is not None else True
+            if op.ventilation is not None:
+                product.ventilation = op.ventilation
+            if op.connector_side is not None:
+                product.connector_side = op.connector_side
+        elif tool == "place_hardware_component":
+            if not op.catalog_id or op.position is None:
+                raise ValueError("Choose a catalog part and XYZ placement.")
+            key = op.component_id or op.catalog_id
+            existing_ids = {part.id for part in parts}
+            if not op.component_id and key in existing_ids:
+                key = next(f"{key}-{i}" for i in range(2, 34) if f"{key}-{i}" not in existing_ids)
+            part = hardware(op.catalog_id, key, op.position, op.name)
+            if op.rotation:
+                part.rotation = op.rotation
+            parts.append(part)
+        elif tool == "create_assembly":
+            if op.connections is not None:
+                product.graph.connections = op.connections
+        elif tool in {"inspect_geometry", "validate_design", "analyze_clearances", "create_revision",
+                      "compare_revisions", "restore_revision", "repair_geometry", "export_model"}:
+            raise ValueError(f"Use the dedicated revision, validation, or export interface for {tool}.")
+        results.append(ToolResult(tool=tool, detail=(op.component_id or product.name)))
+    return ProductSpec.model_validate(product.model_dump()), results
+
+
+def local_plan(spec, prompt):
+    query = prompt.casefold()
+    operations = []
+    if not spec.graph.components:
+        families = [family for family, pattern in KEYWORDS.items() if re.search(pattern, query)]
+        if not families:
+            return Decision(message="Which prototype should we start with? Try a phone stand, Raspberry Pi case, sensor enclosure, desktop organizer, or electronics enclosure.", operations=[])
+        family = "pi" if "pi" in families else families[0]
+        operations.append(Operation(tool="create_project_specification", family=family, requirements=[prompt[:260]]))
+    params = {}
+    for name in ("width", "depth", "height", "wall"):
+        wider = {"width": "wider", "depth": "deeper", "height": "taller", "wall": "thicker"}[name]
+        relative = re.search(rf"(\d+(?:\.\d+)?)\s*mm\s+(?:{wider})", query)
+        absolute = re.search(rf"(?:{name})(?:\s+(?:thickness|to|is|of|at))*\s*(\d+(?:\.\d+)?)", query)
+        current = next((p.value for p in spec.parameters if p.key == name), None)
+        if relative and current is not None:
+            params[name] = current + float(relative[1])
+        elif absolute:
+            params[name] = float(absolute[1])
+    if params:
+        operations.append(Operation(tool="set_dimensions", parameters=params))
+    if "vent" in query and (spec.graph.components or "enclosure" in query):
+        operations.append(Operation(tool="set_enclosure_options", ventilation=True))
+    if re.search(r"mount(?:ing)?\s+holes|screw bosses", query):
+        operations.append(Operation(tool="add_mounting_holes", enabled=True))
+    if re.search(r"usb|connector|port", query):
+        for side in ("left", "right"):
+            if side in query:
+                operations.append(Operation(tool="set_enclosure_options", connector_side=side))
+    if (material := re.search(r"\b(petg|pla|abs|tpu|aluminum)\b", query)):
+        value = material[1].capitalize() if material[1] == "aluminum" else material[1].upper()
+        operations.append(Operation(tool="assign_material", material=value))
+    if "replace" in query and "battery" in query and "small" in query:
+        old = next((p for p in spec.graph.components if p.catalog_id in {"battery", "compact-battery"}), None)
+        if old:
+            operations += [Operation(tool="delete_component", component_id=old.id),
+                           Operation(tool="place_hardware_component", catalog_id="compact-battery", position=old.position)]
+    if spec.graph.components and re.search(r"\badd\b", query):
+        for key, position in [("battery", (24, 0, 5)), ("sensor", (-23, 0, 5))]:
+            if key in query:
+                operations.append(Operation(tool="place_hardware_component", catalog_id=key, position=position))
+    message = ("Applied the supported design changes." if operations else
+               "Local design commands support named templates, dimensions in mm, materials, enclosure vents, mounting holes, and battery or sensor placement. Use the builder controls for more detailed edits.")
+    return Decision(message=message, operations=operations)
+
