@@ -12,7 +12,7 @@ def proposal_for(before, after):
         "name": "name", "shape": "geometry type", "material": "material", "color": "color",
         "position": "position", "rotation": "rotation", "dimensions": "dimensions",
         "catalog_id": "catalog part", "source": "imported geometry", "dependencies": "dependencies",
-        "features": "solid features", "printable": "printable setting",
+        "features": "solid features", "printable": "printable setting", "case": "case parameters",
     }
     changes = {}
     for key, part in original.items():
@@ -26,6 +26,9 @@ def proposal_for(before, after):
                 continue
             if field in {"features", "dependencies", "source"}:
                 labels.append(f"Change {label}")
+            elif field == "case" and old is not None and new is not None:
+                labels.extend(f"Case {key.replace('_', ' ')}: {value} → {getattr(new, key)}"
+                              for key, value in old.model_dump().items() if value != getattr(new, key))
             else:
                 labels.append(f"{label.capitalize()}: {old if old is not None else 'default'} → {new if new is not None else 'default'}")
         if labels:

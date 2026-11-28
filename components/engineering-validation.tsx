@@ -84,6 +84,24 @@ export function EngineeringValidation({id, revision, report, disabled, selectPar
       {resume && <button className="button" disabled={disabled} onClick={resume}>Resume task</button>}
     </div>
     {error && <p role="alert">{error}</p>}
+    {report?.verification && report.verification.tests > 0 && <details className="engineering-finding" open
+      data-testid="verification-summary">
+      <summary>
+        <span>{report.verification.failed ? "Failed" : report.verification.computational_checks_passed ? "Passed" : "Unverified"}</span>
+        {" "}Verification tests: {report.verification.passed} of {report.verification.tests} passed
+        {" "}({report.verification.ai_generated} AI-generated)
+        {report.verification.iterations.length > 1 && ` after ${report.verification.iterations.length} design iterations`}
+      </summary>
+      <div className="engineering-detail">
+        {report.verification.iterations.map(row => <p key={row.compile}>
+          Iteration {row.compile}: {row.failed.length ? `failed ${row.failed.join(", ")}` : "all computed tests passed"}
+        </p>)}
+        {report.verification.physical_tests_required.length > 0 && <>
+          <p>Before production, run these physical tests:</p>
+          {report.verification.physical_tests_required.map(text => <p key={text}>{text}</p>)}
+        </>}
+      </div>
+    </details>}
     {findings.map(f => <details className={`engineering-finding ${f.severity}`} key={f.id}>
       <summary><span>{labels[f.status]}</span> {f.message}</summary>
       <div className="engineering-detail">

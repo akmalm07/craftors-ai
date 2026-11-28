@@ -61,10 +61,41 @@ class Parameter(Model):
         return self
 
 
+class CaseSpec(Model):
+    """Bounded parameters for a fitted device case. All values are millimeters."""
+    device_id: Key = Field(description="Reference device ID from the device registry, such as iphone-18-pro.")
+    clearance: Annotated[float, Field(ge=0.05, le=1.5)] = 0.25
+    wall: Annotated[float, Field(ge=0.8, le=4)] = 1.6
+    back: Annotated[float, Field(ge=0.8, le=4)] = 1.4
+    lip: Annotated[float, Field(ge=0, le=2.5, description="Screen-edge overhang that retains the device.")] = 0.9
+    lip_thickness: Annotated[float, Field(ge=0.6, le=3)] = 1.0
+    bumper: Annotated[float, Field(ge=0, le=6, description="Extra corner thickness for drop protection.")] = 2.0
+    camera_margin: Annotated[float, Field(ge=0.3, le=5)] = 1.2
+    camera_guard: Annotated[float, Field(ge=0, le=3, description="Rim depth below the camera lenses.")] = 0.5
+    opening_margin: Annotated[float, Field(ge=0.3, le=4)] = 1.0
+
+
+Positive = Annotated[float, Field(ge=0, le=6)]
+
+
+class CaseUpdate(Model):
+    """Case values in an operation. Omitted values keep the current case's values."""
+    device_id: Key | None = None
+    clearance: Annotated[float, Field(ge=0.05, le=1.5)] | None = None
+    wall: Annotated[float, Field(ge=0.8, le=4)] | None = None
+    back: Annotated[float, Field(ge=0.8, le=4)] | None = None
+    lip: Annotated[float, Field(ge=0, le=2.5)] | None = None
+    lip_thickness: Annotated[float, Field(ge=0.6, le=3)] | None = None
+    bumper: Positive | None = None
+    camera_margin: Annotated[float, Field(ge=0.3, le=5)] | None = None
+    camera_guard: Annotated[float, Field(ge=0, le=3)] | None = None
+    opening_margin: Annotated[float, Field(ge=0.3, le=4)] | None = None
+
+
 class Component(Model):
     id: Key
     name: Label
-    shape: Literal["stand", "base", "lid", "tray", "hardware", "custom", "import"]
+    shape: Literal["stand", "base", "lid", "tray", "hardware", "custom", "import", "device_case", "device"]
     material: Material = "PLA"
     color: Color | None = None
     position: Vec = (0, 0, 0)
@@ -75,6 +106,7 @@ class Component(Model):
     dependencies: list[Key] = Field(default_factory=list, max_length=20)
     features: list[Feature] = Field(default_factory=list, max_length=24)
     printable: bool = True
+    case: CaseSpec | None = None
 
     @model_validator(mode="after")
     def check_shape(self):
@@ -84,6 +116,15 @@ class Component(Model):
             raise ValueError("Hardware needs a catalog entry.")
         if self.shape == "import" and not self.source:
             raise ValueError("An imported part needs a source artifact.")
+        if self.shape in {"device_case", "device"}:
+            from .devices import device
+            if not self.case:
+                raise ValueError("A device case needs case parameters with a device_id.")
+            device(self.case.device_id)
+            if self.shape == "device" and self.printable:
+                raise ValueError("A reference device is not printable.")
+        elif self.case:
+            raise ValueError("Case parameters apply only to device cases.")
         return self
 
 
@@ -157,6 +198,11 @@ class ProductSpec(Model):
     def check_parameters(self):
         if len({p.key for p in self.parameters}) != len(self.parameters):
             raise ValueError("Parameter keys must be unique.")
+        cases = {part.case.device_id: part.case for part in self.graph.components if part.shape == "device_case"}
+        for part in self.graph.components:
+            # A reference device is always placed by its case's parameters so fit tests measure the real assembly.
+            if part.shape == "device" and part.case.device_id in cases and part.case != cases[part.case.device_id]:
+                part.case = cases[part.case.device_id].model_copy()
         study_keys = {(study.component_id, study.kind) for study in self.motion_studies}
         part_ids = {part.id for part in self.graph.components}
         if len(study_keys) != len(self.motion_studies) or any(part_id not in part_ids for part_id, _ in study_keys):
@@ -170,7 +216,8 @@ class Operation(Model):
                   "add_mounting_holes", "set_enclosure_options", "place_hardware_component",
                   "create_assembly", "inspect_geometry", "validate_design", "analyze_clearances",
                   "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
-                  "set_part_color", "set_motion_study", "replace_feature", "delete_feature"]
+                  "set_part_color", "set_motion_study", "replace_feature", "delete_feature",
+                  "create_device_case", "set_case_parameters"]
     component_id: Key | None = None
     family: Family | None = None
     name: Label | None = None
@@ -192,6 +239,7 @@ class Operation(Model):
     connections: list[Connection] | None = Field(default=None, max_length=80)
     revision_id: str | None = None
     format: Literal["step", "stl", "glb", "obj", "3mf", "dxf"] | None = None
+    case: CaseUpdate | None = None
 
 
 class ToolResult(Model):

@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 class EngineeringModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -33,6 +33,55 @@ class EngineeringPlan(EngineeringModel):
     questions: list[str] = Field(default_factory=list, max_length=5)
     research_queries: list[str] = Field(default_factory=list, max_length=6)
     steps: list[str] = Field(default_factory=list, max_length=12)
+    target_device: str | None = Field(default=None, max_length=80, description=(
+        "The exact device a fitted accessory such as a case, sleeve or mount must fit, for example 'iPhone 18 Pro'."))
+
+
+TestKind = Literal["fit_no_interference", "fit_clearance", "access_opening", "retention_lip", "insertion_strain",
+                   "drop_energy", "mass_limit", "extent_limit", "wall_minimum", "watertight"]
+Bound = Annotated[float, Field(ge=-5000, le=5000, allow_inf_nan=False)]
+
+
+class VerificationTest(EngineeringModel):
+    """A declarative test executed by the deterministic geometry and physics verifier. It is data, not code."""
+    id: Identifier
+    kind: TestKind
+    title: str = Field(min_length=1, max_length=160)
+    rationale: str = Field(default="", max_length=300)
+    origin: Literal["ai", "default"] = "ai"
+    component_id: Identifier | None = None
+    reference_id: Identifier | None = None
+    feature: Identifier | None = None
+    axis: Literal["x", "y", "z"] | None = None
+    minimum: Bound | None = None
+    maximum: Bound | None = None
+    drop_height_mm: float | None = Field(default=None, ge=100, le=3000)
+    safety_factor: float | None = Field(default=None, ge=1, le=5)
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
+            raise ValueError("A test minimum cannot exceed its maximum.")
+        return self
+
+
+class VerificationPlan(EngineeringModel):
+    summary: str = Field(min_length=1, max_length=600)
+    tests: list[VerificationTest] = Field(default_factory=list, max_length=16)
+
+    @field_validator("tests", mode="before")
+    @classmethod
+    def drop_invalid_tests(cls, rows):
+        """Discard individually invalid proposals, such as contradictory bounds, and keep the rest."""
+        if not isinstance(rows, list):
+            return rows
+        kept = []
+        for row in rows[:16]:
+            try:
+                kept.append(VerificationTest.model_validate(row))
+            except ValueError:
+                continue
+        return kept
 
 
 class FirmwareSpec(EngineeringModel):
@@ -70,6 +119,7 @@ class EngineeringSpec(EngineeringModel):
     pcb: PCBConstraints | None = None
     assembly_steps: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=24)
     open_issues: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=20)
+    verification_tests: list[VerificationTest] = Field(default_factory=list, max_length=40)
 
 
 class Finding(EngineeringModel):

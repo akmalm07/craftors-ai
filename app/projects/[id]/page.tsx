@@ -26,7 +26,8 @@ const previewUrl=(project:string,playback:DraftPlayback,frame:number)=>
   `/api/projects/${project}/drafts/${playback.jobId}/${playback.draft.token}/${frame}.glb`;
 const stages:Record<string,string>={UNDERSTANDING:"Reading your brief",RESEARCHING:"Checking project context",PLANNING:"Planning CAD features",
   GENERATING_MECHANICAL:"Preparing geometry",GENERATING_ELECTRONICS:"Preparing hardware",ASSEMBLING:"Compiling CAD parts",
-  GENERATING_SOFTWARE:"Building firmware and software",FINAL_VALIDATION:"Running engineering checks"};
+  GENERATING_SOFTWARE:"Building firmware and software",FINAL_VALIDATION:"Running engineering checks",
+  "Repairing design":"Repairing failed tests",VERIFYING_PROPOSAL:"Verifying the proposed change"};
 const viewportTools=[
   {key:"grid",label:"Toggle grid",Icon:Grid3X3},{key:"wire",label:"Wireframe",Icon:ScanLine},{key:"section",label:"Section view",Icon:Square},
   {key:"exploded",label:"Exploded view",Icon:Layers3},{key:"measure",label:"Measure distance",Icon:Ruler},{key:"gizmo",label:"Move component",Icon:Move},

@@ -120,7 +120,9 @@ def test_streaming_provider_fixture_runs_the_engineering_pipeline(client, monkey
         assert payload["stream"] is True
         attempts.append(payload)
         tool = payload["tool_choice"]["function"]["name"]
-        if len(attempts) == 1:
+        if tool == "create_verification_plan":
+            reply = '{"summary":"Check the stand mass.","tests":[{"id":"stand-mass","kind":"mass_limit","title":"Stand mass","component_id":"stand","maximum":500}]}'
+        elif len(attempts) == 1:
             assert tool == "create_engineering_plan"
             reply = '{"summary":"Design a stand","subsystems":["mechanical"]}'
         else:
@@ -140,12 +142,16 @@ def test_streaming_provider_fixture_runs_the_engineering_pipeline(client, monkey
     path = f"/api/projects/{project['id']}"
     job = complete(client, client.post(path + "/jobs", json={"mode": "provider", "prompt": "Make a phone stand."}))
     r = client.get(path + f"/revisions/{job['revision_id']}").json()
-    assert len(attempts) == 3
+    assert len(attempts) == 4
     assert "plan_format_feedback" in attempts[2]["messages"][1]["content"]
+    assert attempts[3]["tool_choice"]["function"]["name"] == "create_verification_plan"
     assert r["provider"] == "openai"
-    assert r["usage"]["input_tokens"] == 90
-    assert r["usage"]["output_tokens"] == 60
-    assert abs(r["usage"]["cost_usd"] - .00021) < 1e-12
+    assert r["usage"]["input_tokens"] == 120
+    assert r["usage"]["output_tokens"] == 80
+    assert abs(r["usage"]["cost_usd"] - .00028) < 1e-12
+    tests = r["design"]["engineering"]["verification_tests"]
+    assert [(t["id"], t["origin"]) for t in tests] == [("stand-mass", "ai")]
+    assert r["manifest"]["verification"][0]["status"] == "PASS"
     assert r["design"]["family"] == "stand"
     assert client.get(path + f"/revisions/{r['id']}/assets/stand/glb").content[:4] == b"glTF"
     assert [event["stage"] for event in job["events"]].count("FINAL_VALIDATION") == 1
@@ -159,7 +165,10 @@ def test_blank_ai_product_streams_solids_and_keeps_drafts_private(client, monkey
     from craftors.engineering_types import EngineeringPlan
     from craftors.schema import Decision, Operation
 
-    async def provider(context, *_args, planning=False):
+    async def provider(context, *_args, planning=False, stage=None):
+        if stage == "tests":
+            from craftors.engineering_types import VerificationPlan
+            return VerificationPlan(summary="No extra tests."), "openai", "fixture", {}
         assert context["starting_from_blank"]
         if planning:
             return EngineeringPlan(summary="Design a small tool dock.", intent="build", template_family="custom",
@@ -205,7 +214,10 @@ def test_ai_edit_requires_bound_consent_colored_exports_and_verification(client,
     from craftors.engineering_types import EngineeringPlan
     from craftors.schema import Decision, Operation
 
-    async def provider(context, *_args, planning=False):
+    async def provider(context, *_args, planning=False, stage=None):
+        if stage == "tests":
+            from craftors.engineering_types import VerificationPlan
+            return VerificationPlan(summary="No extra tests."), "openai", "fixture", {}
         assert [part["id"] for part in context["attached_parts"]] == ["stand"]
         if planning:
             return EngineeringPlan(summary="Recolor the selected part.", intent="revise"), "openai", "fixture", {}

@@ -2,7 +2,10 @@ import re
 
 from .catalog import CATALOG
 from .engineering_types import EngineeringSpec, FirmwareSpec
-from .schema import Component, Decision, DesignGraph, Feature, Operation, Parameter, ProductSpec, ToolResult
+from .devices import DEVICES, device, resolve as resolve_device
+from .schema import CaseSpec, CaseUpdate, Component, Decision, DesignGraph, Feature, Operation, Parameter, ProductSpec, ToolResult
+
+CASE_WORDS = r"\b(?:case|cover|bumper|sleeve|shell)\b"
 
 EXAMPLES = {
     "sensor": ("Environmental Sensor", "A vented two-part housing with an internal sensor, carrier PCB, and battery."),
@@ -79,6 +82,43 @@ def template(family, name=None):
                        graph=DesignGraph(components=parts, connections=connections))
 
 
+def device_case(case, name=None, material=None):
+    """A fitted case plus a non-printable reference body used for fit verification."""
+    profile = device(case.device_id)
+    parts = [
+        Component(id="case", name=f"{profile['name']} case", shape="device_case", material=material or "TPU", case=case),
+        Component(id="device", name=f"{profile['name']} reference body", shape="device", material="Hardware",
+                  case=CaseSpec(device_id=case.device_id), printable=False, dependencies=["case"], color="#2b3138"),
+    ]
+    return ProductSpec(
+        name=name or f"{profile['name']} case", family="custom",
+        description=f"A one-piece fitted protective case for the {profile['name']} with a screen lip, raised camera "
+                    "guard, button and port openings, and reinforced corners.",
+        requirements=[f"Fit the {profile['name']} body ({profile['length']:g} × {profile['width']:g} × "
+                      f"{profile['depth']:g} mm, {profile['source_url']})."],
+        assumptions=[profile["provenance"][:260]],
+        graph=DesignGraph(components=parts))
+
+
+def case_values(op, current):
+    """Merge op.case (complete or partial) and any parameters map onto the current case values."""
+    values = op.case.model_dump(exclude_none=True) if op.case else {}
+    if op.parameters:
+        # Body dimensions come from the reviewed device envelope, so a case operation never sets them.
+        op = op.model_copy(update={"parameters": {key: value for key, value in op.parameters.items()
+                                                  if key not in {"width", "depth", "height", "length"}}})
+        unknown = set(op.parameters) - set(CaseSpec.model_fields)
+        if unknown:
+            raise ValueError(f"Unknown case parameters: {', '.join(sorted(unknown))}.")
+        values.update(op.parameters)
+    if not values:
+        return None
+    merged = {**(current.model_dump() if current else {}), **values}
+    if "device_id" not in merged:
+        raise ValueError(f"Supply case.device_id from the device registry: {', '.join(DEVICES)}.")
+    return CaseSpec.model_validate(merged)
+
+
 def edit(spec, operations):
     product = spec.model_copy(deep=True)
     results = []
@@ -102,6 +142,31 @@ def edit(spec, operations):
                                 "Leave its Micro USB connector and SWD pads accessible. Verify clearance before powering."],
             )
             product.assumptions.append("The board height and attachment method need verification on physical parts.")
+        elif tool == "create_device_case":
+            case = case_values(op, None)
+            if not case:
+                raise ValueError(f"Supply case.device_id from the device registry: {', '.join(DEVICES)}.")
+            if parts:
+                raise ValueError("Create a device case in an empty project, or edit it with set_case_parameters.")
+            requirements = list(product.requirements)
+            product = device_case(case, op.name, op.material)
+            product.requirements = [*product.requirements, *requirements][:16]
+        elif tool == "set_case_parameters":
+            target = affected or next((part for part in parts if part.shape == "device_case"), None)
+            if not target or target.shape != "device_case":
+                raise ValueError("This design has no device case. Create one with create_device_case.")
+            case = case_values(op, target.case)
+            if not case:
+                raise ValueError("Supply case values in case or parameters, such as bumper or opening_margin.")
+            if case.device_id != target.case.device_id:
+                reference = next((part for part in parts if part.shape == "device"), None)
+                if reference:
+                    reference.case = CaseSpec(device_id=case.device_id)
+                    reference.name = f"{device(case.device_id)['name']} reference body"
+                target.name = f"{device(case.device_id)['name']} case"
+            target.case = case
+            if op.material:
+                target.material = op.material
         elif tool == "create_project_specification":
             if not op.family:
                 raise ValueError("Choose a design family.")
@@ -211,6 +276,13 @@ def edit(spec, operations):
 def local_plan(spec, prompt):
     query = prompt.casefold()
     operations = []
+    target, note = resolve_device(prompt)
+    if not spec.graph.components and target and re.search(CASE_WORDS, query):
+        material = re.search(r"\b(petg|pla|abs|tpu)\b", query)
+        operation = Operation(tool="create_device_case", case=CaseUpdate(device_id=target),
+                              material=material[1].upper() if material else None)
+        message = f"Built a fitted {DEVICES[target]['name']} case with verification tests." + (f" {note}" if note else "")
+        return Decision(message=message, operations=[operation])
     if not spec.graph.components:
         families = [family for family, pattern in KEYWORDS.items() if re.search(pattern, query)]
         if not families:

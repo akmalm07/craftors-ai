@@ -9,6 +9,7 @@ import time
 from .catalog import CATALOG
 from .engineering_types import Finding
 from .knowledge import profiles
+from .verification import readiness
 
 REPORT_VERSION = 1
 CODES = {
@@ -236,6 +237,16 @@ def validate(spec, manifest, requirements, builds, sources, requested=()):
             f'Solid intersection between {" and ".join(overlap["parts"])}.', component_id=overlap["parts"][0],
             actual=overlap["volume_mm3"], expected=0, unit="mm³", evidence="OCCT Boolean intersection volume.",
             suggested_fixes=["Move the parts or adjust their mating geometry."]))
+    for test in manifest.get("verification", []):
+        status = test["status"] if test["status"] in {"PASS", "FAIL", "UNKNOWN", "NOT_APPLICABLE"} else "UNKNOWN"
+        fixes = (["Revise the design so this verification test passes."] if status == "FAIL" else [])
+        findings.append(finding(f"TEST_{test['kind'].upper()}", status, "mechanical",
+            f"{test['title']}: {test['message']}", component_id=test.get("component_id"), rule_id=test["id"],
+            actual=test.get("actual"), expected=test.get("expected"), unit=test.get("unit"),
+            evidence=f"{'AI-generated' if test['origin'] == 'ai' else 'Default'} test. {test.get('evidence') or ''}".strip(),
+            suggested_fixes=fixes, automatic_repair=status == "FAIL"))
+    for message in readiness(manifest.get("verification", []))["physical_tests_required"]:
+        findings.append(finding("PHYSICAL_TEST_REQUIRED", "PHYSICAL_TEST_REQUIRED", "mechanical", message))
     if evidence.get("unverified_intersections"):
         findings.append(finding("VALIDATOR_UNAVAILABLE", "UNKNOWN", "mechanical", "Some candidate solid intersections could not be evaluated.",
                                 actual=evidence["unverified_intersections"]))

@@ -1,0 +1,535 @@
+"""LangGraph engineering process: understand, research, design, apply, plan tests, compile, verify, repair.
+
+The graph never executes provider output. Each node validates bounded Pydantic records and dispatches the
+same design operations as the manual controls. Compile and verify run in the timed CAD subprocess.
+"""
+import re
+import shutil
+from typing import Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from . import agent
+from .approval import proposal_for
+from .catalog import CATALOG
+from .db import Session, uid
+from .designs import CASE_WORDS, edit, local_plan
+from .devices import resolve as resolve_device, summary as device_summary
+from .drafts import draft_dir
+from .engineering_types import EngineeringPlan, EngineeringSpec
+from .knowledge import profiles, search
+from .memory import context_memory, requirements
+from .providers import web_research, web_search_enabled
+from .schema import CaseSpec, CaseUpdate, Decision, Operation, ProductSpec
+from .validation import validate
+from .verification import auto_repair, failing, merge, readiness
+
+MAX_COMPILES = 5
+MAX_AI_REPAIRS = 3
+MATERIAL_WORDS = r"\b(?:pla|petg|abs|tpu|pa12|nylon|resin|aluminum|aluminium|steel)\b"
+
+
+class State(TypedDict, total=False):
+    # Inputs supplied by the worker.
+    job: Any
+    req: Any
+    spec: ProductSpec
+    snapshot: dict
+    base: Any
+    settings: dict
+    requested: list
+    hooks: Any
+    # Engineering record.
+    plan: EngineeringPlan | None
+    decision: Decision | None
+    ops: list
+    answer: str | None
+    name: str
+    model: str | None
+    usage: dict
+    sources: list
+    tool_records: list
+    context: dict
+    device_id: str | None
+    device_note: str | None
+    ai_tests: list | None
+    result: ProductSpec | None
+    tool_results: list
+    manifest: dict | None
+    report: dict | None
+    builds: dict
+    artifact_id: str | None
+    compiles: int
+    ai_repairs: int
+    iterations: list
+    repair_notes: list
+    pending_approval: dict | None
+    error: str | None
+    outcome: str
+
+
+def add_usage(state, extra):
+    usage = dict(state.get("usage") or {})
+    for metric, value in (extra or {}).items():
+        usage[metric] = usage.get(metric, 0) + value
+    return usage
+
+
+def provider_mode(state):
+    req = state["req"]
+    return bool(req.prompt and not req.operations and req.mode == "provider")
+
+
+def is_case_request(state):
+    plan = state.get("plan")
+    text = " ".join(filter(None, [state["req"].prompt, plan.summary if plan else ""]))
+    return bool(state.get("device_id")) and bool(re.search(CASE_WORDS, text.casefold()))
+
+
+def records_for(project_id):
+    with Session() as db:
+        return [row for row in requirements(db, project_id) if row["status"] != "superseded"]
+
+
+async def understand(state):
+    job, req, hooks = state["job"], state["req"], state["hooks"]
+    out = {"name": "manual", "model": None, "usage": {}, "answer": None, "plan": None, "decision": None,
+           "sources": [], "tool_records": [], "context": {}, "ops": list(req.operations), "compiles": 0,
+           "ai_repairs": 0, "iterations": [], "ai_tests": None, "builds": {}, "error": None}
+    if req.operations or not req.prompt:
+        return out
+    hooks.progress(job.id, "UNDERSTANDING")
+    if req.mode == "local":
+        decision = local_plan(state["spec"], req.prompt)
+        device_id, note = resolve_device(req.prompt)
+        return {**out, "name": "local", "decision": decision, "ops": decision.operations, "answer": decision.message,
+                "device_id": device_id, "device_note": note}
+    saved = job.payload.get("checkpoint", {})
+    with Session() as db:
+        memory = context_memory(db, job.project_id, req.prompt)
+    base = state["base"]
+    snapshot = state["snapshot"]
+    catalog = [{"id": item["id"], "name": item["name"], "dimensions": item["dimensions"],
+                "pins": item["pins"], "source": item["datasheet"]} for item in CATALOG.values()]
+    context = {"prompt": req.prompt, "design": snapshot, "memory": memory, "catalog": catalog,
+               "starting_from_blank": not snapshot["graph"]["components"],
+               "attached_parts": [part for part in snapshot["graph"]["components"] if part["id"] in req.context_parts],
+               "manufacturing_profiles": [{k: p[k] for k in ("id", "manufacturer", "process", "material", "tier")}
+                                          for p in profiles()],
+               "selected_profile": req.profile_id or snapshot.get("engineering", {}).get("profile_id"),
+               "findings": (base.manifest.get("engineering_report") if base else None)
+               or (base.manifest.get("checks", []) if base else [])}
+    usage, name, model = dict(saved.get("usage", {})), saved.get("provider"), saved.get("model")
+    settings = state["settings"]
+    if saved.get("plan"):
+        plan = EngineeringPlan.model_validate(saved["plan"])
+    else:
+        plan, name, model, usage = await hooks.bounded(agent.generate(
+            context, settings.get("provider"), req.model or settings.get("model"), planning=True), 70, job.id)
+        agent.checkpoint(job.id, plan=plan.model_dump(mode="json"), usage=usage, provider=name, model=model)
+    agent.plan_memory(job, job.project_id, plan)
+    device_id, note = resolve_device(plan.target_device or "")
+    if not device_id:
+        device_id, prompt_note = resolve_device(req.prompt)
+        note = note or prompt_note
+    existing = next((part for part in state["spec"].graph.components if part.shape == "device_case"), None)
+    if existing and not device_id:
+        device_id = existing.case.device_id
+    if device_id:
+        context["device_profile"] = device_summary(device_id)
+        if note:
+            context["device_note"] = note
+    return {**out, "plan": plan, "name": name, "model": model, "usage": usage, "context": context,
+            "device_id": device_id, "device_note": note}
+
+
+async def research(state):
+    if not provider_mode(state):
+        return {}
+    job, req, plan, hooks = state["job"], state["req"], state["plan"], state["hooks"]
+    hooks.progress(job.id, "RESEARCHING")
+    saved = job.payload.get("checkpoint", {})
+    queries = [req.prompt, *plan.research_queries]
+    sources = list({item["id"]: item for query in queries for item in search(query, limit=4)}.values())
+    usage = state["usage"]
+    web = saved.get("web_sources")
+    if web is None and web_search_enabled(state["name"]) and plan.research_queries:
+        try:
+            web, web_usage = await hooks.bounded(web_research(plan.research_queries, plan.summary), 75, job.id)
+        except ValueError:
+            # Web search is supplementary evidence. A slow search never blocks the design.
+            web, web_usage = [], {}
+        usage = add_usage(state, web_usage)
+        agent.checkpoint(job.id, web_sources=web, usage=usage)
+    sources += web or []
+    memory = state["context"]["memory"]
+    tools = [
+        {"tool": "retrieve_project_memory", "result": {"requirements": len(memory["requirements"]),
+                                                       "episodes": [row["id"] for row in memory["episodes"]]}},
+        {"tool": "search_engineering_knowledge", "result": {"queries": queries, "source_ids": [s["id"] for s in sources]}},
+        {"tool": "create_engineering_plan", "result": {"subsystems": plan.subsystems, "steps": plan.steps}},
+    ]
+    if web is not None:
+        tools.append({"tool": "web_search", "result": {"queries": plan.research_queries[:4],
+                                                       "citations": [s["source_url"] for s in web if s.get("source_url")][:8]}})
+    if state.get("device_id"):
+        tools.append({"tool": "resolve_device_envelope", "result": {"device_id": state["device_id"],
+                                                                    "note": state.get("device_note")}})
+    agent.checkpoint(job.id, tool_records=tools)
+    context = {**state["context"], "engineering_plan": plan.model_dump(mode="json"), "retrieved_sources": sources}
+    return {"sources": sources, "tool_records": tools, "context": context, "usage": usage}
+
+
+def complete_case_ops(state, ops):
+    """Fill a create_device_case that names no case from the resolved device and any parameter values."""
+    if not state.get("device_id"):
+        return ops
+    fixed = []
+    for op in ops:
+        if op.tool == "create_device_case" and not (op.case and op.case.device_id):
+            values = {key: value for key, value in (op.parameters or {}).items() if key in CaseSpec.model_fields}
+            values.update(op.case.model_dump(exclude_none=True) if op.case else {})
+            op = op.model_copy(update={"case": CaseUpdate(**{**values, "device_id": state["device_id"]}),
+                                       "parameters": None})
+        fixed.append(op)
+    return fixed
+
+
+def case_operation(state, ops=None):
+    material = next((op.material for op in ops or [] if op.tool == "create_device_case" and op.material), None)
+    return Operation(tool="create_device_case", case=CaseUpdate(device_id=state["device_id"]), material=material or "TPU")
+
+
+async def design(state):
+    if state["req"].operations or not state["req"].prompt:
+        return {}
+    if not provider_mode(state):
+        return {}
+    job, req, hooks, plan = state["job"], state["req"], state["hooks"], state["plan"]
+    hooks.progress(job.id, "PLANNING")
+    saved = job.payload.get("checkpoint", {})
+    usage, name, model = state["usage"], state["name"], state["model"]
+    reference = agent.pico_reference(plan, req.prompt, state["snapshot"])
+    if saved.get("decision"):
+        decision = Decision.model_validate(saved["decision"])
+    elif reference:
+        decision = reference
+        agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage)
+    else:
+        decision, name, model, extra = await hooks.bounded(agent.generate(state["context"], name, model), 70, job.id)
+        usage = add_usage(state, extra)
+        decision = decision.model_copy(update={"operations": complete_case_ops(state, decision.operations)})
+        blank = not state["spec"].graph.components
+        records = list(state["tool_records"])
+        if blank and is_case_request(state) and plan.intent in {"build", "revise"} and not any(
+                op.tool == "create_device_case" for op in decision.operations):
+            # A fitted case must come from the device envelope. Primitive approximations are rejected.
+            note = state.get("device_note")
+            decision = Decision(message=(f"{decision.message} The case is generated from the reviewed device envelope."
+                                         + (f" {note}" if note else ""))[:1600],
+                                operations=[case_operation(state, decision.operations)])
+            records.append({"tool": "device_case_guard", "result": {"device_id": state["device_id"]}})
+        elif state.get("device_note") and state["device_note"] not in decision.message:
+            decision = decision.model_copy(update={"message": f"{decision.message} {state['device_note']}"[:1600]})
+        agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage, provider=name, model=model)
+        return {"decision": decision, "ops": decision.operations, "answer": decision.message, "name": name,
+                "model": model, "usage": usage, "tool_records": records}
+    return {"decision": decision, "ops": decision.operations, "answer": decision.message, "name": name,
+            "model": model, "usage": usage}
+
+
+def triage(state):
+    """Decide whether the request produces a candidate design or only a response."""
+    req, plan, decision, spec = state["req"], state.get("plan"), state.get("decision"), state["spec"]
+    blocked = any(row["status"] == "FAIL" for row in state["requested"])
+    original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
+    if blocked or (not original and not state["ops"] and not req.profile_id and not (decision and decision.engineering)):
+        return "respond"
+    return "apply"
+
+
+async def respond(state):
+    job, plan, spec = state["job"], state.get("plan"), state["spec"]
+    answer, report = state.get("answer"), None
+    blocked = any(row["status"] == "FAIL" for row in state["requested"])
+    if blocked or (plan and plan.subsystems and not state["base"]):
+        result = spec.model_copy(deep=True)
+        result.engineering.subsystems = plan.subsystems if plan else []
+        result.engineering.open_issues = [answer] if answer and len(answer) <= 350 else []
+        state["hooks"].progress(job.id, "FINAL_VALIDATION")
+        report = validate(result, {"components": []}, records_for(job.project_id), {}, state["sources"],
+                          state["requested"])
+        agent.checkpoint(job.id, report=report, usage=state["usage"])
+    if blocked:
+        answer = " ".join(row["message"] for row in state["requested"] if row["status"] == "FAIL")
+    return {"outcome": "respond", "answer": answer, "report": report}
+
+
+async def apply(state):
+    job, req, spec, plan, decision, hooks = (state["job"], state["req"], state["spec"], state.get("plan"),
+                                             state.get("decision"), state["hooks"])
+    hooks.progress(job.id, "GENERATING_MECHANICAL")
+    try:
+        result, tool_results = edit(spec, state["ops"])
+        original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
+        if original and not result.graph.components:
+            raise ValueError("The plan contains no buildable components. Add explicit solids or catalog parts.")
+        result.schema_version = 3
+        reference_assembly = any(op.tool == "create_pico_temperature_monitor" for op in state["ops"])
+        engineering = result.engineering if reference_assembly else spec.engineering
+        if decision and decision.engineering and not reference_assembly:
+            engineering = EngineeringSpec.model_validate({
+                **engineering.model_dump(), **decision.engineering.model_dump(exclude_unset=True)})
+        result.engineering = engineering.model_copy(deep=True)
+        if plan:
+            result.engineering.subsystems = list(dict.fromkeys([*plan.subsystems, *result.engineering.subsystems]))
+        if any(part.shape == "device_case" for part in result.graph.components):
+            result.engineering.subsystems = list(dict.fromkeys(["mechanical", *result.engineering.subsystems]))
+        result.engineering.profile_id = req.profile_id or result.engineering.profile_id or spec.engineering.profile_id
+        if any(p.shape == "hardware" and p.catalog_id != "m3-screw" for p in result.graph.components):
+            hooks.progress(job.id, "GENERATING_ELECTRONICS")
+        result = ProductSpec.model_validate(result.model_dump())
+        permitted = job.payload.get("upload")
+        authorized = {p.source for p in spec.graph.components if p.source} | {permitted}
+        if any(p.source and p.source not in authorized for p in result.graph.components):
+            raise ValueError("Import CAD files through the authenticated project upload endpoint.")
+    except ValueError as error:
+        return {"error": hooks.describe(error)}
+    pending = None
+    if provider_mode(state):
+        proposal = proposal_for(spec, result)
+        if proposal and proposal["id"] != job.payload.get("checkpoint", {}).get("approved_digest"):
+            # The candidate is verified and repaired first. Consent is requested for the final candidate.
+            pending = proposal
+    return {"result": result, "tool_results": tool_results, "error": None, "pending_approval": pending}
+
+
+def after_apply(state):
+    return "repair" if state.get("error") else "plan_tests"
+
+
+async def plan_tests(state):
+    """Default tests plus AI-proposed tests. The AI plan is generated once and reused across repairs."""
+    result, job, hooks = state["result"], state["job"], state["hooks"]
+    ai_tests = state.get("ai_tests")
+    usage, records = state["usage"], list(state["tool_records"])
+    defaults = merge(result, [])
+    mechanical = bool(result.graph.components)
+    if ai_tests is None:
+        saved = job.payload.get("checkpoint", {}).get("verification_plan")
+        ai_tests = []
+        if saved is not None:
+            from .engineering_types import VerificationTest
+            ai_tests = [VerificationTest.model_validate(row) for row in saved]
+        elif provider_mode(state) and mechanical:
+            context = {"prompt": state["req"].prompt, "requirements": state["context"].get("memory", {}).get("requirements", []),
+                       "engineering_plan": state["plan"].model_dump(mode="json") if state.get("plan") else None,
+                       "design": {"components": [{k: v for k, v in part.model_dump(mode="json").items()
+                                                  if k in {"id", "name", "shape", "material", "dimensions", "case"}}
+                                                 for part in result.graph.components],
+                                  "parameters": [p.model_dump(mode="json") for p in result.parameters]},
+                       "default_tests": [row.model_dump(mode="json") for row in defaults],
+                       "device_profile": state["context"].get("device_profile"),
+                       "retrieved_sources": [{k: s.get(k) for k in ("title", "source_url", "text")}
+                                             for s in state["sources"][:6]]}
+            try:
+                plan, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"],
+                                                                       stage="tests"), 70, job.id)
+                ai_tests = plan.tests
+                usage = add_usage(state, extra)
+                records.append({"tool": "create_verification_plan", "result": {
+                    "summary": plan.summary, "tests": [row.id for row in plan.tests]}})
+            except ValueError as error:
+                records.append({"tool": "create_verification_plan", "result": {"error": str(error)[:200]}})
+            agent.checkpoint(job.id, verification_plan=[row.model_dump(mode="json") for row in ai_tests], usage=usage)
+    tests = merge(result, ai_tests)
+    if tests != result.engineering.verification_tests:
+        result = result.model_copy(deep=True)
+        result.engineering.verification_tests = tests
+        result = ProductSpec.model_validate(result.model_dump())
+    return {"result": result, "ai_tests": ai_tests, "usage": usage, "tool_records": records}
+
+
+async def compile_step(state):
+    job, req, hooks, result = state["job"], state["req"], state["hooks"], state["result"]
+    if state.get("artifact_id"):
+        shutil.rmtree(hooks.revision_dir(state["artifact_id"]), ignore_errors=True)
+        shutil.rmtree(draft_dir(state["artifact_id"]), ignore_errors=True)
+    artifact_id = uid()
+    preview = bool(req.prompt and not req.operations and result.graph.components and not state.get("pending_approval"))
+    agent.checkpoint(job.id, draft_token=artifact_id if preview else None)
+    hooks.progress(job.id, "ASSEMBLING", message="Compiling CAD geometry and running verification tests")
+    base = state["base"]
+    try:
+        manifest = await hooks.compile(result, artifact_id, job.project_id, base.manifest if base else {}, job.id, preview)
+    except ValueError as error:
+        shutil.rmtree(hooks.revision_dir(artifact_id), ignore_errors=True)
+        shutil.rmtree(draft_dir(artifact_id), ignore_errors=True)
+        return {"artifact_id": None, "error": hooks.describe(error), "compiles": state["compiles"] + 1}
+    return {"artifact_id": artifact_id, "manifest": manifest, "error": None, "compiles": state["compiles"] + 1}
+
+
+async def verify(state):
+    job, hooks, result, manifest = state["job"], state["hooks"], state["result"], state["manifest"]
+    builds = state.get("builds") or {}
+    if (result.engineering.firmware or result.engineering.companion) and not builds:
+        hooks.progress(job.id, "GENERATING_SOFTWARE")
+        builds = await hooks.build(result, state["artifact_id"], job.id)
+    hooks.progress(job.id, "VERIFYING_PROPOSAL" if state.get("pending_approval") else "FINAL_VALIDATION")
+    report = validate(result, manifest, records_for(job.project_id), builds, state["sources"], state["requested"])
+    report["verification"] = {**readiness(manifest.get("verification", [])), "iterations": [
+        *state["iterations"], summary(state, report)]}
+    records = list(state["tool_records"])
+    records.extend({"tool": item.tool, "result": item.detail} for item in state.get("tool_results", []))
+    records.append({"tool": "run_verification_tests", "result": {
+        key: report["verification"][key] for key in ("tests", "passed", "failed", "unverified", "ai_generated")}})
+    agent.checkpoint(job.id, report=report, usage=state["usage"], tool_records=records)
+    return {"report": report, "builds": builds, "iterations": report["verification"]["iterations"],
+            "tool_records": records, "tool_results": []}
+
+
+def summary(state, report):
+    failures = failing(report)
+    return {"compile": state["compiles"], "status": report["status"],
+            "failed": [row.get("rule_id") or row["code"] for row in failures][:12],
+            "operations": [op.tool for op in state["ops"]][:12]}
+
+
+def can_repair(state):
+    return bool(state["req"].prompt and not state["req"].operations and state["compiles"] < MAX_COMPILES)
+
+
+def after_verify(state):
+    if failing(state["report"]) and can_repair(state):
+        return "repair"
+    return "approve" if state.get("pending_approval") else "finish"
+
+
+async def approve(state):
+    """Ask for consent once, with the verification result of the candidate being approved."""
+    from .runner import verification_note
+    note = verification_note(state["report"])
+    summary = " ".join(filter(None, [state.get("answer"), note]))[:1600]
+    proposal = {**state["pending_approval"], "verification": state["report"].get("verification")}
+    state["hooks"].request_approval(state["job"].id, proposal, summary)
+    return {"outcome": "approval"}
+
+
+def after_compile(state):
+    return "repair" if state.get("error") else "verify"
+
+
+async def repair(state):
+    """Repair kernel errors or failed tests with the AI, then with deterministic engineering rules."""
+    job, hooks = state["job"], state["hooks"]
+    error = state.get("error")
+    report = state.get("report") if not error else None
+    failures = failing(report) if report else []
+    if error and (not provider_mode(state) or not state.get("plan") or state["compiles"] >= MAX_COMPILES
+                  or state["ai_repairs"] >= MAX_AI_REPAIRS):
+        raise ValueError(error)
+    if not error and not failures:
+        return {}
+    hooks.progress(job.id, "Repairing design", message=(error or "; ".join(
+        f"{row.get('rule_id') or row['code']}: {row['message']}" for row in failures))[:240])
+    ops, answer, usage = list(state["ops"]), state.get("answer"), state["usage"]
+    new_ops, used_ai = None, False
+    if provider_mode(state) and state["ai_repairs"] < MAX_AI_REPAIRS:
+        used_ai = True
+        context = {**state["context"], "failed_plan": [op.model_dump(mode="json") for op in ops],
+                   "current_design": state["result"].model_dump(mode="json") if state.get("result") and not error else None}
+        if error:
+            context.update(error=error[:900], repair_instruction="Repair the tool arguments while preserving the requested requirements.")
+        else:
+            context.update(failed_tests=[{k: row.get(k) for k in ("rule_id", "code", "message", "actual", "expected", "unit")}
+                                         for row in failures][:12],
+                           repair_instruction="Return the complete operation list for the original request, "
+                                              "changed so every failed verification test passes.")
+        try:
+            repaired, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"]), 70, job.id)
+            usage = add_usage(state, extra)
+            candidate = composed(state["spec"], ops, complete_case_ops(state, list(repaired.operations)))
+            if candidate and [op.model_dump() for op in candidate] != [op.model_dump() for op in ops]:
+                new_ops, answer = candidate, repaired.message
+        except ValueError:
+            if error:
+                raise ValueError(error) from None
+    if new_ops is None and error:
+        raise ValueError(error)
+    if new_ops is None:
+        locked = bool(re.search(MATERIAL_WORDS, (state["req"].prompt or "").casefold()))
+        fixed = auto_repair(state["result"], state["manifest"].get("verification", []), lock_material=locked)
+        if not fixed:
+            return {"usage": usage, "outcome": "exhausted"}
+        case, material, notes = fixed
+        new_ops = [op for op in ops if op.tool != "set_case_parameters"][:11] + [
+            Operation(tool="set_case_parameters", case=CaseUpdate(**case.model_dump()), material=material)]
+        base = (answer or "").split(" Verification repair:")[0]
+        notes = list(dict.fromkeys([*state.get("repair_notes", []), *notes]))
+        answer = f"{base} Verification repair: {' '.join(notes)}".strip()[:1600]
+        state = {**state, "repair_notes": notes}
+    decision = Decision(message=(answer or "Repaired design.")[:1600], operations=new_ops[:12],
+                        engineering=state["decision"].engineering if state.get("decision") else None)
+    agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage)
+    return {"ops": decision.operations, "decision": decision, "answer": decision.message, "usage": usage,
+            "ai_repairs": state["ai_repairs"] + used_ai, "repair_notes": state.get("repair_notes", []),
+            "error": None}
+
+
+def composed(spec, previous, candidate):
+    """Use the repair as a complete plan when it applies. Otherwise apply it on top of the previous plan."""
+    if not candidate:
+        return candidate
+    try:
+        edit(spec, candidate)
+        return candidate
+    except ValueError:
+        pass
+    keep = [op for op in previous if not (op.tool == "set_case_parameters" and any(
+        new.tool == "set_case_parameters" for new in candidate))]
+    combined = [*keep, *candidate]
+    if len(combined) > 12:
+        return candidate
+    try:
+        edit(spec, combined)
+        return combined
+    except ValueError:
+        return candidate
+
+
+def after_repair(state):
+    if state.get("outcome") == "exhausted":
+        return "approve" if state.get("pending_approval") else "finish"
+    return "apply"
+
+
+async def finish(state):
+    return {"outcome": "built"}
+
+
+def build_graph():
+    graph = StateGraph(State)
+    for name, node in (("understand", understand), ("research", research), ("design", design), ("respond", respond),
+                       ("apply", apply), ("plan_tests", plan_tests), ("compile", compile_step), ("verify", verify),
+                       ("repair", repair), ("approve", approve), ("finish", finish)):
+        graph.add_node(name, node)
+    graph.add_edge(START, "understand")
+    graph.add_edge("understand", "research")
+    graph.add_edge("research", "design")
+    graph.add_conditional_edges("design", triage, {"respond": "respond", "apply": "apply"})
+    graph.add_edge("respond", END)
+    graph.add_conditional_edges("apply", after_apply, {"repair": "repair", "plan_tests": "plan_tests"})
+    graph.add_edge("plan_tests", "compile")
+    graph.add_conditional_edges("compile", after_compile, {"repair": "repair", "verify": "verify"})
+    graph.add_conditional_edges("verify", after_verify, {"repair": "repair", "finish": "finish", "approve": "approve"})
+    graph.add_edge("approve", END)
+    graph.add_conditional_edges("repair", after_repair, {"apply": "apply", "finish": "finish", "approve": "approve"})
+    graph.add_edge("finish", END)
+    return graph.compile()
+
+
+GRAPH = build_graph()
+
+
+async def run(**inputs):
+    return await GRAPH.ainvoke(inputs, {"recursion_limit": 60})

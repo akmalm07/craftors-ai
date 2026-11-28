@@ -15,8 +15,9 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-5"
-BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb"}
+ENGINE = "cadquery-2.7.0-craftors-6"
+BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
+               "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5"}
 DENSITY = {"PLA": 1.24, "PETG": 1.27, "ABS": 1.04, "TPU": 1.21, "Aluminum": 2.70}
 Y_UP = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], dtype=float)
@@ -194,6 +195,9 @@ def compile_solid(spec, part, upload_dir, on_feature=None):
                 body = body.union(box(w*.24, d*.68, h-board_h+.1).translate((w*.35,0,board_h-.1)))
         else:
             body = rounded(w,d,h,min(w,d)*.14)
+    elif part.shape in {"device_case", "device"}:
+        from .fitted import case_body, device_body
+        body = (case_body if part.shape == "device_case" else device_body)(part.case)
     elif part.shape == "import":
         source = upload_dir / part.source
         if not source.is_file():
@@ -411,6 +415,7 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
     cache.mkdir(parents=True, exist_ok=True)
     manifest = {"engine": ENGINE, "components": [], "exports": [], "checks": wiring_findings(spec), "bom": bom(spec)}
     assembled_meshes, assembled_solids = [], []
+    solids_by_id, stats_by_id = {}, {}
     collision_candidates = []
     previous_parts = {part["id"]: part for part in previous.get("components", [])}
     t = parameters(spec).get("wall")
@@ -463,6 +468,7 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
                 draft.emit(part, pose, local_mesh, action, assets / "model.glb")
             except OSError:
                 pass
+        stats_by_id[part.id] = local["stats"]
         triangle_count += len(local_mesh.faces)
         if triangle_count > 1_000_000:
             raise ValueError("The assembly exceeds one million triangles. Simplify imported parts before adding them.")
@@ -472,6 +478,7 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
         if solid is not None:
             placed = placed_solid(solid, pose, part.rotation)
             assembled_solids.append(placed)
+            solids_by_id[part.id] = placed
             if part.catalog_id != "m3-screw":
                 collision_candidates.append((part.id, placed, posed.bounds))
         if part.shape == "hardware" and part.catalog_id != "m3-screw":
@@ -529,6 +536,9 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
                 collisions.append({"parts": [first_id, second_id], "volume_mm3": round(overlap, 6)})
     manifest["geometry_evidence"] = {"solid_count": len(assembled_solids), "collisions": collisions,
                                     "intersection_checks": measured, "unverified_intersections": failed}
+    if spec.engineering.verification_tests:
+        from .fitted import run_tests
+        manifest["verification"] = run_tests(spec, solids_by_id, stats_by_id)
     manifest["checks"].insert(0, {"severity": "info", "message": f"{len(assembled_solids)} solid CAD parts compiled. Clearance checks use bounding envelopes."})
     return manifest
 
