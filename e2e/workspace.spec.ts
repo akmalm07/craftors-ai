@@ -291,3 +291,55 @@ test("Library · find a verified design and start a variant from it",async({page
   await expect(page.getByRole("button",{name:/iPhone 17 Pro case/}).first()).toBeVisible({timeout:60000});
   await expect(page.getByTestId("verification-summary")).toContainText(/Verification tests: (\d+) of \1 passed/);
 });
+
+test("Test lab · animated physical tests open only from the Test button",async({page})=>{
+  await create(page,"Test lab enclosure");
+  await prompt(page,"IP54 enclosure for an Arduino Nano with an OLED display");
+  await expect(page.getByRole("dialog",{name:"Physical test simulations"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Test",exact:true}).click();
+  const lab=page.getByRole("dialog",{name:"Physical test simulations"});
+  await expect(lab).toBeVisible();
+  await expect(lab.getByRole("button",{name:/Drop test/})).toBeDisabled();
+  for(const name of ["Stress test","Water test","Electrical test","Thermal test"]){
+    await lab.getByRole("button",{name}).click();
+    await expect(lab.getByTestId("test-lab-result")).toContainText("Computed check passed");
+    await expect(lab.locator("canvas")).toBeVisible();
+  }
+  await lab.getByRole("button",{name:"Water test"}).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:"output/playwright/test-lab-water.png"});
+  await lab.getByRole("button",{name:"Close test lab"}).click();
+  await expect(lab).toHaveCount(0);
+});
+
+test("Production · generate, test, approve and release documents",async({page})=>{
+  await create(page,"Production enclosure");
+  await prompt(page,"enclosure for an Arduino Nano with an OLED display");
+  await page.getByRole("button",{name:"Production",exact:true}).click();
+  const panel=page.getByTestId("production-panel");
+  await panel.getByLabel("Company").fill("Acme Devices LLC");
+  await panel.getByLabel("Buyer address").fill("1 Main St, Springfield");
+  await panel.getByLabel("Printing supplier",{exact:true}).fill("Print Farm Inc");
+  await panel.getByLabel("Printing supplier address").fill("2 Mill Rd, Springfield");
+  await panel.getByLabel("Electronics supplier",{exact:true}).fill("Parts Distributor Co");
+  await panel.getByLabel("Electronics supplier address").fill("3 Dock St, Springfield");
+  await panel.getByRole("button",{name:"Generate production documents"}).click();
+  await expect(panel.getByTestId("production-tests")).toBeVisible({timeout:120000});
+  // Component prices are not in the catalog: the BOM test fails until the buyer enters them.
+  await expect(panel.getByText(/B7/).first()).toBeVisible();
+  for(const field of await panel.getByLabel(/unit price/).all()) await field.fill("1.25");
+  await panel.getByRole("button",{name:"Regenerate documents"}).click();
+  await expect(panel.getByText(/0 failed/)).toBeVisible({timeout:120000});
+  await panel.getByText(/Physical test results/).click();
+  await panel.getByLabel("Tester").fill("QA Lab");
+  for(const select of await panel.getByLabel(/ result$/).all()) await select.selectOption("PASS");
+  await panel.getByRole("button",{name:"Record results"}).click();
+  await expect(panel.getByText(/Physical test results \((\d+)\/\1\)/)).toBeVisible({timeout:120000});
+  await panel.getByLabel("Approver").fill("Jordan Lee");
+  await panel.getByRole("button",{name:/Approve for production/}).click();
+  await expect(panel.locator(".release-status")).toHaveText("released",{timeout:120000});
+  await panel.getByLabel("Print Farm Inc NDA signed by").fill("Sam Ortiz");
+  await panel.getByRole("button",{name:/Record signed NDA/}).first().click();
+  await expect(panel.getByRole("link",{name:/Supplier package/}).first()).toBeVisible({timeout:120000});
+  await page.screenshot({path:"output/playwright/production-release.png"});
+});

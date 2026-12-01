@@ -154,7 +154,7 @@ def stress_test(test, spec, subject, stats, result):
                   round(safety, 2), f"safety >= {factor:g}, deflection <= {limit:.2f} mm", "×",
                   "Timoshenko plate solution for a central 15 mm contact on a simply supported rectangular plate. "
                   f"FDM strength taken as {FDM_STRENGTH:.0%} of bulk yield. Verify with FEA or a load test.",
-                  stress_mpa=round(stress, 2), deflection_mm=round(deflection, 3), required=factor)
+                  stress_mpa=round(stress, 2), deflection_mm=round(deflection, 3), required=factor, load_n=load)
 
 
 def ingress_test(test, spec, result):

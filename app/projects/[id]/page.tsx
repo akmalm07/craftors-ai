@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, Box, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown,
+import { Factory, FlaskConical, ArrowLeft, ArrowRight, ArrowUp, Box, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown,
   Circle, CircleAlert, CircuitBoard, Copy, Download, Eye, EyeOff, Focus, GitCompareArrows, Grid3X3, History, Layers3,
   LoaderCircle, Maximize, Move, PanelBottomClose, PanelLeftClose, PanelRightClose, Printer, Redo2, RotateCcw, Ruler,
   Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
@@ -18,6 +18,9 @@ import { EngineeringValidation } from "@/components/engineering-validation";
 import { BuilderCatalog } from "@/components/builder-catalog";
 import { MotionWorkspace } from "@/components/motion-study";
 import Viewport from "@/components/viewport";
+import { Production } from "@/components/production";
+import dynamic from "next/dynamic";
+const TestLab=dynamic(()=>import("@/components/test-lab").then(module=>module.TestLab),{ssr:false});
 
 type WorkspaceMode="AI"|"Manual";
 type ManualTool="model"|"wiring"|"print";
@@ -52,7 +55,7 @@ export default function Workspace() {
   const [manualTool,setManualTool]=useState<ManualTool>("model");
   const [left,setLeft]=useState<"Parts"|"History">("Parts");
   const [layout,setLayout]=useState({left:true,right:true,bottom:true});
-  const [bottom,setBottom]=useState<"Validation"|"Motion"|"Activity">("Validation");
+  const [bottom,setBottom]=useState<"Validation"|"Motion"|"Activity"|"Production">("Validation");
   const [job,setJob]=useState<Job|null>(null);
   const [playback,setPlayback]=useState<DraftPlayback|null>(null);
   const [readyDraft,setReadyDraft]=useState("");
@@ -60,6 +63,7 @@ export default function Workspace() {
   const [attached,setAttached]=useState<string[]>([]);
   const [catalogOpen,setCatalogOpen]=useState(false);
   const [motionPose,setMotionPose]=useState<MotionPose|null>(null);
+  const [testLab,setTestLab]=useState(false);
   const [hidden,setHidden]=useState<string[]>([]);
   const [isolate,setIsolate]=useState(false);
   const [camera,setCamera]=useState("Isometric");
@@ -311,6 +315,10 @@ export default function Workspace() {
         <button className="button primary verify-button" disabled={disabled||!revision} onClick={()=>{
           if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));void begin([],"",undefined,true);
         }} title={revision?"Run engineering checks for the saved revision":"Build a revision to verify"}><ShieldCheck size={17}/> Verify</button>
+        <button className="button" disabled={!revision||!revision.manifest.verification?.length} onClick={()=>setTestLab(true)}
+          title={revision?.manifest.verification?.length?"Watch simulations of the physical tests":"Build a verified revision to test"}>
+          <FlaskConical size={16}/> Test</button>
+        {testLab&&revision&&<TestLab project={id} revision={revision} onClose={()=>setTestLab(false)}/>}
         {revision&&<div className="export-control"><button className="button" aria-expanded={exportOpen} onClick={()=>setExportOpen(!exportOpen)}>
           <Download size={15}/> Export <ChevronDown size={13}/></button>
           {exportOpen&&<div className="export-menu">
@@ -453,6 +461,7 @@ export default function Workspace() {
                 setFlags(old=>({...old,gizmo:false,exploded:false,measure:false}));
               }}><Clapperboard size={15}/> Motion</button>
               <button aria-pressed={bottom==="Activity"&&layout.bottom} onClick={()=>{setBottom("Activity");setLayout({...layout,bottom:true});}}><History size={15}/> Activity</button>
+              <button aria-pressed={bottom==="Production"&&layout.bottom} onClick={()=>{setBottom("Production");setLayout({...layout,bottom:true});}}><Factory size={15}/> Production</button>
               <span className="bottom-status" role="status">{waitingApproval?"Awaiting approval":playback?"Playing build preview":hasActive?<><LoaderCircle size={14} className="spin"/>{stage}</>:
                 revision?<><Circle size={8} fill="currentColor"/> {displayedReport?.verified_revision_id?"Checks complete":"Revision saved"}</>:"No revision"}</span>
               <button className="icon-button" aria-label={layout.bottom?"Collapse status panel":"Open status panel"} onClick={()=>setLayout({...layout,bottom:!layout.bottom})}><PanelBottomClose size={16}/></button>
@@ -467,7 +476,8 @@ export default function Workspace() {
                   api<Job>(`/jobs/${job.id}/resume`,{method:"POST"}).then(setJob).catch(e=>setError(e.message));
                 } : undefined}/>:bottom==="Motion"?
                 <MotionWorkspace key={`${revision?.id??"empty"}:${selected??""}`} part={selectedPart} parts={parts}
-                  studies={studies} disabled={disabled} onPose={setMotionPose} apply={apply}/>:
+                  studies={studies} disabled={disabled} onPose={setMotionPose} apply={apply}/>:bottom==="Production"?
+                <Production project={id} revision={revision} disabled={disabled||!!data.example}/>:
                 job?.events.map((event,index)=><div key={index}><span className="event-time">{new Date(event.at).toLocaleTimeString()}</span><span>{event.stage}{event.message&&` · ${event.message}`}</span></div>)||<p>New engineering jobs appear here.</p>}
             </div>}
           </div>

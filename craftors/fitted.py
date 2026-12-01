@@ -383,7 +383,8 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
                       f"A {height_m:.2f} m corner drop carries {energy:.2f} J. The {case_part.material} corner can "
                       f"absorb about {capacity:.2f} J (mean deceleration about {decel:,.0f} g).",
                       round(capacity, 3), f">= {energy * factor:.3f}", "J",
-                      "Lumped corner energy estimate. Requires a physical drop test before production.")
+                      "Lumped corner energy estimate. Requires a physical drop test before production.",
+                      drop_height_mm=round(height_m * 1000), energy_j=round(energy, 3))
     if kind == "mass_limit":
         part = subject
         if not part or part.id not in stats or stats[part.id].get("volume_mm3") is None:
