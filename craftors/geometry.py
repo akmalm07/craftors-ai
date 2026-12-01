@@ -585,6 +585,9 @@ def main():
         if request.get("action") == "print":
             result = print_part(Path(request["source"]), PrintSettings.model_validate(request["settings"]),
                                 request.get("destination"), request.get("format"))
+        elif request.get("action") == "production":
+            from .production import build_release
+            result = build_release(request)
         elif request.get("action") == "build":
             from .firmware import build_product
             result = build_product(ProductSpec.model_validate(request["spec"]), Path(request["output"]))

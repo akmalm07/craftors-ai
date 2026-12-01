@@ -154,5 +154,20 @@ class DesignDocument(Base):
     embedding_model: Mapped[str | None] = mapped_column(String(80))
 
 
+class ProductionRelease(Identity, Base):
+    """Production documents for one immutable revision. Releases are append-only except for status changes."""
+    __tablename__ = "production_releases"
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("revisions.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(24), default="draft")
+    inputs: Mapped[dict] = mapped_column(JSON)
+    documents: Mapped[list] = mapped_column(JSON, default=list)
+    tests: Mapped[list] = mapped_column(JSON, default=list)
+    physical: Mapped[list] = mapped_column(JSON, default=list)
+    approval: Mapped[dict | None] = mapped_column(JSON)
+    signatures: Mapped[list] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 Index("ix_jobs_claim", Job.status, Job.created_at)
 

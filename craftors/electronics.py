@@ -239,3 +239,50 @@ def module_solid(cq, part):
             block = cq.Workplane("XY").box(6, sw - 1, sh - 0.6).translate((x - direction * 3, y, z))
             body = body.union(block)
     return body
+
+
+# Sourcing records for production BOMs. Only parts with a recognized orderable part number are listed. Generic
+# breakout modules (chargers, converters, relay boards) vary by vendor, so the buyer supplies their part number.
+# Lifecycle values come from catalog review and must be confirmed with a distributor before ordering.
+SOURCING = {
+    "esp32-devkit": {"manufacturer": "Espressif Systems", "mpn": "ESP32-DevKitC-32E", "lifecycle": "active",
+                     "alternates": ["ESP32-DevKitC-VE"]},
+    "arduino-nano": {"manufacturer": "Arduino", "mpn": "A000005", "lifecycle": "active",
+                     "alternates": ["ABX00028 (Nano Every, verify pinout)"]},
+    "pico-module": {"manufacturer": "Raspberry Pi", "mpn": "SC0915", "lifecycle": "active",
+                    "alternates": ["SC0917 (Pico H)"]},
+    "rp2040-pico": {"manufacturer": "Raspberry Pi", "mpn": "SC0915", "lifecycle": "active",
+                    "alternates": ["SC0917 (Pico H)"]},
+    "cell-18650": {"manufacturer": "Samsung SDI / Keystone", "mpn": "INR18650-35E + Keystone 1042",
+                   "lifecycle": "active", "alternates": ["LG INR18650-MJ1 + Keystone 1042"],
+                   "datasheet": "https://www.keyelco.com/userAssets/file/M65p9.pdf"},
+    "bme280": {"manufacturer": "Adafruit", "mpn": "2652", "lifecycle": "active",
+               "alternates": ["SparkFun SEN-15440"]},
+    "oled-096": {"manufacturer": "Adafruit", "mpn": "326", "lifecycle": "active",
+                 "alternates": ["Adafruit 938 (1.3 in, verify outline)"],
+                 "datasheet": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf"},
+    "tact-switch": {"manufacturer": "Omron", "mpn": "B3F-4055", "lifecycle": "active",
+                    "alternates": ["C&K PTS125SM43SMTR"],
+                    "datasheet": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf"},
+    "m3-screw": {"manufacturer": "ISO 7045 standard", "mpn": "ISO 7045 M3x8 A2 stainless pan head",
+                 "lifecycle": "standard", "alternates": ["DIN 7985 M3x8"],
+                 "datasheet": "https://www.iso.org/standard/53587.html"},
+}
+
+# Items the design implies but does not model as solids. Each is a standard part with a recorded specification.
+IMPLIED = {
+    "gasket": {"name": "Silicone cord gasket, 1.8 mm, 40 Shore A", "manufacturer": "Standard",
+               "mpn": "Silicone O-ring cord 1.8 mm VMQ 40A", "lifecycle": "standard", "alternates": ["EPDM cord 1.8 mm"],
+               "datasheet": "https://www.iso.org/standard/50184.html", "unit": "mm"},
+    "port-plug": {"name": "Silicone dust plug for USB opening", "manufacturer": "Standard",
+                  "mpn": "Silicone port plug, sized to opening", "lifecycle": "standard",
+                  "alternates": ["IP67 panel-mount USB-C receptacle with cap"],
+                  "datasheet": "https://www.iec.ch/ip-ratings", "unit": "pcs"},
+    "standoff-screw": {"name": "M2.5 x 6 self-tapping screw for plastics", "manufacturer": "Standard",
+                       "mpn": "ISO 1481 ST2.2x6.5 / M2.5x6 thread-forming", "lifecycle": "standard",
+                       "alternates": ["M2.5 x 6 PT screw"], "datasheet": "https://www.iso.org/standard/5590.html",
+                       "unit": "pcs"},
+    "wire": {"name": "Hook-up wire, 26 AWG silicone, 100 mm", "manufacturer": "Standard",
+             "mpn": "UL3135 26 AWG 100 mm", "lifecycle": "standard", "alternates": ["UL1007 26 AWG"],
+             "datasheet": "https://www.ul.com/", "unit": "pcs"},
+}

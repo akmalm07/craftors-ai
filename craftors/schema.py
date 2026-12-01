@@ -339,3 +339,92 @@ class PrintSettings(Model):
     wall: Annotated[float, Field(ge=0.3, le=10)] = 1.2
     material: Material = "PLA"
 
+
+
+# Production release inputs. Every value is bounded; documents never contain free-form provider output.
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+class Party(Model):
+    name: Text
+    address: Text
+    contact: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class Supplier(Party):
+    id: Key
+    kind: Literal["printing", "electronics", "hardware"]
+    payment_terms: Text = "Net 30"
+    incoterms: Literal["EXW", "FCA", "CPT", "CIP", "DAP", "DPU", "DDP", "FOB", "CIF"] = "DAP"
+    lead_time_days: int = Field(default=14, ge=1, le=365)
+
+
+class PartNumber(Model):
+    """A buyer-supplied sourcing record for a BOM line, for parts the catalog lists as generic."""
+    mpn: Text
+    manufacturer: Text
+    datasheet: Annotated[str, StringConstraints(pattern=r"^https://[^\s]{4,400}$")]
+    alternates: list[Text] = Field(default_factory=list, max_length=6)
+    lifecycle: Literal["active", "standard", "nrnd", "eol"] = Field(default="active", description=(
+        "Buyer-declared lifecycle from the distributor. NRND and EOL parts fail the sourcing test."))
+
+
+class Printer(Model):
+    name: Text = "Generic FDM printer"
+    bed: Dimensions = (256, 256, 256)
+    nozzle: Annotated[float, Field(ge=0.15, le=2)] = 0.4
+    layer: Annotated[float, Field(ge=0.05, le=1)] = 0.2
+
+
+class NDATerms(Model):
+    kind: Literal["mutual", "one_way"] = "mutual"
+    governing_law: Text = "State of Delaware, USA"
+    term_years: int = Field(default=3, ge=1, le=10)
+    effective_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ProductionInputs(Model):
+    build_quantity: int = Field(ge=1, le=100000)
+    scrap_percent: Annotated[float, Field(ge=0, le=50)] = 5
+    currency: Literal["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] = "USD"
+    tax_percent: Annotated[float, Field(ge=0, le=30)] = 0
+    delivery_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    buyer: Party
+    ship_to: Text
+    suppliers: list[Supplier] = Field(min_length=1, max_length=6)
+    unit_prices: dict[Annotated[str, StringConstraints(max_length=80)], Annotated[float, Field(ge=0, le=1e6)]] = Field(
+        default_factory=dict, max_length=80)
+    part_numbers: dict[Annotated[str, StringConstraints(max_length=80)], PartNumber] = Field(
+        default_factory=dict, max_length=40)
+    printer: Printer = Field(default_factory=Printer)
+    nda: NDATerms
+
+    @model_validator(mode="after")
+    def check_suppliers(self):
+        if len({row.id for row in self.suppliers}) != len(self.suppliers):
+            raise ValueError("Supplier IDs must be unique.")
+        return self
+
+
+class PhysicalResult(Model):
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.-]{0,119}$")]
+    result: Literal["PASS", "FAIL"]
+    measured: Note = ""
+    tester: Text
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class PhysicalResults(Model):
+    results: list[PhysicalResult] = Field(min_length=1, max_length=60)
+
+
+class ReleaseApproval(Model):
+    approver: Text
+    role: Text = "Engineering"
+
+
+class NDASignature(Model):
+    supplier_id: Key
+    signed_by: Text
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")

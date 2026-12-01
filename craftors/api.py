@@ -735,3 +735,201 @@ async def prepare_print(key: str, revision: str, component: str, settings: Print
         directory.cleanup()
         raise HTTPException(422, str(error)) from error
 
+
+
+# Production releases ----------------------------------------------------------------------------------------------
+# Documents are generated in the timed CAD worker from one immutable revision. A release moves from draft to
+# released only through the gate below, and supplier packages unlock only after that supplier's NDA is signed.
+
+from .db import ProductionRelease  # noqa: E402
+from .schema import NDASignature, PhysicalResults, ProductionInputs, ReleaseApproval  # noqa: E402
+
+GATE_PENDING = {"P6", "X4", "N4"}  # Completed by approval, physical results and signatures.
+
+
+def release_dir(revision, release_id):
+    return revision_dir(revision.artifact_id) / "production" / release_id
+
+
+def release_for(db, request, release_id, edit=False):
+    release = db.get(ProductionRelease, release_id)
+    if not release:
+        raise HTTPException(404, "Production release not found.")
+    project_for(db, request, release.project_id, edit=edit)
+    return release
+
+
+def release_data(release):
+    tests = release.tests.get("tests", []) if isinstance(release.tests, dict) else []
+    counts = {status: sum(row["status"] == status for row in tests)
+              for status in ("PASS", "FAIL", "PENDING", "NOT_APPLICABLE")}
+    return {"id": release.id, "project_id": release.project_id, "revision_id": release.revision_id,
+            "status": release.status, "created_at": release.created_at.isoformat(), "inputs": release.inputs,
+            "documents": release.documents, "tests": tests, "counts": counts,
+            "physical_required": release.tests.get("physical_required", []) if isinstance(release.tests, dict) else [],
+            "physical": release.physical, "approval": release.approval, "signatures": release.signatures}
+
+
+async def generate_release(db, release, released=False, approval=None):
+    project = db.get(Project, release.project_id)
+    revision = db.get(Revision, release.revision_id)
+    newer = db.scalar(select(ProductionRelease.id).where(ProductionRelease.project_id == project.id,
+                                                         ProductionRelease.created_at > release.created_at).limit(1))
+    request_body = {"action": "production", "spec": revision.design, "manifest": revision.manifest,
+                    "inputs": release.inputs, "revision_id": revision.id, "release_id": release.id,
+                    "released": released, "approval": approval, "physical": release.physical,
+                    "signatures": release.signatures, "head_id": project.head_id, "superseded": bool(newer),
+                    "output": str(release_dir(revision, release.id)), "cache": str(cache_dir() / project.id),
+                    "revision_dir": str(revision_dir(revision.artifact_id)), "today": now().date().isoformat()}
+    work = TemporaryDirectory(ignore_cleanup_errors=True)
+    try:
+        async with print_slots:
+            result = await bounded(geometry(request_body, Path(work.name)), 240)
+    finally:
+        work.cleanup()
+    release.documents = result["documents"]
+    release.tests = {"tests": result["tests"], "physical_required": result["physical_required"]}
+    release.updated_at = now()
+    return result
+
+
+@app.post("/api/projects/{key}/revisions/{revision}/production", status_code=201)
+async def create_release(key: str, revision: str, inputs: ProductionInputs, request: Request, db: Db):
+    project = project_for(db, request, key, edit=True)
+    target = revision_for(db, project, revision)
+    if not target.manifest.get("components"):
+        raise HTTPException(409, "Build CAD for this revision before generating production documents.")
+    release = ProductionRelease(project_id=project.id, revision_id=target.id, status="draft",
+                                inputs=inputs.model_dump(mode="json"), documents=[], tests={}, physical=[],
+                                signatures=[])
+    db.add(release)
+    db.flush()
+    for older in db.scalars(select(ProductionRelease).where(ProductionRelease.project_id == project.id,
+                                                            ProductionRelease.id != release.id,
+                                                            ProductionRelease.status != "superseded")):
+        older.status = "superseded"
+    try:
+        await generate_release(db, release)
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(422, str(error)) from error
+    db.commit()
+    return release_data(release)
+
+
+@app.get("/api/projects/{key}/production")
+def list_releases(key: str, request: Request, db: Db):
+    project = project_for(db, request, key)
+    rows = db.scalars(select(ProductionRelease).where(ProductionRelease.project_id == project.id)
+                      .order_by(ProductionRelease.created_at.desc()).limit(20))
+    return [release_data(row) for row in rows]
+
+
+@app.get("/api/production/{release_id}")
+def get_release(release_id: str, request: Request, db: Db):
+    return release_data(release_for(db, request, release_id))
+
+
+@app.get("/api/production/{release_id}/files/{path:path}")
+def release_file(release_id: str, path: str, request: Request, db: Db):
+    release = release_for(db, request, release_id)
+    entry = next((row for row in release.documents if row["path"] == path), None)
+    if not entry:
+        raise HTTPException(404, "Document not found.")
+    revision = db.get(Revision, release.revision_id)
+    file = release_dir(revision, release.id) / path
+    if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != entry["sha256"]:
+        raise HTTPException(409, "The stored document does not match its recorded checksum.")
+    media = {"pdf": "application/pdf", "json": "application/json", "csv": "text/csv", "md": "text/markdown",
+             "dxf": "image/vnd.dxf", **FORMATS}.get(path.rsplit(".", 1)[-1], "application/octet-stream")
+    return FileResponse(file, media_type=media, filename=Path(path).name, headers={"Cache-Control": "private, no-store"})
+
+
+def editable_release(db, request, release_id):
+    release = release_for(db, request, release_id, edit=True)
+    if release.status == "superseded":
+        raise HTTPException(409, "This release is superseded. Generate documents for the current revision.")
+    return release
+
+
+@app.post("/api/production/{release_id}/physical")
+async def record_physical(release_id: str, data: PhysicalResults, request: Request, db: Db):
+    release = editable_release(db, request, release_id)
+    if release.status == "released":
+        raise HTTPException(409, "Released results are final. Generate a new release to change them.")
+    required = {row["id"] for row in release.tests.get("physical_required", [])}
+    unknown = [row.id for row in data.results if row.id not in required]
+    if unknown:
+        raise HTTPException(422, f"Unknown physical test IDs: {', '.join(unknown)}.")
+    merged = {row["id"]: row for row in release.physical}
+    merged.update({row.id: row.model_dump() for row in data.results})
+    release.physical = list(merged.values())
+    await generate_release(db, release)
+    db.commit()
+    return release_data(release)
+
+
+@app.post("/api/production/{release_id}/signatures")
+async def record_signature(release_id: str, data: NDASignature, request: Request, db: Db):
+    release = editable_release(db, request, release_id)
+    if data.supplier_id not in {row["id"] for row in release.inputs["suppliers"]}:
+        raise HTTPException(422, "Unknown supplier.")
+    release.signatures = [row for row in release.signatures if row["supplier_id"] != data.supplier_id] + [
+        data.model_dump()]
+    await generate_release(db, release, released=release.status == "released", approval=release.approval)
+    db.commit()
+    return release_data(release)
+
+
+@app.post("/api/production/{release_id}/release")
+async def approve_release(release_id: str, data: ReleaseApproval, request: Request, db: Db):
+    release = editable_release(db, request, release_id)
+    if release.status == "released":
+        return release_data(release)
+    blocking = [row for row in release.tests.get("tests", [])
+                if row["status"] == "FAIL" or (row["status"] == "PENDING" and row["id"] not in GATE_PENDING)]
+    required = {row["id"] for row in release.tests.get("physical_required", [])}
+    recorded = {row["id"] for row in release.physical if row["result"] == "PASS"}
+    if blocking or required - recorded:
+        raise HTTPException(409, {"message": "The release gate is not met.",
+                                  "failing": [f"{row['id']}: {row['message']}" for row in blocking][:20],
+                                  "physical_missing": sorted(required - recorded)[:40]})
+    approval = {**data.model_dump(), "date": now().date().isoformat()}
+    await generate_release(db, release, released=True, approval=approval)
+    failing = [row for row in release.tests["tests"] if row["status"] == "FAIL" or
+               (row["status"] == "PENDING" and row["id"] != "N4")]
+    if failing:
+        await generate_release(db, release)
+        db.commit()
+        raise HTTPException(409, {"message": "Approval checks failed.",
+                                  "failing": [f"{row['id']}: {row['message']}" for row in failing]})
+    release.status, release.approval = "released", approval
+    db.commit()
+    return release_data(release)
+
+
+@app.get("/api/production/{release_id}/package/{supplier_id}")
+def supplier_package(release_id: str, supplier_id: str, request: Request, db: Db):
+    """The documents one supplier needs. Requires an approved release and that supplier's signed NDA."""
+    release = release_for(db, request, release_id, edit=True)
+    if release.status != "released":
+        raise HTTPException(409, "Approve the release before sending documents to suppliers.")
+    if not any(row["supplier_id"] == supplier_id for row in release.signatures):
+        raise HTTPException(409, "Record this supplier's signed NDA before sharing technical data.")
+    supplier = next((row for row in release.inputs["suppliers"] if row["id"] == supplier_id), None)
+    if not supplier:
+        raise HTTPException(404, "Supplier not found.")
+    revision = db.get(Revision, release.revision_id)
+    base = release_dir(revision, release.id)
+    allowed = {"printing": {"cad", "drawing", "work_order", "bom"}, "electronics": {"bom"},
+               "hardware": {"bom"}}[supplier["kind"]]
+    work = TemporaryDirectory(ignore_cleanup_errors=True)
+    target = Path(work.name) / f"{supplier_id}-package.zip"
+    from zipfile import ZIP_DEFLATED, ZipFile
+    with ZipFile(target, "w", ZIP_DEFLATED) as archive:
+        for row in release.documents:
+            if row["kind"] in allowed or row.get("supplier") == supplier_id:
+                archive.write(base / row["path"], row["path"])
+        archive.write(base / "checksums.json", "checksums.json")
+    return FileResponse(target, media_type="application/zip", filename=target.name,
+                        background=BackgroundTask(work.cleanup))
