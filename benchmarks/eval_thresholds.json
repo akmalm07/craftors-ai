@@ -1,0 +1,23 @@
+{
+  "local": {
+    "minimum": {
+      "completed_rate": 1.0,
+      "outcome_accuracy": 1.0,
+      "expectation_rate": 1.0
+    },
+    "maximum": {
+      "mean_compiles": 2.5
+    }
+  },
+  "provider": {
+    "minimum": {
+      "completed_rate": 0.9,
+      "outcome_accuracy": 0.8,
+      "expectation_rate": 0.8
+    },
+    "maximum": {
+      "mean_compiles": 4.0,
+      "cost_usd": 1.5
+    }
+  }
+}

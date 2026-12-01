@@ -290,6 +290,10 @@ def power_test(test, spec, result):
         return result(test, "NOT_APPLICABLE", "The design has no electrical loads in the catalog.")
     available = report["available_ma"]
     problems = []
+    if available is None and spec.connector_side != "none":
+        return result(test, "NOT_APPLICABLE", f"Powered externally through the {spec.connector_side} connector. "
+                      f"The supply must deliver at least {report['peak_ma']:g} mA peak.",
+                      report["peak_ma"], None, "mA", report["method"], average_ma=report["average_ma"])
     if available is None:
         return result(test, "UNKNOWN", "No power source is in the design. Add a battery, regulator or USB input.",
                       report["peak_ma"], None, "mA", report["method"])
