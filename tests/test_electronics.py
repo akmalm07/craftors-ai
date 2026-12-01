@@ -158,3 +158,32 @@ def test_case_tolerance_is_applied_at_both_extremes(tmp_path):
                                     environment=EnvironmentUpdate(process="sla", xy_tolerance=0.05))])
     _, _, rows = compiled(tmp_path / "sla", spec)
     assert rows["fit-interference"]["status"] == "PASS" and rows["fit-interference"]["tolerance"] == 0.05
+
+
+def test_infeasible_ai_clearance_ranges_are_widened_to_the_tolerance():
+    from craftors.designs import device_case
+    from craftors.engineering_types import VerificationTest
+    from craftors.schema import CaseSpec
+    spec = device_case(CaseSpec(device_id="iphone-18-pro"))
+    narrow = VerificationTest(id="gap-side", kind="fit_clearance", title="Side", component_id="case",
+                              feature="side_button", minimum=0.4, maximum=0.6)
+    row = next(test for test in merge(spec, [narrow]) if test.id == "gap-side")
+    assert row.maximum == 0.8 and "widened" in row.rationale
+
+
+def test_guards_route_requests_to_dedicated_tools():
+    from types import SimpleNamespace
+    from craftors.pipeline import guard_tools
+    from craftors.schema import Decision, JobRequest
+    state = {"req": JobRequest(prompt="waterproof outdoor enclosure for an ESP32 and a relay"),
+             "spec": ProductSpec(name="Blank"), "library": [], "plan": None, "device_id": None}
+    primitive = Decision(message="Box.", operations=[Operation(tool="create_primitive", component_id="box",
+                                                               feature={"operation": "box"})])
+    decision, records = guard_tools(state, primitive, True)
+    assert [op.tool for op in decision.operations] == ["set_service_environment", "create_electronics_enclosure"]
+    assert {name for name, _ in records} == {"electronics_enclosure_guard", "service_environment_guard"}
+    state = {**state, "req": JobRequest(prompt="Based on the existing iPhone case, thicker bumper"),
+             "library": [{"revision_id": "abc", "title": "iPhone 18 Pro case"}], "device_id": "iphone-18-pro"}
+    decision, _ = guard_tools(state, Decision(message="Case.", operations=[
+        Operation(tool="create_device_case", case={"device_id": "iphone-18-pro"})]), True)
+    assert decision.operations[0].tool == "use_library_design" and len(decision.operations) == 1

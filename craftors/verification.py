@@ -120,6 +120,14 @@ def merge(spec, proposed):
     seen = {row.id for row in tests}
     for row in proposed:
         row = VerificationTest.model_validate({**row.model_dump(), "origin": "ai"})
+        tol = spec.fabrication.xy_tolerance
+        if (row.kind == "fit_clearance" and row.minimum is not None and row.maximum is not None
+                and row.maximum - row.minimum < 2 * tol + 0.1):
+            # No print can hold a window narrower than the tolerance band. Widen it and say so.
+            widened = round(row.minimum + 2 * tol + 0.1, 3)
+            row = row.model_copy(update={"maximum": widened, "rationale": (
+                f"{row.rationale} Upper bound widened from {row.maximum:g} to {widened:g} mm to fit the "
+                f"±{tol:g} mm printer tolerance.").strip()[:300]})
         if row.id in seen or (row.component_id and row.component_id not in ids) or (
                 row.reference_id and row.reference_id not in ids):
             continue

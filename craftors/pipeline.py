@@ -13,7 +13,7 @@ from . import agent
 from .approval import proposal_for
 from .catalog import CATALOG
 from .db import Session, uid
-from .designs import CASE_WORDS, edit, local_plan
+from .designs import CASE_WORDS, ELECTRONICS_WORDS, edit, environment_from_text, local_plan, modules_in
 from .devices import resolve as resolve_device, summary as device_summary
 from .drafts import draft_dir
 from .engineering_types import EngineeringPlan, EngineeringSpec
@@ -272,12 +272,20 @@ async def design(state):
             decision, name, model, extra = await hooks.bounded(agent.generate(state["context"], name, model),
                                                                PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
         except ValueError as error:
-            if not (is_case_request(state) and not state["spec"].graph.components):
+            blank = not state["spec"].graph.components
+            fallback = local_plan(state["spec"], req.prompt) if blank else None
+            if blank and is_case_request(state):
+                # The device envelope fully defines a first fitted case, so a provider failure need not block it.
+                decision = Decision(message=f"The AI design step failed ({str(error)[:160]}). Built the case "
+                                            "from the reviewed device envelope and default case values.",
+                                    operations=[case_operation(state)])
+            elif fallback and fallback.operations:
+                decision = Decision(message=f"The AI design step failed ({str(error)[:160]}). Built the matching "
+                                            f"template instead. {fallback.message}"[:1600],
+                                    operations=fallback.operations)
+            else:
                 raise
-            # The device envelope fully defines a first fitted case, so a provider failure need not block it.
-            decision, extra = Decision(message=f"The AI design step failed ({str(error)[:160]}). Built the case "
-                                               "from the reviewed device envelope and default case values.",
-                                       operations=[case_operation(state)]), {}
+            extra = {}
         usage = add_usage(state, extra)
         decision = decision.model_copy(update={"operations": complete_case_ops(state, decision.operations)})
         blank = not state["spec"].graph.components
@@ -290,13 +298,49 @@ async def design(state):
                                          + (f" {note}" if note else ""))[:1600],
                                 operations=[case_operation(state, decision.operations)])
             records.append({"tool": "device_case_guard", "result": {"device_id": state["device_id"]}})
-        elif state.get("device_note") and state["device_note"] not in decision.message:
+        decision, guarded = guard_tools(state, decision, blank)
+        records += [{"tool": name, "result": detail} for name, detail in guarded]
+        if state.get("device_note") and state["device_note"] not in decision.message and not any(
+                row["tool"] == "device_case_guard" for row in records):
             decision = decision.model_copy(update={"message": f"{decision.message} {state['device_note']}"[:1600]})
         agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage, provider=name, model=model)
         return {"decision": decision, "ops": decision.operations, "answer": decision.message, "name": name,
                 "model": model, "usage": usage, "tool_records": records}
     return {"decision": decision, "ops": decision.operations, "answer": decision.message, "name": name,
             "model": model, "usage": usage}
+
+
+def guard_tools(state, decision, blank):
+    """Deterministic corrections where the request clearly calls for a dedicated tool the AI did not use."""
+    prompt = state["req"].prompt or ""
+    ops, notes, records = list(decision.operations), [], []
+    tools = {op.tool for op in ops}
+    matches = state.get("library") or []
+    if blank and matches and re.search(REUSE_WORDS, prompt.casefold()) and "use_library_design" not in tools:
+        ops = [Operation(tool="use_library_design", revision_id=matches[0]["revision_id"]),
+               *[op for op in ops if op.tool not in {"create_project_specification", "create_device_case",
+                                                     "create_electronics_enclosure", "create_component",
+                                                     "create_primitive", "apply_boolean_operation"}]]
+        notes.append(f"Started from the verified library design \"{matches[0]['title']}\".")
+        records.append(("library_reuse_guard", {"revision_id": matches[0]["revision_id"]}))
+    modules = modules_in(prompt)
+    if (blank and modules and re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
+            "create_electronics_enclosure", "use_library_design", "create_device_case",
+            "create_pico_temperature_monitor"} and not is_case_request(state)):
+        material = next((op.material for op in ops if op.material), None)
+        ops = [Operation(tool="create_electronics_enclosure", modules=modules, material=material),
+               *[op for op in ops if op.tool in {"set_service_environment", "set_enclosure_options"}]]
+        notes.append("The enclosure is fitted around the catalog modules with port openings and standoffs.")
+        records.append(("electronics_enclosure_guard", {"modules": modules}))
+    environment = environment_from_text(prompt)
+    if environment and "set_service_environment" not in {op.tool for op in ops}:
+        ops.insert(1 if ops and ops[0].tool == "use_library_design" else 0,
+                   Operation(tool="set_service_environment", environment=environment))
+        records.append(("service_environment_guard", environment.model_dump(exclude_none=True)))
+    if not records:
+        return decision, []
+    message = " ".join([decision.message, *notes])[:1600]
+    return decision.model_copy(update={"operations": ops[:12], "message": message}), records
 
 
 def triage(state):
@@ -412,6 +456,8 @@ async def plan_tests(state):
                                                  for part in result.graph.components],
                                   "parameters": [p.model_dump(mode="json") for p in result.parameters]},
                        "default_tests": [row.model_dump(mode="json") for row in defaults],
+                       "fabrication": result.fabrication.model_dump(mode="json"),
+                       "environment": result.environment.model_dump(mode="json"),
                        "device_profile": state["context"].get("device_profile"),
                        "retrieved_sources": [{k: s.get(k) for k in ("title", "source_url", "text")}
                                              for s in state["sources"][:6]]}
@@ -539,6 +585,13 @@ async def repair(state):
                 new_ops, answer = candidate, repaired.message
         except ValueError:
             pass
+    if new_ops is None and error and not state.get("good") and not state["spec"].graph.components:
+        # The AI's own geometry never compiled. A supported template for the request is a sound starting point.
+        fallback = local_plan(state["spec"], state["req"].prompt)
+        if fallback.operations and can_repair(state):
+            new_ops = fallback.operations
+            answer = (f"The AI's custom geometry did not compile ({error[:120]}). Built the closest verified "
+                      f"template instead. {fallback.message}")
     if new_ops is None and error:
         # The AI could not produce a valid plan. Continue from the last compiled candidate instead of failing.
         state = restore_good(state, error)
