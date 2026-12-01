@@ -12,3 +12,10 @@
 - Device-case physics is first-order. The drop test uses a lumped corner energy estimate, and installation strain uses a cantilever formula. A passing computed report means the CAD meets these checks. It does not replace physical drop, fit, button and installation tests, which the report lists as required before production. Only devices in the reviewed registry are supported. Apple has not published a base iPhone 18, so requests for it use the iPhone 18 Pro envelope and say so.
 - No fabrication certification, sourcing, marketplace, payment, or fulfillment features are included.
 
+## Electronics, environment and library (2026-11-30)
+
+- **Electronics data:** module outlines, ports and electrical data are nominal. Wiring is not inferred, so the power check uses the strongest source and the supply-voltage check uses each module's category.
+- **Environmental tests:** these are first-order screening models (see CAD_ENGINE.md). Passing them does not replace FEA, certified IP testing, thermal-chamber cycling or shaker qualification.
+- **Sensors in sealed boxes:** a BME280 in a sealed IP67 enclosure cannot measure ambient air. The tests do not flag this yet.
+- **Library BM25 scale:** BM25 runs in Python over at most 5,000 accessible documents. Larger libraries need database-side scoring.
+- **Hashed embeddings:** they are lexical, not semantic. Configure an OpenAI key for semantic retrieval.

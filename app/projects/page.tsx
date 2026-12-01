@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { api, guest, json, type Detail, type Project } from "@/lib/api";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 import Viewport from "@/components/viewport";
+import DesignLibrary from "@/components/library";
 
 export default function Projects() {
   const router=useRouter();
@@ -96,6 +97,7 @@ export default function Projects() {
               <Link className="icon-button" aria-label={`Open ${p.name}`} href={`/projects/${p.id}`}><ArrowRight size={17}/></Link></div>}
           </article>)}</div>}
         </section>}
+        <DesignLibrary session={session} refreshSession={refreshSession} onError={setError}/>
         {filter!=="Your projects"&&<section id="examples" className="project-section"><h2>Example projects <span>{examples.length}</span></h2>
           {feature?.revision&&examples.some(p=>p.id===feature.id)&&<div className="dashboard-feature">
             <div><CircuitBoard size={23}/><h3>{feature.name}</h3><p>{feature.description}</p>

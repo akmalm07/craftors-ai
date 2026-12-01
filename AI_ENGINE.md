@@ -28,3 +28,41 @@ Prompt jobs run through a LangGraph state graph in `craftors/pipeline.py`:
 - **compile / verify** run the CAD subprocess, which also executes every test against the compiled solids (`craftors/fitted.py`). Results become `TEST_*` findings and a `verification` summary in the report.
 - **repair** sends failed tests to the model. A change-only answer is composed onto the previous plan. If the model cannot produce an applicable plan, deterministic engineering rules (`verification.auto_repair`) continue from the last compiled candidate. An explicitly requested material is kept, and a conflict is reported rather than silently changed. The loop is bounded to five compiles and three AI repairs.
 - **approve**: edits to an existing design are verified and repaired first. Consent is then requested once for the final candidate, together with its verification summary.
+
+## Design library (RAG)
+
+Each published revision is parsed into a clean, versioned JSON record by `craftors/library.py` (`craftors.design-document/1`). The record holds the title, family, requirements, parameters, components, hardware, device, materials, environment, options, verification summary and a material-cost estimate. It is built only from validated design data, and never contains code. Records are stored in `design_documents`.
+
+Retrieval combines two rankings with reciprocal rank fusion (k = 60):
+
+- **BM25:** Okapi BM25 (k1 = 1.2, b = 0.75) over field-labeled tokens. It is scored in Python over the documents the caller may open, up to 5,000 candidates.
+- **Embeddings:** stored in PostgreSQL with pgvector, `vector(256)` with an HNSW cosine index, using the `pgvector/pgvector:pg17` image.
+  - **Model:** OpenAI `text-embedding-3-small` at 256 dimensions when a key is set.
+  - **Fallback:** a deterministic hashed embedding (`hash-256-v1`), which is lexical rather than semantic.
+  - **Other databases:** SQLite keeps vectors as JSON, for development and tests only.
+
+Access follows project ownership. Example projects are public.
+
+For a blank project, the research step offers the top three verified matches to the AI as `library_matches`. The AI can start from one with `use_library_design`, then make only the small edits the customer asked for. The pipeline then:
+
+- **Re-checks access:** the library design must still be accessible to the project owner.
+- **Re-plans tests:** verification tests are planned again for the adapted design.
+- **Records the source:** the source revision is added to the design's assumptions.
+
+In local mode, words such as "based on the existing" trigger reuse.
+
+API:
+
+- `GET /api/library/search?q=` searches the library.
+- `GET /api/library/documents/{revision_id}` returns one record.
+- `POST /api/library/reindex` rebuilds missing records, or records embedded with another model.
+
+## Evaluation suite
+
+`python -m benchmarks.eval --mode local|provider [--check]` runs `benchmarks/eval_scenarios.json` through the real API. The scenarios cover cases, electronics, environments, known conflicts and library reuse. The suite scores:
+
+- **Outcome accuracy:** whether the verified result matches the expected one.
+- **Expectation coverage:** whether the expected operations, tests and material appear.
+- **Builds, time and provider cost** per scenario.
+
+Reports go to `output/eval/`. `--check` enforces `benchmarks/eval_thresholds.json`. The local run is part of pytest (`tests/test_eval.py`).

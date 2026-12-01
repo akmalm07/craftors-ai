@@ -51,3 +51,15 @@ Live OpenAI verification ran through the browser in AI provider mode. GPT-4.1 mi
   - iPhone 17 Pro and iPhone 18 Pro Max cases: all tests passed.
   - "Slim iPhone 17 case in PETG under 25 g": PETG is kept as requested, and the report correctly states that the drop and mass requirements conflict for a rigid material.
 - Each live run found defects that were then fixed and covered by regression tests: zero-thickness bridges between adjacent openings, bumpers covering grilles, reduced clearance at opening corners, a reference body that did not follow the case parameters, a consent bypass for case edits, delta-only AI repairs, and contradictory AI test bounds.
+
+## Electronics, environment, tolerance and library (2026-11-30)
+
+- `tests/test_electronics.py` covers:
+  - Module layout and port openings, including blocked and rotated ports.
+  - IP67 repair, supply-voltage conflicts, vehicle material changes, vibration on unmounted boards and lid stress.
+  - The plate formula against a hand calculation.
+  - FDM versus SLA tolerance.
+- `tests/test_library.py` covers tokenization, BM25 ranking, hashed embeddings, indexing on publish, hybrid search, reuse through `use_library_design`, and private-design isolation.
+- The pgvector test runs when `CRAFTORS_TEST_POSTGRES` points to a pgvector database, for example `docker run -p 55432:5432 -e POSTGRES_USER=craftors -e POSTGRES_PASSWORD=local-test -e POSTGRES_DB=craftors pgvector/pgvector:pg17`.
+- `tests/test_eval.py` runs the offline evaluation with regression thresholds.
+- Playwright adds a fitted electronics enclosure test and a library search-and-reuse test.

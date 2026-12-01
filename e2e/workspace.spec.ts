@@ -267,3 +267,27 @@ test("Device case · build a verified iPhone 18 case instead of a box",async({pa
   expect(Math.max(...ys)-Math.min(...ys)).toBeGreaterThan(150);
   await page.screenshot({path:"output/playwright/device-case.png"});
 });
+
+test("Electronics · fitted enclosure with environmental verification",async({page})=>{
+  await create(page,"Nano enclosure");
+  await prompt(page,"enclosure for an Arduino Nano with an OLED display and a relay");
+  await expect(page.getByRole("button",{name:/Arduino Nano/}).first()).toBeVisible();
+  await expect(page.getByRole("button",{name:/relay module/}).first()).toBeVisible();
+  const summary=page.getByTestId("verification-summary");
+  await expect(summary).toContainText(/Verification tests: (\d+) of \1 passed/);
+  await page.screenshot({path:"output/playwright/electronics-enclosure.png"});
+});
+
+test("Library · find a verified design and start a variant from it",async({page})=>{
+  await create(page,"Library source case");
+  await prompt(page,"Make an iPhone 17 Pro case");
+  await page.goto("/projects");
+  await page.getByLabel("Search the design library").fill("iphone 17 pro case");
+  await page.getByRole("button",{name:"Search library",exact:true}).click();
+  const results=page.getByTestId("library-results");
+  await expect(results).toContainText("iPhone 17 Pro case");
+  await expect(results).toContainText("Verified");
+  await results.getByRole("button",{name:/Start from iPhone 17 Pro case/}).first().click();
+  await expect(page.getByRole("button",{name:/iPhone 17 Pro case/}).first()).toBeVisible({timeout:60000});
+  await expect(page.getByTestId("verification-summary")).toContainText(/Verification tests: (\d+) of \1 passed/);
+});

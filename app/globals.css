@@ -535,3 +535,9 @@ td{color:var(--muted)}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 
+
+.library-intro { margin: -4px 0 12px; color: var(--muted, #8a9399); font-size: 13px; }
+.project-section h2 svg { vertical-align: -3px; margin-right: 6px; }
+.library-hit { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; min-width: 0; }
+.library-hit small { color: var(--muted, #8a9399); }
+.library-hit .verified { color: var(--accent, #44dac4); display: inline-flex; align-items: center; gap: 3px; }

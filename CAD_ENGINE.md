@@ -26,3 +26,38 @@ Print preparation uses the same millimeter mesh and a user-selected rotation. Ex
 - Body width, height, depth and weight come from the cited Apple specifications. Corner radius, camera plateau, button and port positions are labeled approximations with added margins. Verify them against Apple's Accessory Design Guidelines or a physical device before production.
 - Adjacent openings closer than 2 mm are merged so that no thin wall bridge remains. The corner radius of each opening equals its margin, which keeps clearance uniform at feature corners.
 - Executed tests: interference volume (OCCT Boolean), minimum gap and per-feature gap (BRepExtrema), access prisms swept from each lens, button and port, screen-lip probes, installation strain ε = 3tδ/(2h²), corner drop energy (quarter-annulus corner volume × ½Eε²), mass and nominal walls. Material constants in `craftors/verification.py` are nominal ranges for first-order estimates.
+
+## Fabrication tolerance
+
+`ProductSpec.fabrication` (schema v4) records the process and the XY tolerance per printed surface. Typical values are FDM 0.15 mm, SLA 0.05 mm and MJF 0.1 mm. The tolerance changes the tests as follows:
+
+- **Fit and clearance tests** pass only if the measured gap stays inside the allowed range at both extremes, gap − tolerance and gap + tolerance.
+- **Interference** is reported when the nominal gap is smaller than the tolerance.
+- **Access probes** are enlarged by the tolerance.
+
+The default case clearance is 0.4 mm, so an FDM print keeps a positive gap. A separate `port_margin` sizes port and grille openings independently of the button `opening_margin`.
+
+At exact sizes, tangent bumper arcs can defeat OCCT booleans. When that happens, the case is rebuilt with the bumper 0.01 mm smaller, which is below print resolution.
+
+## Environmental verification
+
+`craftors/environmental.py` runs first-order screening tests, chosen from the item type and `ProductSpec.environment` (setting, ambient range, IP target, load, vibration and UV). Each result carries its method in `evidence`.
+
+| Test | Model | Not modeled |
+| --- | --- | --- |
+| static_stress | Timoshenko central load on a simply supported plate, 15 mm contact. FDM strength is 80 % of bulk yield. The deflection limit is the headroom above the electronics. | Ribs, bosses and anisotropy beyond the strength factor. Use FEA or a load test. |
+| ingress_protection | Aperture and seal rules derived from IEC 60529 probe sizes. Gasket, port plugs, 4 or more lid screws, and 2 mm walls for IP67. | Gasket compression and plug fit. This is not a certified test. |
+| thermal_rise | ΔT = P/(hA), h = 5 W/m²K sealed or 8 W/m²K vented, plus 15 °C solar gain in sun. | Hot spots and conduction paths. |
+| temperature_rating | Material service range against ambient, solar gain and internal heating. | Creep, and grade-specific datasheets. |
+| vibration_resonance | FR-4 plate on four corner supports with doubled areal mass. The first mode must be at least 2× the excitation (Steinberg octave rule). | Component masses, connectors and potting. |
+| uv_resistance | Material weathering class. | Additives and coatings. |
+| power_budget | Nominal module currents, the available source, and supply voltage. | Transients. |
+
+Deterministic repairs follow the test results:
+
+- **Stress:** walls and lid are thickened, since stress scales with 1/t².
+- **Ingress:** vents are closed, a lid gasket is added, and IP-rated port plugs are specified.
+- **Heat:** vents are added when the IP target allows them.
+- **Temperature and UV:** the material is changed, unless the user named one.
+
+Conflicts that a parameter change cannot fix are left failing, with a recommendation. One example is a 5 V board running on a bare cell. Each report lists the physical qualification tests still required.

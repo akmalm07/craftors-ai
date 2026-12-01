@@ -26,7 +26,13 @@ DROP_HEIGHT_MM = 1220  # 4 ft, a common transit drop height in MIL-STD-810 style
 PHYSICAL_KINDS = {"drop_energy": "Drop-test production samples from the rated height onto each corner and face.",
                   "insertion_strain": "Install and remove the device repeatedly and check for whitening or cracking.",
                   "fit_clearance": "Check the fit on a physical device. Printer tolerance changes real clearance.",
-                  "access_opening": "Press every button and connect a cable through the printed case."}
+                  "access_opening": "Press every button and connect a cable through the printed case.",
+                  "static_stress": "Load the printed part to the rated force and check for cracking or contact.",
+                  "ingress_protection": "Run the IEC 60529 spray or immersion test on an assembled, gasketed unit.",
+                  "thermal_rise": "Log internal temperature with a thermocouple at full load and maximum ambient.",
+                  "temperature_rating": "Cycle a sample between the minimum and maximum service temperatures.",
+                  "vibration_resonance": "Sine-sweep the assembly on a shaker table across the service range.",
+                  "uv_resistance": "Expose a sample in a xenon-arc chamber (ISO 4892-2) or outdoors."}
 
 
 def test(id, kind, title, rationale, **values):
@@ -339,7 +345,8 @@ def readiness(results):
     passed = [row for row in results if row["status"] == "PASS"]
     failed = [row for row in results if row["status"] == "FAIL"]
     unknown = [row for row in results if row["status"] not in {"PASS", "FAIL", "NOT_APPLICABLE"}]
-    physical = sorted({PHYSICAL_KINDS[row["kind"]] for row in results if row["kind"] in PHYSICAL_KINDS})
+    physical = sorted({PHYSICAL_KINDS[row["kind"]] for row in results
+                       if row["kind"] in PHYSICAL_KINDS and row["status"] != "NOT_APPLICABLE"})
     return {"tests": len(results), "passed": len(passed), "failed": len(failed), "unverified": len(unknown),
             "ai_generated": sum(row["origin"] == "ai" for row in results),
             "computational_checks_passed": bool(results) and not failed and not unknown,
