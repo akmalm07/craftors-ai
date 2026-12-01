@@ -40,7 +40,7 @@ PARAMETERS = {
 MODULE_WORDS = {
     "esp32-devkit": r"\besp32\b", "arduino-nano": r"\barduino\b|\bnano\b", "pico-module": r"\bpico\b",
     "tp4056-charger": r"\btp4056\b|\bcharg(?:er|ing)\b", "buck-mp1584": r"\bbuck\b|\bregulator\b|\bmp1584\b",
-    "cell-18650": r"\b18650\b|\bli-?ion cell\b", "oled-096": r"\boled\b|\bdisplay\b|\bscreen\b",
+    "boost-mt3608": r"\bboost\b|\bmt3608\b", "cell-18650": r"\b18650\b|\bli-?ion cell\b", "oled-096": r"\boled\b|\bdisplay\b|\bscreen\b",
     "bme280": r"\bbme280\b|\bhumidity\b|\bweather station\b", "relay-1ch": r"\brelay\b",
 }
 ELECTRONICS_WORDS = r"\belectronics?\b|\benclosure\b|\bhousing\b|\bproject box\b|\bbox\b|\bcase\b"
@@ -56,7 +56,8 @@ def environment_from_text(text):
     query = text.casefold()
     values = {}
     if re.search(r"\boutdoors?\b|\bweather(?:proof)?\b|\bgarden\b|\brain\b", query):
-        values.update(setting="outdoor", ambient_min_c=-20, ambient_max_c=50, ip_target="IP65", uv_exposure=True)
+        # 40 °C shade temperature. Direct sun is added separately as solar gain.
+        values.update(setting="outdoor", ambient_min_c=-20, ambient_max_c=40, ip_target="IP65", uv_exposure=True)
     if re.search(r"\bcar\b|\bvehicle\b|\bdashboard\b|\bautomotive\b|\bbike\b|\bbicycle\b", query):
         values.update(setting="vehicle", ambient_min_c=-30, ambient_max_c=85, vibration_hz=200)
     if re.search(r"\bindustrial\b|\bfactory\b|\bmachine\b", query):

@@ -255,11 +255,11 @@ def repair_operations(spec, results, lock_material=False):
             options["ventilation"] = False
         if not spec.gasket:
             options["gasket"] = True
-        if not spec.sealed_ports and any("opening" in part for part in failed["ingress_protection"]["message"].split(";")):
-            options["sealed_ports"] = True
-            notes.append("Specified IP-rated port plugs or panel connectors for every wall opening (add to the BOM).")
         if options:
             notes.append("Closed the vents and added a lid gasket to meet the ingress rating.")
+        if not spec.sealed_ports and "opening" in failed["ingress_protection"]["message"]:
+            options["sealed_ports"] = True
+            notes.append("Specified IP-rated port plugs or panel connectors for every wall opening (add to the BOM).")
     if "thermal_rise" in failed and enclosure:
         if spec.environment.ip_target in {"none", "IP20"} and not spec.ventilation:
             options["ventilation"] = True
@@ -272,7 +272,7 @@ def repair_operations(spec, results, lock_material=False):
     if "uv_resistance" in failed or "temperature_rating" in failed:
         hottest = failed.get("temperature_rating", {}).get("actual") or 0
         candidates = [name for name in ("PETG", "ABS", "PA12") if MATERIALS[name]["uv"] != "poor" or
-                      "uv_resistance" not in failed]
+                      not spec.environment.uv_exposure]
         choice = next((name for name in candidates if MATERIALS[name]["service_c"] >= hottest
                        and MATERIALS[name]["min_c"] <= spec.environment.ambient_min_c), None)
         if lock_material:

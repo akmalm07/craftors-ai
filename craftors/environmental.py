@@ -18,6 +18,7 @@ H_SEALED, H_VENTED = 5.0, 8.0
 SOLAR_GAIN_C = 15.0  # Surface temperature rise of a light-colored box in direct sun.
 FDM_STRENGTH = 0.8  # In-plane strength of FDM parts relative to bulk material.
 FR4 = {"modulus": 18.6e9, "poisson": 0.136, "density": 1850.0, "thickness": 1.6e-3}
+MAIN_RAIL = {"Microcontrollers", "Single-board computers", "Switches", "Motors", "Servos"}
 UV_RANK = {"poor": 0, "moderate": 1, "good": 2}
 IP_LIMITS = {  # Largest permitted aperture by the first digit, and whether the second digit requires sealing.
     "IP20": (12.5, False), "IP44": (1.0, True), "IP54": (0.0, True), "IP65": (0.0, True), "IP67": (0.0, True)}
@@ -262,6 +263,27 @@ def vibration_test(test, spec, result):
                   "Confirm with a sine sweep on a shaker table.")
 
 
+def supply_mismatches(spec):
+    """Loads whose input range the available rail cannot reach. A regulator is assumed to be set correctly."""
+    parts = [part for part in spec.graph.components if part.shape == "hardware"]
+    data = [CATALOG.get(part.catalog_id or "", {}) for part in parts]
+    if any(row.get("efficiency") for row in data):
+        return []
+    cells = [row for row in data if row.get("capacity_mah")]
+    if not cells:
+        return []
+    # On battery the rail is the cell itself: 3.0–4.2 V for Li-ion. USB, when present, only feeds the charger.
+    low = 3.0
+    problems = []
+    for part, row in zip(parts, data):
+        supply = row.get("supply_v")
+        # Only modules that take the main rail are checked. Sensors and displays normally run from the MCU's 3.3 V.
+        if supply and supply[0] > low and row.get("category") in MAIN_RAIL:
+            problems.append(f"{part.name} needs {supply[0]:g}–{supply[1]:g} V but the cell falls to {low:g} V; add a "
+                            "boost converter or feed its 3.3 V regulator input")
+    return problems
+
+
 def power_test(test, spec, result):
     report = power_report(spec)
     if not report["loads"]:
@@ -271,6 +293,8 @@ def power_test(test, spec, result):
     if available is None:
         return result(test, "UNKNOWN", "No power source is in the design. Add a battery, regulator or USB input.",
                       report["peak_ma"], None, "mA", report["method"])
+    for problem in supply_mismatches(spec):
+        problems.append(problem)
     if report["peak_ma"] > available:
         problems.append(f"peak load {report['peak_ma']:g} mA exceeds the {available:g} mA source")
     if test.minimum is not None:
@@ -280,7 +304,7 @@ def power_test(test, spec, result):
             problems.append(f"battery runtime {report['runtime_h']:g} h is below {test.minimum:g} h")
     runtime = f" Battery runtime about {report['runtime_h']:g} h." if report["runtime_h"] else ""
     return result(test, "FAIL" if problems else "PASS",
-                  ("; ".join(problems).capitalize() + ".") if problems else
+                  ("; ".join(problems)[:1].upper() + "; ".join(problems)[1:] + ".") if problems else
                   f"Peak load {report['peak_ma']:g} mA is within the {available:g} mA source.{runtime}",
                   report["peak_ma"], f"<= {available:g}", "mA", report["method"],
                   average_ma=report["average_ma"], runtime_h=report["runtime_h"])
