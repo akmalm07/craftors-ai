@@ -30,6 +30,7 @@ MAX_AI_REPAIRS = 3
 PROVIDER_TIMEOUT = 150
 PROVIDER_LATE = "The AI provider did not respond in time. Retry the request."
 MATERIAL_WORDS = r"\b(?:pla|petg|abs|tpu|pa12|nylon|resin|aluminum|aluminium|steel)\b"
+REUSE_WORDS = r"\b(?:existing|library|previous|reuse|re-use|based on|similar to|same as|like the|variant|version of)\b"
 
 
 class State(TypedDict, total=False):
@@ -68,6 +69,7 @@ class State(TypedDict, total=False):
     repair_notes: list
     pending_approval: dict | None
     good: dict | None
+    library: list
     error: str | None
     outcome: str
 
@@ -147,8 +149,47 @@ async def understand(state):
             "device_id": device_id, "device_note": note}
 
 
+def owner_of(project_id):
+    from .db import Project
+    with Session() as db:
+        project = db.get(Project, project_id)
+        return project.owner_id if project else None
+
+
+def retrieve(state):
+    """Hybrid BM25 and pgvector search for verified designs the project owner may open."""
+    from .library import search as library_search, summary as library_summary
+    job, req = state["job"], state["req"]
+    if state["spec"].graph.components or not req.prompt or req.operations:
+        return []
+    saved = job.payload.get("checkpoint", {}).get("library")
+    if saved is not None:
+        return saved
+    try:
+        with Session() as db:
+            hits = library_search(db, req.prompt, owner_of(job.project_id), limit=3,
+                                  exclude_project=job.project_id, verified_only=True)
+    except Exception:  # Retrieval is advisory. A library failure never blocks a design.
+        hits = []
+    matches = [library_summary(hit) for hit in hits]
+    agent.checkpoint(job.id, library=matches)
+    return matches
+
+
 async def research(state):
     if not provider_mode(state):
+        if state["req"].mode == "local" and re.search(REUSE_WORDS, (state["req"].prompt or "").casefold()):
+            matches = retrieve(state)
+            if matches:
+                top = matches[0]
+                ops = [Operation(tool="use_library_design", revision_id=top["revision_id"]),
+                       *[op for op in state["ops"] if op.tool not in {"create_project_specification",
+                                                                      "create_device_case",
+                                                                      "create_electronics_enclosure"}]]
+                answer = (f"Started from the verified library design \"{top['title']}\" and applied the requested "
+                          "changes. Reusing a verified design reduces engineering and validation cost.")
+                return {"library": matches, "ops": ops[:12], "answer": answer,
+                        "decision": Decision(message=answer, operations=ops[:12])}
         return {}
     job, req, plan, hooks = state["job"], state["req"], state["plan"], state["hooks"]
     hooks.progress(job.id, "RESEARCHING")
@@ -166,6 +207,7 @@ async def research(state):
         usage = add_usage(state, web_usage)
         agent.checkpoint(job.id, web_sources=web, usage=usage)
     sources += web or []
+    matches = retrieve(state)
     memory = state["context"]["memory"]
     tools = [
         {"tool": "retrieve_project_memory", "result": {"requirements": len(memory["requirements"]),
@@ -176,12 +218,18 @@ async def research(state):
     if web is not None:
         tools.append({"tool": "web_search", "result": {"queries": plan.research_queries[:4],
                                                        "citations": [s["source_url"] for s in web if s.get("source_url")][:8]}})
+    if matches:
+        tools.append({"tool": "search_design_library", "result": {
+            "matches": [{"revision_id": row["revision_id"], "title": row["title"], "score": row["score"]}
+                        for row in matches]}})
     if state.get("device_id"):
         tools.append({"tool": "resolve_device_envelope", "result": {"device_id": state["device_id"],
                                                                     "note": state.get("device_note")}})
     agent.checkpoint(job.id, tool_records=tools)
     context = {**state["context"], "engineering_plan": plan.model_dump(mode="json"), "retrieved_sources": sources}
-    return {"sources": sources, "tool_records": tools, "context": context, "usage": usage}
+    if matches:
+        context["library_matches"] = matches
+    return {"sources": sources, "tool_records": tools, "context": context, "usage": usage, "library": matches}
 
 
 def complete_case_ops(state, ops):
@@ -235,7 +283,7 @@ async def design(state):
         blank = not state["spec"].graph.components
         records = list(state["tool_records"])
         if blank and is_case_request(state) and plan.intent in {"build", "revise"} and not any(
-                op.tool == "create_device_case" for op in decision.operations):
+                op.tool in {"create_device_case", "use_library_design"} for op in decision.operations):
             # A fitted case must come from the device envelope. Primitive approximations are rejected.
             note = state.get("device_note")
             decision = Decision(message=(f"{decision.message} The case is generated from the reviewed device envelope."
@@ -283,7 +331,10 @@ async def apply(state):
                                              state.get("decision"), state["hooks"])
     hooks.progress(job.id, "GENERATING_MECHANICAL")
     try:
-        result, tool_results = edit(spec, state["ops"])
+        base_spec, ops, derived = from_library(state, spec, state["ops"])
+        result, tool_results = edit(base_spec, ops)
+        if derived:
+            result.assumptions = [*result.assumptions, f"Derived from verified library revision {derived}."][-16:]
         original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
         if original and not result.graph.components:
             raise ValueError("The plan contains no buildable components. Add explicit solids or catalog parts.")
@@ -315,6 +366,25 @@ async def apply(state):
             # The candidate is verified and repaired first. Consent is requested for the final candidate.
             pending = proposal
     return {"result": result, "tool_results": tool_results, "error": None, "pending_approval": pending}
+
+
+def from_library(state, spec, ops):
+    """Replace a leading use_library_design with the referenced design. Returns (spec, remaining ops, revision)."""
+    from .library import library_design
+    reuse = [op for op in ops if op.tool == "use_library_design"]
+    if not reuse:
+        return spec, ops, None
+    if len(reuse) > 1 or ops[0].tool != "use_library_design" or not ops[0].revision_id:
+        raise ValueError("Use one use_library_design operation, first, with the library revision_id.")
+    if spec.graph.components:
+        raise ValueError("Start from a library design in an empty project.")
+    with Session() as db:
+        design = library_design(db, ops[0].revision_id, owner_of(state["job"].project_id))
+    if design is None:
+        raise ValueError("That library design is not available. Choose a revision from library_matches.")
+    derived = ProductSpec.model_validate(design)
+    derived.engineering.verification_tests = []  # Tests are re-planned for the adapted design.
+    return derived, ops[1:], ops[0].revision_id
 
 
 def after_apply(state):
@@ -464,7 +534,7 @@ async def repair(state):
         try:
             repaired, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"]), PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
             usage = add_usage(state, extra)
-            candidate = composed(state["spec"], ops, complete_case_ops(state, list(repaired.operations)))
+            candidate = composed(state, ops, complete_case_ops(state, list(repaired.operations)))
             if candidate and [op.model_dump() for op in candidate] != [op.model_dump() for op in ops]:
                 new_ops, answer = candidate, repaired.message
         except ValueError:
@@ -482,7 +552,7 @@ async def repair(state):
         candidate = [op for op in ops if op.tool not in replaced or op.tool == "set_dimensions"] + repairs
         try:
             # A repair that no longer changes the design ends the loop instead of recompiling the same candidate.
-            unchanged = edit(state["spec"], candidate)[0].model_dump(exclude={"engineering", "schema_version"}) ==                 state["result"].model_dump(exclude={"engineering", "schema_version"})
+            unchanged = trial_edit(state, candidate)[0].model_dump(exclude={"engineering", "schema_version", "assumptions"}) ==                 state["result"].model_dump(exclude={"engineering", "schema_version", "assumptions"})
         except ValueError:
             unchanged = True
         if unchanged or len(candidate) > 12:
@@ -508,22 +578,28 @@ def restore_good(state, error):
     return {**state, **good, "error": None}
 
 
-def composed(spec, previous, candidate):
+def trial_edit(state, ops):
+    base, rest, _ = from_library(state, state["spec"], ops)
+    return edit(base, rest)
+
+
+def composed(state, previous, candidate):
     """Use the repair as a complete plan when it applies. Otherwise apply it on top of the previous plan."""
     if not candidate:
         return candidate
     try:
-        edit(spec, candidate)
+        trial_edit(state, candidate)
         return candidate
     except ValueError:
         pass
     keep = [op for op in previous if not (op.tool == "set_case_parameters" and any(
         new.tool == "set_case_parameters" for new in candidate))]
-    combined = [*keep, *candidate]
+    combined = [*keep, *[op for op in candidate if not (op.tool == "use_library_design" and keep
+                                                        and keep[0].tool == "use_library_design")]]
     if len(combined) > 12:
         return candidate
     try:
-        edit(spec, combined)
+        trial_edit(state, combined)
         return combined
     except ValueError:
         return candidate

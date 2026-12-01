@@ -9,6 +9,7 @@ x-backend: &backend
     CRAFTORS_PUBLIC_ORIGIN: ${CRAFTORS_PUBLIC_ORIGIN:-http://localhost:3000}
     CRAFTORS_ENV: ${CRAFTORS_ENV:-development}
     CRAFTORS_AI_PROVIDER: ${CRAFTORS_AI_PROVIDER:-openai}
+    CRAFTORS_EMBEDDINGS: ${CRAFTORS_EMBEDDINGS:-auto}
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -31,7 +32,7 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17  # PostgreSQL 17 with the pgvector extension for library embeddings.
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-craftors}
       POSTGRES_USER: ${POSTGRES_USER:-craftors}

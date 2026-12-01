@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, create_engine, event
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, create_engine, event
+from sqlalchemy.types import TypeDecorator, UserDefinedType
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -104,6 +105,53 @@ class ProjectRequirement(Identity, Base):
     revision_id: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(24))
     data: Mapped[dict] = mapped_column(JSON)
+
+
+EMBEDDING_DIMENSIONS = 256
+
+
+class PgVector(UserDefinedType):
+    """pgvector column. Values travel as the extension's text form, for example '[0.1,0.2]'."""
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return f"vector({EMBEDDING_DIMENSIONS})"
+
+    def bind_processor(self, dialect):
+        return lambda value: None if value is None else "[" + ",".join(f"{float(x):.7g}" for x in value) + "]"
+
+    def result_processor(self, dialect, coltype):
+        return lambda value: None if value is None else [float(x) for x in value.strip("[]").split(",") if x]
+
+
+class Embedding(TypeDecorator):
+    """A pgvector column on PostgreSQL. Other databases keep the vector as JSON for development and tests."""
+    impl = JSON
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        return dialect.type_descriptor(PgVector() if dialect.name == "postgresql" else JSON())
+
+
+class DesignDocument(Base):
+    """A published revision parsed into a clean JSON record for retrieval. One row per revision."""
+    __tablename__ = "design_documents"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("revisions.id", ondelete="CASCADE"), unique=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    public: Mapped[bool] = mapped_column(Boolean, default=False)
+    title: Mapped[str] = mapped_column(String(200))
+    family: Mapped[str] = mapped_column(String(40))
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    document: Mapped[dict] = mapped_column(JSON)
+    text: Mapped[str] = mapped_column(Text)
+    terms: Mapped[dict] = mapped_column(JSON)
+    length: Mapped[int] = mapped_column(Integer)
+    unit_cost: Mapped[float | None] = mapped_column(Float)
+    embedding: Mapped[list | None] = mapped_column(Embedding)
+    embedding_model: Mapped[str | None] = mapped_column(String(80))
 
 
 Index("ix_jobs_claim", Job.status, Job.created_at)

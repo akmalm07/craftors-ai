@@ -407,6 +407,50 @@ def enqueue(db, p, job_request, upload=None, resumed=None):
     return job_data(job)
 
 
+@app.get("/api/library/search")
+def library_search(request: Request, db: Db, q: Annotated[str, Query(max_length=500)] = "",
+                   limit: Annotated[int, Query(ge=1, le=20)] = 8, verified: bool = False):
+    """Hybrid BM25 and vector search over published designs the caller may open."""
+    from .library import search as library_lookup
+    user = current(request, db, False)
+    hits = library_lookup(db, q, user.id if user else None, limit=limit, verified_only=verified)
+    return [{key: value for key, value in hit.items() if key != "document"} | {
+        "hardware": hit["document"].get("hardware"), "materials": hit["document"].get("materials"),
+        "device": hit["document"].get("device"), "verification": hit["document"].get("verification"),
+        "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g")} for hit in hits]
+
+
+@app.get("/api/library/documents/{revision_id}")
+def library_document(revision_id: str, request: Request, db: Db):
+    """The clean JSON document of an accessible library revision."""
+    from .db import DesignDocument
+    from .library import accessible
+    user = current(request, db, False)
+    row = db.scalar(select(DesignDocument).where(DesignDocument.revision_id == revision_id,
+                                                 accessible(user.id if user else None)))
+    if not row:
+        raise HTTPException(404, "Library design not found.")
+    return row.document
+
+
+@app.post("/api/library/reindex")
+def library_reindex(request: Request, db: Db):
+    """Index the caller's project heads that are missing from the library or embedded with another model."""
+    from .db import DesignDocument
+    from .library import embedding_model, index_revision
+    user = current(request, db)
+    # Heads already embedded with the current model are kept. Missing or stale documents are rebuilt.
+    indexed = set(db.scalars(select(DesignDocument.revision_id).where(
+        DesignDocument.owner_id == user.id, DesignDocument.embedding_model == embedding_model())))
+    count = 0
+    for project in db.scalars(select(Project).where(Project.owner_id == user.id, Project.head_id.is_not(None)).limit(50)):
+        if project.head_id not in indexed and (revision := db.get(Revision, project.head_id)):
+            index_revision(db, revision, project)
+            count += 1
+    db.commit()
+    return {"indexed": count}
+
+
 @app.post("/api/projects/{key}/jobs", status_code=202)
 def queue_job(key: str, payload: JobRequest, request: Request, db: Db):
     if payload.profile_id and not any(profile["id"] == payload.profile_id for profile in profiles()):

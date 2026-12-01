@@ -30,6 +30,11 @@ async def seed():
                             instruction="Increase width by 4 mm", design=updated.model_dump(mode="json"),
                             manifest=latest, operations=[op.model_dump(mode="json") for op in ops], provider="example"))
         print(f"Seeded {name}.", flush=True)
+    from .library import index_heads
+    with Session.begin() as db:
+        count = index_heads(db)
+    if count:
+        print(f"Indexed {count} design(s) in the library.", flush=True)
 
 
 if __name__ == "__main__":

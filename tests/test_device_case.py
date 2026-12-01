@@ -337,7 +337,7 @@ def test_explicit_material_is_never_silently_substituted(tmp_path):
 
 def test_delta_repairs_compose_onto_the_previous_plan():
     from craftors.pipeline import composed
-    blank = ProductSpec(name="Blank")
+    blank = {"spec": ProductSpec(name="Blank"), "job": None}
     first = [Operation(tool="create_device_case", case=CaseUpdate(device_id="iphone-18-pro"))]
     delta = [Operation(tool="set_case_parameters", parameters={"bumper": 3.0})]
     assert [op.tool for op in composed(blank, first, delta)] == ["create_device_case", "set_case_parameters"]

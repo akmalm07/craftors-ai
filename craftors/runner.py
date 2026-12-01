@@ -178,6 +178,18 @@ def claim():
         return job_id if changed else None
 
 
+def index_published(revision_id):
+    """Add a published revision to the design library. Indexing never affects the published revision."""
+    from .library import index_revision
+    try:
+        with Session.begin() as db:
+            revision = db.get(Revision, revision_id)
+            if revision:
+                index_revision(db, revision)
+    except Exception:
+        LOG.warning("Library indexing failed for revision %s", revision_id, exc_info=True)
+
+
 def finish(job_id, project_id, base_id, revision, answer, completed_stage=None):
     with Session.begin() as db:
         job = db.get(Job, job_id, with_for_update=True)
@@ -271,6 +283,7 @@ async def run_job(job_id):
                f"{confirmation}{answer or ''} {summary}".strip() if req.prompt else None)
         artifact_id = None
         artifacts = [key for key in artifacts if key != revision.artifact_id]
+        await asyncio.to_thread(index_published, revision.id)
     except Cancelled:
         LOG.info("Job %s cancelled", job_id)
     except Exception as error:
