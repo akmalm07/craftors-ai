@@ -566,7 +566,9 @@ async def repair(state):
         f"{row.get('rule_id') or row['code']}: {row['message']}" for row in failures))[:240])
     ops, answer, usage = list(state["ops"]), state.get("answer"), state["usage"]
     new_ops, used_ai = None, False
-    if provider_mode(state) and state["ai_repairs"] < MAX_AI_REPAIRS:
+    geometry_never_compiled = bool(error) and not state.get("good") and not state["spec"].graph.components
+    if provider_mode(state) and state["ai_repairs"] < MAX_AI_REPAIRS and not (
+            geometry_never_compiled and state["ai_repairs"] >= 1):
         used_ai = True
         context = {**state["context"], "failed_plan": [op.model_dump(mode="json") for op in ops],
                    "current_design": state["result"].model_dump(mode="json") if state.get("result") and not error else None}
@@ -580,7 +582,8 @@ async def repair(state):
         try:
             repaired, _, _, extra = await hooks.bounded(agent.generate(context, state["name"], state["model"]), PROVIDER_TIMEOUT, job.id, PROVIDER_LATE)
             usage = add_usage(state, extra)
-            candidate = composed(state, ops, complete_case_ops(state, list(repaired.operations)))
+            guarded, _ = guard_tools(state, repaired, not state["spec"].graph.components)
+            candidate = composed(state, ops, complete_case_ops(state, list(guarded.operations)))
             if candidate and [op.model_dump() for op in candidate] != [op.model_dump() for op in ops]:
                 new_ops, answer = candidate, repaired.message
         except ValueError:
