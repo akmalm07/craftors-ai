@@ -38,7 +38,9 @@ class EngineeringPlan(EngineeringModel):
 
 
 TestKind = Literal["fit_no_interference", "fit_clearance", "access_opening", "retention_lip", "insertion_strain",
-                   "drop_energy", "mass_limit", "extent_limit", "wall_minimum", "watertight"]
+                   "drop_energy", "mass_limit", "extent_limit", "wall_minimum", "watertight", "static_stress",
+                   "ingress_protection", "thermal_rise", "temperature_rating", "vibration_resonance", "uv_resistance",
+                   "power_budget"]
 Bound = Annotated[float, Field(ge=-5000, le=5000, allow_inf_nan=False)]
 
 
@@ -57,6 +59,8 @@ class VerificationTest(EngineeringModel):
     maximum: Bound | None = None
     drop_height_mm: float | None = Field(default=None, ge=100, le=3000)
     safety_factor: float | None = Field(default=None, ge=1, le=5)
+    load_n: float | None = Field(default=None, ge=0, le=5000, description="Static load for a stress test.")
+    ip_code: Literal["IP20", "IP44", "IP54", "IP65", "IP67"] | None = None
 
     @model_validator(mode="after")
     def check_range(self):

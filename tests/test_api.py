@@ -150,7 +150,7 @@ def test_streaming_provider_fixture_runs_the_engineering_pipeline(client, monkey
     assert r["usage"]["output_tokens"] == 80
     assert abs(r["usage"]["cost_usd"] - .00028) < 1e-12
     tests = r["design"]["engineering"]["verification_tests"]
-    assert [(t["id"], t["origin"]) for t in tests] == [("stand-mass", "ai")]
+    assert [(t["id"], t["origin"]) for t in tests] == [("temperature-rating", "default"), ("stand-mass", "ai")]
     assert r["manifest"]["verification"][0]["status"] == "PASS"
     assert r["design"]["family"] == "stand"
     assert client.get(path + f"/revisions/{r['id']}/assets/stand/glb").content[:4] == b"glTF"

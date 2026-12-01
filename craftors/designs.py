@@ -3,7 +3,9 @@ import re
 from .catalog import CATALOG
 from .engineering_types import EngineeringSpec, FirmwareSpec
 from .devices import DEVICES, device, resolve as resolve_device
-from .schema import CaseSpec, CaseUpdate, Component, Decision, DesignGraph, Feature, Operation, Parameter, ProductSpec, ToolResult
+from .electronics import enclosure_layout
+from .schema import (CaseSpec, CaseUpdate, Component, Decision, DesignGraph, EnvironmentUpdate, Feature, Operation,
+                     Parameter, ProductSpec, ToolResult)
 
 CASE_WORDS = r"\b(?:case|cover|bumper|sleeve|shell)\b"
 
@@ -33,6 +35,75 @@ PARAMETERS = {
     "organizer": [("width", "Width", 128, 65, 240), ("depth", "Depth", 88, 45, 200),
                   ("height", "Height", 30, 12, 100), ("wall", "Wall thickness", 2.8, 1.2, 7)],
 }
+
+
+MODULE_WORDS = {
+    "esp32-devkit": r"\besp32\b", "arduino-nano": r"\barduino\b|\bnano\b", "pico-module": r"\bpico\b",
+    "tp4056-charger": r"\btp4056\b|\bcharg(?:er|ing)\b", "buck-mp1584": r"\bbuck\b|\bregulator\b|\bmp1584\b",
+    "cell-18650": r"\b18650\b|\bli-?ion cell\b", "oled-096": r"\boled\b|\bdisplay\b|\bscreen\b",
+    "bme280": r"\bbme280\b|\bhumidity\b|\bweather station\b", "relay-1ch": r"\brelay\b",
+}
+ELECTRONICS_WORDS = r"\belectronics?\b|\benclosure\b|\bhousing\b|\bproject box\b|\bbox\b|\bcase\b"
+
+
+def modules_in(text):
+    query = text.casefold()
+    return [key for key, pattern in MODULE_WORDS.items() if re.search(pattern, query)]
+
+
+def environment_from_text(text):
+    """Deterministic service-environment cues. Explicit IP codes win over inferred ratings."""
+    query = text.casefold()
+    values = {}
+    if re.search(r"\boutdoors?\b|\bweather(?:proof)?\b|\bgarden\b|\brain\b", query):
+        values.update(setting="outdoor", ambient_min_c=-20, ambient_max_c=50, ip_target="IP65", uv_exposure=True)
+    if re.search(r"\bcar\b|\bvehicle\b|\bdashboard\b|\bautomotive\b|\bbike\b|\bbicycle\b", query):
+        values.update(setting="vehicle", ambient_min_c=-30, ambient_max_c=85, vibration_hz=200)
+    if re.search(r"\bindustrial\b|\bfactory\b|\bmachine\b", query):
+        values.update(setting="industrial", ambient_min_c=-10, ambient_max_c=60, vibration_hz=500)
+    if re.search(r"\bwearable\b|\bwrist\b", query):
+        values.update(setting="wearable", ambient_min_c=0, ambient_max_c=45)
+    if re.search(r"\bsplash(?:-| )?(?:proof|resistant)\b|\bwater(?:-| )?resistant\b", query):
+        values["ip_target"] = "IP44"
+    if re.search(r"\bwater(?:-| )?proof\b|\bsubmersible\b|\bunderwater\b", query):
+        values["ip_target"] = "IP67"
+    if (code := re.search(r"\bip ?(20|44|54|65|67)\b", query)):
+        values["ip_target"] = f"IP{code[1]}"
+    if re.search(r"\bsun(?:light)?\b|\buv\b", query):
+        values["uv_exposure"] = True
+    return EnvironmentUpdate(**values) if values else None
+
+
+def electronics_enclosure(modules, name=None, material=None):
+    """An enclosure sized around the selected modules, with standoffs at their mounting holes and port openings."""
+    product = template("enclosure", name or "Electronics enclosure")
+    wall = next(p.value for p in product.parameters if p.key == "wall")
+    placements, width, depth, height = enclosure_layout(modules, wall=wall)
+    for parameter in product.parameters:
+        target = {"width": width, "depth": depth, "height": height}.get(parameter.key)
+        if target is None:
+            continue
+        if target > parameter.maximum:
+            raise ValueError(f"These modules need a {target} mm {parameter.key}, above the "
+                             f"{parameter.maximum:g} mm limit. Choose fewer or smaller modules.")
+        parameter.value = max(parameter.minimum, target)
+    taken = {part.id for part in product.graph.components}
+    for key, position, rotation in placements:
+        part_id = key if key not in taken else next(f"{key}-{i}" for i in range(2, 30) if f"{key}-{i}" not in taken)
+        taken.add(part_id)
+        part = hardware(key, part_id, position)
+        part.rotation = (0, 0, rotation)
+        product.graph.components.append(part)
+    if material:
+        for part in product.graph.components:
+            if part.printable:
+                part.material = material
+    product.description = "An enclosure fitted around the selected electronics modules with port openings."
+    product.engineering.subsystems = ["mechanical", "electronics"]
+    product.connector_side = "none"
+    product.ventilation = False
+    product.assumptions = ["Module outlines are nominal vendor envelopes. Confirm them against the physical modules."]
+    return product
 
 
 def hardware(key, part_id, position, name=None):
@@ -167,6 +238,33 @@ def edit(spec, operations):
             target.case = case
             if op.material:
                 target.material = op.material
+        elif tool == "create_electronics_enclosure":
+            if parts:
+                raise ValueError("Create an electronics enclosure in an empty project.")
+            if not op.modules:
+                raise ValueError("Supply modules: catalog IDs of the electronics to enclose.")
+            requirements = list(product.requirements)
+            environment, fabrication = product.environment, product.fabrication
+            product = electronics_enclosure(op.modules, op.name, op.material)
+            product.requirements = [*product.requirements, *requirements][:16]
+            product.environment, product.fabrication = environment, fabrication
+            sealed = environment.ip_target not in {"none", "IP20"}
+            product.gasket = op.gasket if op.gasket is not None else sealed
+        elif tool == "set_service_environment":
+            if not op.environment:
+                raise ValueError("Supply environment values, such as setting, ip_target or ambient_max_c.")
+            values = op.environment.model_dump(exclude_none=True)
+            fabrication = {key: values.pop(key) for key in ("process", "xy_tolerance") if key in values}
+            product.environment = type(product.environment).model_validate(
+                {**product.environment.model_dump(), **values})
+            product.fabrication = type(product.fabrication).model_validate(
+                {**product.fabrication.model_dump(), **fabrication})
+            if product.environment.ip_target not in {"none", "IP20"} and product.family in {"pi", "sensor", "enclosure"}:
+                # Ingress ratings above IP2X need a sealed lid joint and closed vents.
+                product.ventilation = False
+                product.gasket = True
+        elif tool == "use_library_design":
+            raise ValueError("Library designs are resolved by the engineering pipeline before editing.")
         elif tool == "create_project_specification":
             if not op.family:
                 raise ValueError("Choose a design family.")
@@ -255,6 +353,10 @@ def edit(spec, operations):
                 product.ventilation = op.ventilation
             if op.connector_side is not None:
                 product.connector_side = op.connector_side
+            if op.gasket is not None:
+                product.gasket = op.gasket
+            if op.sealed_ports is not None:
+                product.sealed_ports = op.sealed_ports
         elif tool == "place_hardware_component":
             if not op.catalog_id or op.position is None:
                 raise ValueError("Choose a catalog part and XYZ placement.")
@@ -286,6 +388,17 @@ def local_plan(spec, prompt):
                               material=material[1].upper() if material else None)
         message = f"Built a fitted {DEVICES[target]['name']} case with verification tests." + (f" {note}" if note else "")
         return Decision(message=message, operations=[operation])
+    environment = environment_from_text(prompt)
+    modules = modules_in(prompt)
+    if not spec.graph.components and modules and re.search(ELECTRONICS_WORDS, query):
+        material = re.search(r"\b(petg|pla|abs|pa12)\b", query)
+        operations = [Operation(tool="set_service_environment", environment=environment)] if environment else []
+        operations.append(Operation(tool="create_electronics_enclosure", modules=modules,
+                                    material=material[1].upper() if material else None))
+        return Decision(message=f"Built an enclosure fitted around {len(modules)} electronics module(s) with "
+                                "verification tests.", operations=operations)
+    if environment and spec.graph.components:
+        operations.append(Operation(tool="set_service_environment", environment=environment))
     if not spec.graph.components:
         families = [family for family, pattern in KEYWORDS.items() if re.search(pattern, query)]
         if not families:

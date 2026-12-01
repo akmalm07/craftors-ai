@@ -81,3 +81,6 @@ def bom(spec):
         entry["quantity"] += 1
     return list(entries.values())
 
+
+
+from . import electronics  # noqa: E402,F401  Registers the electronics modules and electrical data.

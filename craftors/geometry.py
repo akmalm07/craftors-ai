@@ -15,7 +15,7 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-6"
+ENGINE = "cadquery-2.7.0-craftors-7"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5"}
@@ -126,6 +126,12 @@ def enclosure_part(spec, part, w, d, h, t):
         ring_outer = rounded(w - 2*t - 0.6, d - 2*t - 0.6, 2.2, max(1, radius-t-0.3))
         ring_inner = rounded(w - 2*t - 2.6, d - 2*t - 2.6, 3, max(0.5, radius-t-1.3)).translate((0, 0, -0.1))
         lid = lid.union(ring_outer.cut(ring_inner).translate((0, 0, -2.15)))
+        if spec.gasket:
+            # A 1.6 x 1.0 mm groove for a 1.8 mm cord gasket, outside the locating ring. Compression ~45 %.
+            outer = rounded(w - 2*t + 3.2, d - 2*t + 3.2, 1.0, max(1, radius-t+1.6))
+            inner = rounded(w - 2*t, d - 2*t, 1.2, max(0.5, radius-t)).translate((0, 0, -0.1))
+            if w - 2*t + 3.2 < w - 1.0:
+                lid = lid.cut(outer.cut(inner).translate((0, 0, -0.001)))
         for x, y in corners:
             lid = lid.cut(cq.Workplane("XY").circle(1.65).extrude(t + 4).translate((x, y, -3)))
         if spec.ventilation:
@@ -148,6 +154,25 @@ def enclosure_part(spec, part, w, d, h, t):
         for x, y, top, r in boss_points:
             boss = cq.Workplane("XY").circle(r).circle(1.3).extrude(top - t + 0.12).translate((x,y,t-0.12))
             base = base.union(boss)
+    from .electronics import world_ports
+    for port in world_ports(spec):
+        if port["direction"] is None:
+            continue
+        dx, dy = port["direction"]
+        x, y, z = port["at"]
+        wall_x, wall_y = w / 2, d / 2
+        # Only ports that face a wall within reach of it get an opening.
+        reach = (wall_x - abs(x)) if dx else (wall_y - abs(y))
+        if reach > t + 3 or (dx and dx * x < 0) or (dy and dy * y < 0):
+            continue
+        sw, sh = port["size"]
+        margin = 1.0 + spec.fabrication.xy_tolerance
+        if dx:
+            cut = rounded(t * 4, sw + 2 * margin, sh + 2 * margin, min(1.2, (sh + 2 * margin) / 2 - 0.05))
+            base = base.cut(cut.translate((dx * wall_x, y, z - (sh + 2 * margin) / 2)))
+        else:
+            cut = rounded(sw + 2 * margin, t * 4, sh + 2 * margin, min(1.2, (sh + 2 * margin) / 2 - 0.05))
+            base = base.cut(cut.translate((x, dy * wall_y, z - (sh + 2 * margin) / 2)))
     if spec.connector_side != "none":
         side = 1 if spec.connector_side == "right" else -1
         base = base.cut(rounded(t*3, 16, 8, 1).translate((side*w/2, 0, max(t+1, h*0.30))))
@@ -193,6 +218,9 @@ def compile_solid(spec, part, upload_dir, on_feature=None):
                 body = body.cut(cq.Workplane("XY").circle(1.4).extrude(board_h+2).translate((x,y,-1)))
             if part.catalog_id == "pi-board":
                 body = body.union(box(w*.24, d*.68, h-board_h+.1).translate((w*.35,0,board_h-.1)))
+        elif CATALOG.get(part.catalog_id, {}).get("ports") is not None:
+            from .electronics import module_solid
+            body = module_solid(cq, part)
         else:
             body = rounded(w,d,h,min(w,d)*.14)
     elif part.shape in {"device_case", "device"}:
@@ -435,7 +463,8 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
         key = digest([ENGINE, definition, parameters(spec) if part.shape in {"stand", "base", "lid", "tray"} else {},
                       [spec.mounts, spec.ventilation, spec.connector_side,
                        [(p.catalog_id, p.position, p.rotation) for p in spec.graph.components if p.catalog_id]]
-                      if part.shape == "base" else [spec.ventilation] if part.shape == "lid" else []])
+                      + [spec.fabrication.xy_tolerance]
+                      if part.shape == "base" else [spec.ventilation, spec.gasket] if part.shape == "lid" else []])
         assets = cache / key
         state = assets / "part.json"
         pose = placement(spec, part)

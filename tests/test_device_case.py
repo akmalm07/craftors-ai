@@ -363,7 +363,7 @@ def test_small_opening_margins_give_uniform_feature_clearance(tmp_path):
     # Protruding buttons sit inside their opening, so the gap equals the margin. A flush port sits behind the
     # wall line by the fit clearance, so its gap is slightly larger.
     assert rows["gap-side_button"]["actual"] == pytest.approx(0.45, abs=0.02)
-    assert 0.45 <= rows["gap-usb_c_port"]["actual"] <= 0.45 + 0.1
+    assert 0.45 <= rows["gap-usb_c_port"]["actual"] <= (0.45 ** 2 + 0.4 ** 2) ** 0.5 + 0.02
 
 
 def test_joint_margin_solution_satisfies_buttons_and_ports_together(tmp_path):
@@ -381,7 +381,7 @@ def test_joint_margin_solution_satisfies_buttons_and_ports_together(tmp_path):
         spec = ProductSpec.model_validate(spec.model_dump())
     else:
         pytest.fail(str(rows))
-    assert attempt == 1
+    assert attempt <= 2  # A flush port gap is sqrt(margin² + clearance²), so the linear solve may need a second pass.
 
 
 def test_contradictory_ai_tests_are_dropped_individually():

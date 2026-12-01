@@ -64,7 +64,8 @@ class Parameter(Model):
 class CaseSpec(Model):
     """Bounded parameters for a fitted device case. All values are millimeters."""
     device_id: Key = Field(description="Reference device ID from the device registry, such as iphone-18-pro.")
-    clearance: Annotated[float, Field(ge=0.05, le=1.5)] = 0.25
+    clearance: Annotated[float, Field(ge=0.05, le=1.5, description=(
+        "Nominal gap to the device. 0.4 mm keeps a positive gap at the FDM worst-case tolerance."))] = 0.4
     wall: Annotated[float, Field(ge=0.8, le=4)] = 1.6
     back: Annotated[float, Field(ge=0.8, le=4)] = 1.4
     lip: Annotated[float, Field(ge=0, le=2.5, description="Screen-edge overhang that retains the device.")] = 0.9
@@ -72,7 +73,9 @@ class CaseSpec(Model):
     bumper: Annotated[float, Field(ge=0, le=6, description="Extra corner thickness for drop protection.")] = 2.0
     camera_margin: Annotated[float, Field(ge=0.3, le=5)] = 1.2
     camera_guard: Annotated[float, Field(ge=0, le=3, description="Rim depth below the camera lenses.")] = 0.5
-    opening_margin: Annotated[float, Field(ge=0.3, le=4)] = 1.0
+    opening_margin: Annotated[float, Field(ge=0.3, le=4, description="Gap around button openings.")] = 1.0
+    port_margin: Annotated[float, Field(ge=0.3, le=4, description=(
+        "Gap around port, speaker and microphone openings. Omitted uses opening_margin."))] | None = None
 
 
 Positive = Annotated[float, Field(ge=0, le=6)]
@@ -90,6 +93,7 @@ class CaseUpdate(Model):
     camera_margin: Annotated[float, Field(ge=0.3, le=5)] | None = None
     camera_guard: Annotated[float, Field(ge=0, le=3)] | None = None
     opening_margin: Annotated[float, Field(ge=0.3, le=4)] | None = None
+    port_margin: Annotated[float, Field(ge=0.3, le=4)] | None = None
 
 
 class Component(Model):
@@ -128,6 +132,46 @@ class Component(Model):
         elif self.case:
             raise ValueError("Case parameters apply only to device cases.")
         return self
+
+
+IPCode = Literal["none", "IP20", "IP44", "IP54", "IP65", "IP67"]
+Setting = Literal["indoor", "outdoor", "vehicle", "wearable", "industrial"]
+
+
+class Fabrication(Model):
+    """How the part will be made. Fit tests apply the tolerance at its worst case on every printed surface."""
+    process: Literal["fdm", "sla", "mjf"] = "fdm"
+    xy_tolerance: Annotated[float, Field(ge=0, le=0.6, description=(
+        "Dimensional error of a printed surface in mm, per side. Typical: FDM 0.15, SLA 0.05, MJF 0.1."))] = 0.15
+
+
+class ServiceEnvironment(Model):
+    """Where the product is used. Environmental verification tests are derived from these values."""
+    setting: Setting = "indoor"
+    ambient_min_c: Annotated[float, Field(ge=-60, le=60)] = 0
+    ambient_max_c: Annotated[float, Field(ge=-20, le=150)] = 40
+    ip_target: IPCode = "none"
+    load_n: Annotated[float, Field(ge=0, le=2000, description="Static press load on the largest panel.")] = 50
+    vibration_hz: Annotated[float, Field(ge=0, le=2000, description="Highest excitation frequency, 0 for none.")] = 0
+    uv_exposure: bool = False
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.ambient_min_c > self.ambient_max_c:
+            raise ValueError("The minimum ambient temperature cannot exceed the maximum.")
+        return self
+
+
+class EnvironmentUpdate(Model):
+    setting: Setting | None = None
+    ambient_min_c: Annotated[float, Field(ge=-60, le=60)] | None = None
+    ambient_max_c: Annotated[float, Field(ge=-20, le=150)] | None = None
+    ip_target: IPCode | None = None
+    load_n: Annotated[float, Field(ge=0, le=2000)] | None = None
+    vibration_hz: Annotated[float, Field(ge=0, le=2000)] | None = None
+    uv_exposure: bool | None = None
+    process: Literal["fdm", "sla", "mjf"] | None = None
+    xy_tolerance: Annotated[float, Field(ge=0, le=0.6)] | None = None
 
 
 class Connection(Model):
@@ -181,7 +225,7 @@ class MotionStudy(Model):
 
 
 class ProductSpec(Model):
-    schema_version: Literal[1, 2, 3] = 3
+    schema_version: Literal[1, 2, 3, 4] = 4
     unit: Literal["mm"] = "mm"
     name: Label
     family: Family = "custom"
@@ -192,6 +236,10 @@ class ProductSpec(Model):
     mounts: bool = False
     ventilation: bool = False
     connector_side: Literal["left", "right", "none"] = "none"
+    gasket: bool = Field(default=False, description="Seal groove and gasket in the enclosure lid joint.")
+    sealed_ports: bool = Field(default=False, description="Port openings use IP-rated plugs or panel connectors.")
+    fabrication: Fabrication = Field(default_factory=Fabrication)
+    environment: ServiceEnvironment = Field(default_factory=ServiceEnvironment)
     graph: DesignGraph = Field(default_factory=DesignGraph)
     engineering: EngineeringSpec = Field(default_factory=EngineeringSpec)
     motion_studies: list[MotionStudy] = Field(default_factory=list, max_length=32)
@@ -219,7 +267,8 @@ class Operation(Model):
                   "create_assembly", "inspect_geometry", "validate_design", "analyze_clearances",
                   "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
                   "set_part_color", "set_motion_study", "replace_feature", "delete_feature",
-                  "create_device_case", "set_case_parameters"]
+                  "create_device_case", "set_case_parameters", "create_electronics_enclosure",
+                  "set_service_environment", "use_library_design"]
     component_id: Key | None = None
     family: Family | None = None
     name: Label | None = None
@@ -242,6 +291,11 @@ class Operation(Model):
     revision_id: str | None = None
     format: Literal["step", "stl", "glb", "obj", "3mf", "dxf"] | None = None
     case: CaseUpdate | None = None
+    modules: list[Key] | None = Field(default=None, max_length=10, description=(
+        "Catalog IDs of the electronics modules to place in a fitted enclosure."))
+    gasket: bool | None = None
+    sealed_ports: bool | None = None
+    environment: EnvironmentUpdate | None = None
 
 
 class ToolResult(Model):

@@ -22,7 +22,7 @@ from .memory import context_memory, requirements
 from .providers import web_research, web_search_enabled
 from .schema import CaseSpec, CaseUpdate, Decision, Operation, ProductSpec
 from .validation import validate
-from .verification import auto_repair, failing, merge, readiness
+from .verification import failing, merge, readiness, repair_operations
 
 MAX_COMPILES = 5
 MAX_AI_REPAIRS = 3
@@ -287,7 +287,7 @@ async def apply(state):
         original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
         if original and not result.graph.components:
             raise ValueError("The plan contains no buildable components. Add explicit solids or catalog parts.")
-        result.schema_version = 3
+        result.schema_version = 4
         reference_assembly = any(op.tool == "create_pico_temperature_monitor" for op in state["ops"])
         engineering = result.engineering if reference_assembly else spec.engineering
         if decision and decision.engineering and not reference_assembly:
@@ -475,12 +475,19 @@ async def repair(state):
         ops, answer = list(state["ops"]), state.get("answer")
     if new_ops is None:
         locked = bool(re.search(MATERIAL_WORDS, (state["req"].prompt or "").casefold()))
-        fixed = auto_repair(state["result"], state["manifest"].get("verification", []), lock_material=locked)
+        fixed = repair_operations(state["result"], state["manifest"].get("verification", []), lock_material=locked)
         if not fixed:
             return {"usage": usage, "outcome": "exhausted"}
-        case, material, notes = fixed
-        new_ops = [op for op in ops if op.tool != "set_case_parameters"][:11] + [
-            Operation(tool="set_case_parameters", case=CaseUpdate(**case.model_dump()), material=material)]
+        repairs, notes, replaced = fixed
+        candidate = [op for op in ops if op.tool not in replaced or op.tool == "set_dimensions"] + repairs
+        try:
+            # A repair that no longer changes the design ends the loop instead of recompiling the same candidate.
+            unchanged = edit(state["spec"], candidate)[0].model_dump(exclude={"engineering", "schema_version"}) ==                 state["result"].model_dump(exclude={"engineering", "schema_version"})
+        except ValueError:
+            unchanged = True
+        if unchanged or len(candidate) > 12:
+            return {"usage": usage, "outcome": "exhausted"}
+        new_ops = candidate
         base = (answer or "").split(" Verification repair:")[0]
         notes = list(dict.fromkeys([*state.get("repair_notes", []), *notes]))
         answer = f"{base} Verification repair: {' '.join(notes)}".strip()[:1600]

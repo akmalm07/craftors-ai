@@ -41,12 +41,20 @@ def layout(case):
     }
 
 
+def margin_for(feature, case):
+    """Buttons use opening_margin. Ports and grilles use port_margin when it is set."""
+    if feature["kind"] != "button" and case.port_margin is not None:
+        return case.port_margin
+    return case.opening_margin
+
+
 def openings(geometry, case):
     """Wall openings per side as (side, start, end, height), merging spans separated by thin bridges."""
     spans = {}
     for feature in geometry["profile"]["features"]:
-        half = feature["length"] / 2 + case.opening_margin
-        height = feature["height"] + 2 * case.opening_margin
+        margin = margin_for(feature, case)
+        half = feature["length"] / 2 + margin
+        height = feature["height"] + 2 * margin
         spans.setdefault(feature["side"], []).append([feature["center"] - half, feature["center"] + half, height])
     merged = []
     for side, rows in spans.items():
@@ -71,7 +79,7 @@ def side_cut(opening, geometry, case):
     depth = 2 * (case.wall + case.bumper + case.clearance + 4)
     z = geometry["z0"] + geometry["profile"]["depth"] / 2
     # Rounded rectangles keep the full opening margin at feature corners. Full obround ends would not.
-    radius = min(1.2, case.opening_margin, height / 2 - 0.05)
+    radius = min(1.2, case.opening_margin, case.port_margin or case.opening_margin, height / 2 - 0.05)
     if side in {"left", "right"}:
         sign = -1 if side == "left" else 1
         slot = cq.Workplane("XY").box(depth, length, height).edges("|X").fillet(radius)
@@ -80,7 +88,25 @@ def side_cut(opening, geometry, case):
     return slot.translate((center, -geometry["inner"][1], z))
 
 
+def cut(shell, tool):
+    return shell.cut(tool)
+
+
 def case_body(case):
+    """The fitted case solid. Tangent bumper arcs can defeat OCCT booleans at exact sizes, so a failed or invalid
+    build is retried with the bumper 0.01 mm smaller, below any print resolution."""
+    for nudge in (0.0, -0.01, 0.01):
+        attempt = case.model_copy(update={"bumper": max(0.0, case.bumper + nudge)}) if nudge else case
+        try:
+            body = build_case(attempt)
+        except ValueError:
+            continue
+        if body.val().isValid():
+            return body
+    raise ValueError("The CAD kernel could not build this case. Adjust the bumper or wall slightly.")
+
+
+def build_case(case):
     geometry = layout(case)
     profile = geometry["profile"]
     ow, ol, orad = geometry["outer"]
@@ -110,13 +136,13 @@ def case_body(case):
         ring = rrect(opening[0] + 2 * rim, opening[1] + 2 * rim, opening[2] + rim, geometry["guard_bottom"], case.back)
         footprint = rrect(2 * ow, 2 * ol, orad, geometry["guard_bottom"] - 1, case.back + 0.01)
         shell = shell.union(ring.translate((*camera["center"], 0)).intersect(footprint))
-    shell = shell.cut(rrect(2 * iw, 2 * il, irad, case.back, geometry["lip_bottom"]))
+    shell = cut(shell, rrect(2 * iw, 2 * il, irad, case.back, geometry["lip_bottom"]))
     lip = case.lip
-    shell = shell.cut(rrect(profile["width"] - 2 * lip, profile["length"] - 2 * lip,
+    shell = cut(shell, rrect(profile["width"] - 2 * lip, profile["length"] - 2 * lip,
                             max(1.0, profile["corner_radius"] - lip), geometry["lip_bottom"] - 0.01, top + 1))
-    shell = shell.cut(rrect(*opening, geometry["guard_bottom"] - 1, case.back + 0.02).translate((*camera["center"], 0)))
+    shell = cut(shell, rrect(*opening, geometry["guard_bottom"] - 1, case.back + 0.02).translate((*camera["center"], 0)))
     for opening in openings(geometry, case):
-        shell = shell.cut(side_cut(opening, geometry, case))
+        shell = cut(shell, side_cut(opening, geometry, case))
     return shell
 
 
@@ -174,12 +200,14 @@ def column(x, y, sx, sy, z_bottom, z_top):
     return cq.Workplane("XY").box(sx, sy, z_top - z_bottom, centered=(True, True, False)).translate((x, y, z_bottom)).val()
 
 
-def access_probe(feature, geometry):
-    """A prism swept outward from a device feature's footprint. Any case material inside blocks access."""
+def access_probe(feature, geometry, tolerance=0.0):
+    """A prism swept outward from a device feature's footprint. Any case material inside blocks access.
+
+    The footprint is inset 0.2 mm, then grown by the printer tolerance so an undersized print still clears."""
     profile = geometry["profile"]
     reach = geometry["outer"][0] + 8
     z = geometry["z0"] + profile["depth"] / 2
-    inset = 0.2
+    inset = 0.2 - tolerance
     length, height = feature["length"] - 2 * inset, feature["height"] - 2 * inset
     if feature["side"] in {"left", "right"}:
         sign = -1 if feature["side"] == "left" else 1
@@ -193,20 +221,20 @@ def access_probe(feature, geometry):
     return probe.translate((feature["center"], -reach, z)).val()
 
 
-def camera_probe(geometry):
-    """The lens plateau footprint, inset 0.3 mm, swept from below the guard up to the device back."""
+def camera_probe(geometry, tolerance=0.0):
+    """The lens plateau footprint, inset 0.3 mm less the printer tolerance, swept from below the guard."""
     camera = geometry["profile"]["camera"]
-    inset = 0.3
+    inset = 0.3 - tolerance
     probe = rrect(camera["size"][0] - 2 * inset, camera["size"][1] - 2 * inset, camera["corner_radius"] - inset,
                   geometry["guard_bottom"] - 6, geometry["z0"] - 0.02)
     return probe.translate((*camera["center"], 0)).val()
 
 
-def result(test, status, message, actual=None, expected=None, unit=None, evidence=None):
+def result(test, status, message, actual=None, expected=None, unit=None, evidence=None, **extra):
     return {"id": test.id, "kind": test.kind, "title": test.title, "origin": test.origin, "rationale": test.rationale,
             "feature": test.feature, "minimum": test.minimum, "maximum": test.maximum,
             "component_id": test.component_id, "status": status, "message": message, "actual": actual,
-            "expected": expected, "unit": unit, "evidence": evidence}
+            "expected": expected, "unit": unit, "evidence": evidence, **extra}
 
 
 def run_tests(spec, solids, stats):
@@ -224,7 +252,13 @@ def run_tests(spec, solids, stats):
 
 
 def execute(test, spec, parts, solids, stats, case_part, device_part):
+    from .environmental import ENVIRONMENTAL_KINDS, execute as environmental
     kind = test.kind
+    tol = spec.fabrication.xy_tolerance
+    if kind in ENVIRONMENTAL_KINDS:
+        return environmental(test, spec, parts, stats, result)
+    if kind == "access_opening" and not case_part:
+        return port_access(test, spec, solids, tol)
     subject = parts.get(test.component_id) if test.component_id else case_part
     if kind in {"fit_no_interference", "fit_clearance", "access_opening", "retention_lip", "insertion_strain",
                 "drop_energy"} and (not case_part or not device_part):
@@ -240,31 +274,42 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
         limit = test.maximum if test.maximum is not None else 0.001
         if overlap is None:
             return result(test, "UNKNOWN", "The interference volume could not be measured.")
-        return result(test, "PASS" if overlap <= limit else "FAIL",
-                      "The reference device does not intersect the case." if overlap <= limit else
-                      "The reference device intersects the case body.", round(overlap, 4), f"<= {limit:g}", "mm³",
-                      "OCCT Boolean intersection of the compiled case and the reference device envelope.")
+        if overlap > limit:
+            return result(test, "FAIL", "The reference device intersects the case body.", round(overlap, 4),
+                          f"<= {limit:g}", "mm³", "OCCT Boolean intersection of the compiled case and device envelope.")
+        gap = case_solid.distance(device_solid)
+        ok = gap >= tol - 1e-6
+        return result(test, "PASS" if ok else "FAIL",
+                      "The reference device does not intersect the case, including the printer tolerance." if ok else
+                      f"The {gap:.3f} mm nominal gap closes at the {tol:g} mm printer tolerance, so the print would "
+                      "interfere.", round(overlap, 4), f"<= {limit:g}, gap >= {tol:g} mm", "mm³",
+                      "OCCT Boolean intersection plus BRepExtrema gap against the fabrication tolerance.",
+                      worst=round(gap - tol, 4), tolerance=tol)
     if kind == "fit_clearance" and test.feature:
         solid = feature_solid(test.feature, geometry)
         if solid is None:
             return result(test, "UNKNOWN", f"The device has no feature named {test.feature}.")
         gap = case_solid.distance(solid)
         minimum = test.minimum if test.minimum is not None else 0.05
-        ok = gap >= minimum - 1e-6 and (test.maximum is None or gap <= test.maximum + 1e-6)
+        ok = gap - tol >= minimum - 1e-6 and (test.maximum is None or gap + tol <= test.maximum + 1e-6)
         return result(test, "PASS" if ok else "FAIL",
-                      f"The {test.feature.replace('_', ' ')} has {gap:.3f} mm clearance to the case.", round(gap, 4),
-                      f">= {minimum:g}" + (f", <= {test.maximum:g}" if test.maximum is not None else ""), "mm",
-                      "BRepExtrema minimum distance between the feature envelope and the compiled case.")
+                      f"The {test.feature.replace('_', ' ')} has {gap:.3f} mm nominal clearance to the case, "
+                      f"{gap - tol:.3f}–{gap + tol:.3f} mm across the {tol:g} mm printer tolerance.", round(gap, 4),
+                      f">= {minimum:g}" + (f", <= {test.maximum:g}" if test.maximum is not None else "") + " worst case",
+                      "mm", "BRepExtrema minimum distance between the feature envelope and the compiled case, "
+                      "evaluated at both tolerance extremes.", worst=round(gap - tol, 4), tolerance=tol)
     if kind == "fit_clearance":
         gap = case_solid.distance(device_solid)
         minimum = test.minimum if test.minimum is not None else 0.05
         maximum = test.maximum if test.maximum is not None else 1.0
         lateral = case.clearance
-        ok = gap >= minimum - 1e-6 and lateral <= maximum + 1e-6
+        ok = gap - tol >= minimum - 1e-6 and lateral + tol <= maximum + 1e-6
         return result(test, "PASS" if ok else "FAIL",
-                      f"Minimum measured gap {gap:.3f} mm. Nominal lateral clearance {lateral:g} mm.",
-                      round(gap, 4), f"gap >= {minimum:g}, lateral <= {maximum:g}", "mm",
-                      "BRepExtrema minimum distance between the compiled case and reference device solids.")
+                      f"Minimum measured gap {gap:.3f} mm ({gap - tol:.3f} mm at the {tol:g} mm printer tolerance). "
+                      f"Lateral clearance {lateral:g} mm, up to {lateral + tol:g} mm.",
+                      round(gap, 4), f"gap - tol >= {minimum:g}, lateral + tol <= {maximum:g}", "mm",
+                      "BRepExtrema minimum distance between the compiled case and reference device solids, "
+                      "evaluated at both tolerance extremes.", worst=round(gap - tol, 4), tolerance=tol)
     if kind == "access_opening":
         profile = geometry["profile"]
         targets = [row for row in profile["features"] if not test.feature or row["id"] == test.feature]
@@ -272,8 +317,8 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
             targets = []
         if test.feature and test.feature != "camera" and not targets:
             return result(test, "UNKNOWN", f"The device has no feature named {test.feature}.")
-        probes = [("camera", camera_probe(geometry))] if test.feature in {None, "camera"} else []
-        probes += [(row["id"], access_probe(row, geometry)) for row in targets]
+        probes = [("camera", camera_probe(geometry, tol))] if test.feature in {None, "camera"} else []
+        probes += [(row["id"], access_probe(row, geometry, tol)) for row in targets]
         blocked = []
         for name, probe in probes:
             volume = probe_volume(case_solid, probe)
@@ -284,7 +329,8 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
         return result(test, "FAIL" if blocked else "PASS",
                       f"Blocked: {', '.join(blocked)}." if blocked else f"{len(probes)} opening(s) are unobstructed.",
                       len(probes) - len(blocked), len(probes), "openings",
-                      "Prisms swept outward from each device feature footprint intersected with the case solid.")
+                      f"Prisms swept outward from each device feature footprint, grown by the {tol:g} mm printer "
+                      "tolerance, intersected with the case solid.", tolerance=tol)
     if kind == "retention_lip":
         profile = geometry["profile"]
         inset = 0.3
@@ -388,6 +434,39 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
                       "The printable mesh has open or non-manifold edges.", row["non_manifold_edges"], 0, "edges",
                       "Mesh edge adjacency of the tessellated solid.")
     return result(test, "UNKNOWN", "Unsupported test kind.")
+
+
+def port_access(test, spec, solids, tol):
+    """Each module port that faces a wall needs an unobstructed opening through the enclosure base."""
+    from .electronics import world_ports
+    housing = next((part for part in spec.graph.components if part.shape == "base"), None)
+    if not housing or housing.id not in solids:
+        return result(test, "NOT_APPLICABLE", "This test needs a fitted case or an enclosure base.")
+    ports = [row for row in world_ports(spec) if row["direction"] and (not test.feature or row["part"] == test.feature)]
+    if not ports:
+        return result(test, "NOT_APPLICABLE", "No module port faces an enclosure wall.")
+    blocked = []
+    for row in ports:
+        dx, dy = row["direction"]
+        x, y, z = row["at"]
+        width, height = (dimension + 2 * tol for dimension in row["size"])
+        reach = 30
+        if dx:
+            probe = cq.Workplane("XY").box(reach, width, height, centered=(False, True, True)).translate((x, y, z))
+            probe = probe.mirror("YZ", basePointVector=(x, 0, 0)) if dx < 0 else probe
+        else:
+            probe = cq.Workplane("XY").box(width, reach, height, centered=(True, False, True)).translate((x, y, z))
+            probe = probe.mirror("XZ", basePointVector=(0, y, 0)) if dy < 0 else probe
+        volume = probe_volume(solids[housing.id], probe.val())
+        if volume is None:
+            return result(test, "UNKNOWN", f"The {row['part']} {row['kind']} probe could not be evaluated.")
+        if volume > 0.001:
+            blocked.append(f"{row['part']} {row['kind']} ({volume:.1f} mm³)")
+    return result(test, "FAIL" if blocked else "PASS",
+                  f"Blocked: {', '.join(blocked)}." if blocked else f"{len(ports)} module port(s) are reachable.",
+                  len(ports) - len(blocked), len(ports), "ports",
+                  f"Connector-face prisms, grown by the {tol:g} mm printer tolerance, swept 30 mm outward and "
+                  "intersected with the compiled enclosure base.", tolerance=tol)
 
 
 def generic_fit(test, solids):
