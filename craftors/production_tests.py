@@ -31,9 +31,11 @@ def outcome(test_id, title, problems, passed, evidence, status=None):
 
 def run_tests(release):
     tests = []
-    for function in (c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, d1, d2, d3, d4, d5, d6, b2, b3, b4, b5, b6, b7, b8,
-                     w1, w2, w3, w4, w5, w6, w7, p1, p2, p3, p4, p5, p6, p7, n1, n2, n3, n4, n5,
-                     x1, x2, x3, x4, x5):
+    cad_and_drawings = (c1, c2, c3, c4, c6, c7, c8, c9, c10, d1, d2, d3, d4, d5, d6)
+    production = (c5, b2, b3, b4, b5, b6, b7, b8, w1, w2, w3, w4, w5, w6, w7,
+                  p1, p2, p3, p4, p5, p6, p7, x2, x4)
+    scope = (w8,) if release.first_article else production
+    for function in (*cad_and_drawings, *scope, n1, n2, n3, n4, n5, x1, x3, x5):
         try:
             tests.append(function(release))
         except Exception as error:  # A test that cannot evaluate never passes.
@@ -47,8 +49,11 @@ def run_tests(release):
 
 def c1(r):
     """Solids compile and export STEP, STL and 3MF"""
+    exports = {(row["part"], row["format"]) for row in r.documents["cad"]}
     problems = [f"{part.id} lacks {fmt.upper()}" for part in r.printed() for fmt in ("step", "stl", "3mf")
-                if fmt not in r.compiled[part.id]["formats"]]
+                if (part.id, fmt) not in exports]
+    problems += [f"{part.id} is missing from compiled CAD" for part in r.spec.graph.components
+                 if part.printable and part.id not in r.compiled]
     problems += [] if r.printed() else ["No printable part compiled"]
     return outcome("C1", c1.__doc__, problems, f"{len(r.printed())} printed part(s) export STEP, STL and 3MF.",
                    "Compiled manifest formats and copied files.")
@@ -289,7 +294,7 @@ def d2(r):
 
 
 def d3(r):
-    """Drawing dimensions equal the CAD to 0.01 mm"""
+    """Drawing dimensions agree with the compiled CAD"""
     problems, measured = [], 0
     for sheet in r.documents["drawings"]:
         for row in sheet["dimensions"]:
@@ -304,8 +309,8 @@ def d3(r):
                 problems.append(f"{row['id']}: hole bottom at {row['measured']} vs floor {row['nominal']}")
             if "groove" in row["id"] and abs(row["measured"] - row["nominal"]) > 0.05:
                 problems.append(f"{row['id']}: groove {row['measured']} vs {row['nominal']}")
-    return outcome("D3", d3.__doc__, problems, f"{measured} dimensions match the CAD within 0.01 mm.",
-                   "Mesh extents and ray probes independent of the drawing values.")
+    return outcome("D3", d3.__doc__, problems, f"{measured} dimensions meet their CAD measurement checks.",
+                   "CAD checks use 0.01 mm for general dimensions, 0.15 mm for standoff hole floors and 0.05 mm for grooves.")
 
 
 def d4(r):
@@ -689,6 +694,29 @@ def p7(r):
 
 # NDA ------------------------------------------------------------------------------------------------------------
 
+def w8(r):
+    """The first-article request matches the models and drawings"""
+    work = r.documents["work_order"]
+    parts = {row["part_number"]: row for row in work["parts"]}
+    inspection = {row["basis"]: row for row in work["inspection_plan"]}
+    problems = []
+    for sheet in r.documents["drawings"]:
+        title = sheet["title_block"]
+        number = title["part_number"]
+        part = parts.get(number, {})
+        expected_cad = {row["path"] for row in r.documents["cad"] if row["part"] == sheet["part"]}
+        if (part.get("quantity") != r.inputs.build_quantity or part.get("material") != title["material"] or
+                part.get("drawing") != f"drawings/{number}.pdf" or set(part.get("cad", [])) != expected_cad):
+            problems.append(f"{number}: sample part list differs from drawing or CAD")
+        for dim in sheet["dimensions"]:
+            row = inspection.get(dim["id"], {})
+            if (row.get("part_number"), row.get("nominal_mm"), row.get("tolerance_mm")) != (
+                    number, dim["nominal"], dim["tolerance"]):
+                problems.append(f"{dim['id']}: inspection limits differ from drawing")
+    return outcome("W8", w8.__doc__, problems, "Sample quantities, materials, file references and inspection limits agree.",
+                   "Sample part list and inspection plan cross-checked against CAD and drawings.")
+
+
 def n1(r):
     """An NDA is generated for every supplier"""
     problems = []
@@ -711,8 +739,14 @@ def n2(r):
         if re.search(r"\{\{\w+\}\}", body):
             problems.append(f"{row['supplier_id']}: unfilled field")
         supplier = next(s for s in r.inputs.suppliers if s.id == row["supplier_id"])
-        if r.inputs.buyer.name not in body or supplier.name not in body:
-            problems.append(f"{row['supplier_id']}: party names do not match the buyer and supplier records")
+        fields = row["fields"]
+        expected = {"party_a_name": r.inputs.buyer.name, "party_a_address": r.inputs.buyer.address,
+                    "party_b_name": supplier.name, "party_b_address": supplier.address}
+        if any(fields[key] != value or PLACEHOLDER.search(value) for key, value in expected.items()):
+            problems.append(f"{row['supplier_id']}: enter the actual customer and supplier legal names and addresses")
+        if (r.inputs.buyer.name.casefold(), r.inputs.buyer.address.casefold()) == (
+                supplier.name.casefold(), supplier.address.casefold()):
+            problems.append(f"{row['supplier_id']}: customer and supplier must be distinct parties")
     return outcome("N2", n2.__doc__, problems, "Every field is filled and party names match the records.",
                    "Rendered NDA text.")
 
@@ -733,20 +767,17 @@ def n3(r):
 
 def n4(r):
     """Technical data is shared only after the NDA is signed"""
-    unsigned = [row["supplier_id"] for row in r.documents["ndas"] if not row.get("signed")]
-    if unsigned:
-        return outcome("N4", n4.__doc__, [], f"Supplier packages stay locked until signed: {', '.join(unsigned)}.",
-                       "Signature records.", status="PENDING")
-    return outcome("N4", n4.__doc__, [], "Every supplier NDA is recorded as signed.", "Signature records.")
+    return outcome("N4", n4.__doc__, [], "Record both parties’ signatures to unlock each supplier package.",
+                   "Signature records.", status="PENDING")
 
 
 def n5(r):
-    """NDA text is the approved template, unchanged"""
+    """NDA text matches the pinned template"""
     name, pinned = TEMPLATE_HASHES[r.inputs.nda.kind]
     template = (TEMPLATES / name).read_text(encoding="utf-8").replace("\r\n", "\n")
     problems = []
     if hashlib.sha256(template.encode()).hexdigest() != pinned:
-        problems.append(f"{name} differs from the counsel-approved version")
+        problems.append(f"{name} differs from the pinned template version")
     fixed = [segment for segment in re.split(r"\{\{\w+\}\}", template) if segment.strip()]
     for row in r.documents["ndas"]:
         body = (r.output / row["body_path"]).read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -804,7 +835,7 @@ def x3(r):
     for path, digest in r.documents["work_order"]["files"].items():
         if path in cad and cad[path] != digest:
             problems.append(f"work order {path} checksum differs")
-    for order in r.documents["purchase_orders"]:
+    for order in r.documents.get("purchase_orders", []):
         for attachment in order["attachments"]:
             if attachment["path"] in cad and cad[attachment["path"]] != attachment["sha256"]:
                 problems.append(f"{order['po_number']} {attachment['path']} checksum differs")

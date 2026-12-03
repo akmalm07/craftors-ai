@@ -313,16 +313,19 @@ test("Test lab · animated physical tests open only from the Test button",async(
 });
 
 test("Production · generate, test, approve and release documents",async({page})=>{
+  test.setTimeout(220000);
   await create(page,"Production enclosure");
   await prompt(page,"enclosure for an Arduino Nano with an OLED display");
   await page.getByRole("button",{name:"Production",exact:true}).click();
   const panel=page.getByTestId("production-panel");
-  await panel.getByLabel("Company").fill("Acme Devices LLC");
-  await panel.getByLabel("Buyer address").fill("1 Main St, Springfield");
-  await panel.getByLabel("Printing supplier",{exact:true}).fill("Print Farm Inc");
+  await panel.getByLabel("Package purpose").selectOption("production");
+  await panel.getByLabel("Customer legal name").fill("Acme Devices LLC");
+  await panel.getByLabel("Customer legal address").fill("1 Main St, Springfield");
+  await panel.getByLabel("Printing supplier legal name").fill("Print Farm Inc");
   await panel.getByLabel("Printing supplier address").fill("2 Mill Rd, Springfield");
   await panel.getByLabel("Electronics supplier",{exact:true}).fill("Parts Distributor Co");
   await panel.getByLabel("Electronics supplier address").fill("3 Dock St, Springfield");
+  await panel.getByLabel("Governing law").fill("State of Delaware, USA");
   await panel.getByRole("button",{name:"Generate production documents"}).click();
   await expect(panel.getByTestId("production-tests")).toBeVisible({timeout:120000});
   // Component prices are not in the catalog: the BOM test fails until the buyer enters them.
@@ -338,8 +341,44 @@ test("Production · generate, test, approve and release documents",async({page})
   await panel.getByLabel("Approver").fill("Jordan Lee");
   await panel.getByRole("button",{name:/Approve for production/}).click();
   await expect(panel.locator(".release-status")).toHaveText("released",{timeout:120000});
-  await panel.getByLabel("Print Farm Inc NDA signed by").fill("Sam Ortiz");
-  await panel.getByRole("button",{name:/Record signed NDA/}).first().click();
-  await expect(panel.getByRole("link",{name:/Supplier package/}).first()).toBeVisible({timeout:120000});
+  await panel.getByLabel("Customer signer").first().fill("Alex Taylor");
+  await panel.getByLabel("Supplier signer").first().fill("Sam Ortiz");
+  await panel.getByRole("button",{name:"Record both signatures"}).first().click();
+  await expect(panel.getByRole("link",{name:"Download supplier package"})).toBeVisible();
   await page.screenshot({path:"output/playwright/production-release.png"});
+});
+
+test("Production · hand off first articles under the customer's NDA",async({page})=>{
+  await create(page,"Manufacturer handoff");
+  await prompt(page,"Build a desktop phone stand");
+  await page.getByRole("button",{name:"Production",exact:true}).click();
+  const panel=page.getByTestId("production-panel");
+  await expect(panel.getByLabel("Package purpose")).toHaveValue("first_article");
+  await expect(panel.getByLabel("Samples per part")).toHaveValue("3");
+  await panel.getByLabel("Customer legal name").fill("Jamie Morgan");
+  await panel.getByLabel("Customer legal address").fill("1 Main St, Springfield");
+  await panel.getByLabel("Printing supplier legal name").fill("Print Farm Inc");
+  await panel.getByLabel("Printing supplier address").fill("2 Mill Rd, Springfield");
+  await panel.getByLabel("Governing law").fill("State of Delaware, USA");
+  await panel.getByRole("button",{name:"Generate first-article package"}).click();
+  const handoff=panel.getByRole("region",{name:"Manufacturer handoff"});
+  await expect(handoff.getByText("Jamie Morgan and Print Farm Inc")).toBeVisible({timeout:80000});
+  await expect(handoff.getByRole("link",{name:"Download first-article ZIP"})).toHaveCount(0);
+  const agreement=await handoff.getByRole("link",{name:"Download NDA PDF"}).getAttribute("href");
+  expect(agreement).toBeTruthy();
+  expect((await page.request.get(agreement!)).headers()["content-type"]).toContain("application/pdf");
+  await handoff.getByLabel("Customer signer").fill("Jamie Morgan");
+  await expect(handoff.getByRole("button",{name:"Record both signatures"})).toBeDisabled();
+  await handoff.getByLabel("Supplier signer").fill("Sam Ortiz");
+  await handoff.getByRole("button",{name:"Record both signatures"}).click();
+  const zip=handoff.getByRole("link",{name:"Download first-article ZIP"});
+  await expect(zip).toBeVisible();
+  const [download]=await Promise.all([page.waitForEvent("download"),zip.click()]);
+  expect(download.suggestedFilename()).toMatch(/^printing-first-article-.*\.zip$/);
+  await download.saveAs("output/playwright/first-article.zip");
+  await page.setViewportSize({width:390,height:844});
+  await expect(zip).toBeVisible();
+  expect(await panel.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThan(2);
+  await zip.scrollIntoViewIfNeeded();
+  await page.screenshot({path:"output/playwright/manufacturer-handoff-mobile.png"});
 });

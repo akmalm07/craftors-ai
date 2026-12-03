@@ -31,7 +31,7 @@ from .electronics import IMPLIED, SOURCING, world_ports
 from .verification import MATERIALS, PHYSICAL_KINDS
 
 TEMPLATES = Path(__file__).with_name("templates")
-# SHA-256 of each approved template with LF line endings. Changing a template requires counsel review and a new
+# SHA-256 of each bundled template with LF line endings. Changing a template requires counsel review and a new
 # pinned hash; the N5 test fails otherwise.
 TEMPLATE_HASHES = {"mutual": ("nda-mutual-v1.md", "285b923fc7a0749475f06ca1371de937c50d51537a8a810aa25dd3ebc75ddeed"),
                    "one_way": ("nda-one-way-v1.md", "402f11e7c4b19faa995e954f15186f335e7cba07df6c6a1be9f54ba4f9a36f16")}
@@ -113,13 +113,13 @@ class Release:
         self.request = request
         self.spec = ProductSpec.model_validate(request["spec"])
         self.inputs = ProductionInputs.model_validate(request["inputs"])
+        self.first_article = self.inputs.purpose == "first_article"
         self.manifest = request["manifest"]
         self.revision_id = request["revision_id"]
         self.release_id = request["release_id"]
         self.released = bool(request.get("released"))
         self.approval = request.get("approval") or {}
         self.physical = {row["id"]: row for row in request.get("physical") or []}
-        self.signatures = {row["supplier_id"]: row for row in request.get("signatures") or []}
         self.output = Path(request["output"])
         self.cache = Path(request["cache"])
         self.revision_dir = Path(request["revision_dir"])
@@ -136,8 +136,14 @@ class Release:
 
     def header(self, kind, title):
         return {"document": kind, "title": title, "release_id": self.release_id, "revision_id": self.revision_id,
-                "product": self.spec.name, "status": "RELEASED" if self.released else "DRAFT - NOT FOR ISSUE",
+                "product": self.spec.name, "status": self.document_status,
                 "date": self.today, "units": "mm"}
+
+    @property
+    def document_status(self):
+        if self.first_article:
+            return "FIRST ARTICLE ONLY"
+        return "RELEASED" if self.released else "DRAFT - NOT FOR ISSUE"
 
     def record(self, relative, kind, supplier=None):
         path = self.output / relative
@@ -312,13 +318,15 @@ class Release:
             for index, port in enumerate(row for row in world_ports(self.spec) if row["direction"]):
                 margin = 1.0 + tol
                 width = port["size"][0] + 2 * margin
-                clear = self.opening_clear(mesh, port, width / 2 - 0.15)
+                measured_width = self.opening_width(mesh, port, width)
                 add(f"port-{index + 1}-width", f"{port['part']} {port['kind']} opening width", width,
-                    width if clear else 0.0, critical=True, source="ray probe through the opening", view="side")
+                    measured_width, critical=True, source="mesh ray scan across opening at port center height", view="side")
             for index, hole in enumerate(self.standoffs()):
                 hit = self.first_hit(mesh, (hole[0], hole[1], bounds[1][2] + 5), (0, 0, -1))
-                add(f"standoff-{index + 1}-z", f"Standoff {index + 1} hole depth reaches floor",
-                    p["wall"], None if hit is None else hit[2], critical=True, source="ray probe", view="top")
+                add(f"standoff-{index + 1}-z", f"Standoff {index + 1}: underside to hole floor",
+                    p["wall"], None if hit is None else hit[2] - bounds[0][2], critical=True,
+                    source="ray probe", view="top")
+                rows[-1]["location_mm"] = [round(coordinate, 3) for coordinate in hole]
         if part.shape == "lid" and self.spec.gasket and "wall" in p:
             x = p["width"] / 2 - p["wall"] + 0.8
             hit = self.first_hit(mesh, (x, 0, bounds[0][2] - 5), (0, 0, 1))
@@ -356,16 +364,30 @@ class Release:
         hits = ray_hits(mesh, origin, direction)
         return None if len(hits) < 2 else hits[1] - hits[0]
 
-    def opening_clear(self, mesh, port, half_width):
-        """True when rays at the port center and at both width edges pass through the wall without a hit."""
+    def opening_width(self, mesh, port, nominal):
+        """Measure the two edges of a clear port opening at its center height on the mesh."""
         dx, dy = port["direction"]
         x, y, z = port["at"]
-        for offset in (0, -half_width, half_width):
+
+        def clears_wall(offset):
             origin = (x - 2 * dx + (offset if dy else 0), y - 2 * dy + (offset if dx else 0), z)
-            hits = ray_hits(mesh, origin, (dx, dy, 0))
-            if len(hits) and hits[0] < 15:
-                return False
-        return True
+            return len(ray_hits(mesh, origin, (dx, dy, 0))) == 0
+
+        if not clears_wall(0):
+            return 0.0
+        edges = []
+        for side in (-1, 1):
+            inside, outside = 0.0, nominal / 2 + 1
+            if clears_wall(side * outside):
+                return None
+            for _ in range(16):
+                offset = (inside + outside) / 2
+                if clears_wall(side * offset):
+                    inside = offset
+                else:
+                    outside = offset
+            edges.append((inside + outside) / 2)
+        return sum(edges)
 
     def standoffs(self):
         rows = []
@@ -386,7 +408,7 @@ class Release:
             number = self.part_number(part.id)
             title = {"part_number": number, "title": part.name, "revision": self.revision_id,
                      "release": self.release_id, "material": part.material, "units": "mm",
-                     "projection": "Third angle", "scale": "Fit to sheet", "date": self.today,
+                     "projection": "Third-angle arrangement (wireframe)", "scale": "Fit to sheet", "date": self.today,
                      "drawn_by": "Craftors CAD", "approver": self.approval.get("approver") or "Pending release",
                      "general_tolerance": "ISO 2768-m unless stated; not tighter than "
                                           f"±{self.spec.fabrication.xy_tolerance:g} mm process tolerance"}
@@ -408,6 +430,9 @@ class Release:
                 for start, end in project(mesh, edges, view):
                     space.add_line((start[0] + ox * span, start[1] + oy * span),
                                    (end[0] + ox * span, end[1] + oy * span), dxfattribs={"layer": view.upper()})
+            for index, row in enumerate((row for row in dimensions if "location_mm" in row), 1):
+                x, y = row["location_mm"]
+                space.add_text(str(index), dxfattribs={"height": 1.8, "layer": "TOP"}).set_placement((x + 1.5, y + span))
             low, high = mesh.bounds
             dim = space.add_linear_dim(base=(low[0], low[2] - 8), p1=(low[0], low[2]), p2=(high[0], low[2]),
                                        dxfattribs={"layer": "DIMENSIONS"})
@@ -418,6 +443,8 @@ class Release:
                                dxfattribs={"height": 2.5, "layer": "NOTES"}).set_placement((2 * span, span - index * 4))
             space.add_text(f"{number} REV {self.revision_id} {part.material} UNITS MM",
                            dxfattribs={"height": 3, "layer": "TITLE"}).set_placement((2 * span, -10))
+            space.add_text(f"{self.document_status} | PACKAGE {self.release_id}",
+                           dxfattribs={"height": 2.5, "layer": "TITLE"}).set_placement((2 * span, -15))
             document.saveas(self.output / f"{stem}.dxf")
             self.record(f"{stem}.dxf", "drawing")
             sheets.append(sheet)
@@ -425,6 +452,50 @@ class Release:
         return sheets
 
     # Work order -------------------------------------------------------------------------------------------------
+
+    def first_article_order(self, drawings):
+        title = "First-Article Request and Inspection Plan"
+        quantity = self.inputs.build_quantity
+        process = self.spec.fabrication.process.upper()
+        supplier = self.inputs.suppliers[0]
+        parts, inspection = [], []
+        for sheet in drawings:
+            part = self.parts[sheet["part"]]
+            number = sheet["title_block"]["part_number"]
+            parts.append({"part_number": number, "description": part.name, "material": part.material,
+                          "quantity": quantity, "drawing": f"drawings/{number}.pdf",
+                          "cad": [row["path"] for row in self.documents["cad"] if row["part"] == part.id]})
+            for dim in sheet["dimensions"]:
+                inspection.append({"part_number": number, "basis": dim["id"], "characteristic": dim["label"],
+                                   "nominal_mm": dim["nominal"], "tolerance_mm": dim["tolerance"],
+                                   "critical": dim["critical"]})
+        instructions = [
+            "Quote and build the stated sample quantities only after customer confirmation. This request is not a purchase order.",
+            "Use STEP for nominal geometry and the PDF drawings for toleranced dimensions. STL coordinates are in mm. "
+            "Raise any discrepancy before fabrication.",
+            "Confirm process, material grade, orientation, finishing, lead time and achievable tolerances in the quote. "
+            "Obtain customer approval for any deviation before printing.",
+            "Record the measured value and method for every listed dimension on the first sample of each part. "
+            "Report out-of-tolerance dimensions and include the part number and revision with the samples.",
+            "Computed checks are first-order screening. Physical fit and any performance requirements must be verified on samples.",
+        ]
+        order = {**self.header("work_order", title), "customer": self.inputs.buyer.model_dump(),
+                 "supplier": supplier.model_dump(), "requested_delivery_date": self.inputs.delivery_date,
+                 "process": process, "parts": parts, "inspection_plan": inspection, "instructions": instructions,
+                 "files": {path: row["sha256"] for path, row in self.files.items() if row["kind"] in {"cad", "drawing"}}}
+        self.documents["work_order"] = order
+        self.write_json("first-article/first-article.json", order, "work_order")
+        self.render_pdf("first-article/first-article.pdf", title, [
+            ("Request", [f"Customer: {self.inputs.buyer.name}", f"Manufacturer: {supplier.name}",
+                         f"Requested delivery: {self.inputs.delivery_date}", f"Process: {process}"]),
+            ("Sample parts", [f"{row['part_number']} | {row['description']} | {row['material']} | "
+                              f"{row['quantity']} pcs | {row['drawing']}" for row in parts]),
+            ("Fabrication and inspection", instructions),
+            ("Measurement record (mm)", [f"{row['part_number']} | {row['characteristic']} | "
+                                         f"{row['nominal_mm']:g} ±{row['tolerance_mm']:g} | "
+                                         f"{'Critical | ' if row['critical'] else ''}Measured: __________"
+                                         for row in inspection]),
+        ], "work_order")
 
     def orientation(self, part):
         """The axis-aligned orientation with the least downward-facing area, as a support proxy."""
@@ -659,9 +730,10 @@ class Release:
         template = (TEMPLATES / name).read_text(encoding="utf-8").replace("\r\n", "\n")
         rows = []
         for supplier in self.inputs.suppliers:
+            shared_kinds = {"cad", "drawing", "work_order", "bom"} if supplier.kind == "printing" else {"bom"}
             shared = [(path, row) for path, row in self.files.items()
-                      if row["kind"] in ({"cad", "drawing", "work_order", "bom"} if supplier.kind == "printing"
-                                         else {"bom"})]
+                      if row["kind"] in shared_kinds or
+                      (row.get("supplier") == supplier.id and row["kind"] == "purchase_order")]
             schedule = "\n".join(f"- {path} (SHA-256 {row['sha256']})" for path, row in sorted(shared))
             fields = {"effective_date": self.inputs.nda.effective_date, "party_a_name": self.inputs.buyer.name,
                       "party_a_address": self.inputs.buyer.address, "party_b_name": supplier.name,
@@ -676,7 +748,7 @@ class Release:
             record = {**self.header("nda", "Non-Disclosure Agreement"), "supplier_id": supplier.id,
                       "template": name, "template_sha256": TEMPLATE_HASHES[self.inputs.nda.kind][1],
                       "fields": fields, "shared_documents": [{"path": path, "sha256": row["sha256"]} for path, row in shared],
-                      "body_path": f"{stem}.md", "signed": self.signatures.get(supplier.id)}
+                      "body_path": f"{stem}.md"}
             self.write_json(f"{stem}.json", record, "nda")
             self.files[f"{stem}.json"]["supplier"] = supplier.id
             self.render_pdf(f"{stem}.pdf", "Non-Disclosure Agreement", [("Agreement", body.splitlines())], "nda")
@@ -695,24 +767,28 @@ class Release:
         from matplotlib.backends.backend_pdf import PdfPages
         path = self.output / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        lines = [(title, 15, "bold"), (f"{self.spec.name} | revision {self.revision_id} | release {self.release_id} | "
-                                       f"{'RELEASED' if self.released else 'DRAFT - NOT FOR ISSUE'} | {self.today}", 8, "normal"),
-                 ("", 8, "normal")]
+        lines = [(line, 9, "normal") for line in textwrap.wrap(self.spec.name, 90)] + [("", 9, "normal")]
         for heading, body in sections:
             lines.append((heading, 11, "bold"))
             for text in body:
-                for wrapped in textwrap.wrap(str(text), 110) or [""]:
-                    lines.append((wrapped, 8, "normal"))
-            lines.append(("", 8, "normal"))
+                for wrapped in textwrap.wrap(str(text), 90) or [""]:
+                    lines.append((wrapped, 9, "normal"))
+            lines.append(("", 9, "normal"))
         metadata = {"Title": title, "Subject": f"revision {self.revision_id} release {self.release_id}",
                     "Creator": "Craftors production", "Keywords": f"{self.revision_id} {self.release_id}"}
         with PdfPages(path, metadata=metadata) as pdf:
-            for start in range(0, len(lines), 62):
+            page_size = 49
+            pages = math.ceil(len(lines) / page_size)
+            for page, start in enumerate(range(0, len(lines), page_size), 1):
                 figure = plt.figure(figsize=(8.27, 11.69))
-                y = 0.96
-                for text, size, weight in lines[start:start + 62]:
-                    figure.text(0.07, y, text, fontsize=size, fontweight=weight, family="DejaVu Sans")
-                    y -= 0.0145 if size <= 8 else 0.022
+                figure.text(0.07, 0.957, title, fontsize=15, fontweight="bold")
+                figure.text(0.07, 0.932, f"{self.document_status} | {self.today}", fontsize=9, fontweight="bold")
+                figure.text(0.07, 0.913, f"Revision {self.revision_id} | Package {self.release_id}", fontsize=8)
+                figure.text(0.93, 0.037, f"{page} / {pages}", fontsize=8, ha="right")
+                y = 0.882
+                for text, size, weight in lines[start:start + page_size]:
+                    figure.text(0.07, y, text, fontsize=size, fontweight=weight, family="DejaVu Sans", parse_math=False)
+                    y -= 0.015 if size == 9 else 0.02
                 pdf.savefig(figure)
                 plt.close(figure)
         self.record(relative, kind)
@@ -754,6 +830,7 @@ def draw_sheet(path, mesh, edges, sheet):
     from matplotlib.backends.backend_pdf import PdfPages
     from matplotlib.collections import LineCollection
     figure = plt.figure(figsize=(16.54, 11.69))  # A3 landscape
+    figure.text(0.05, 0.965, sheet["status"], fontsize=11, fontweight="bold")
     low, high = mesh.bounds
     layout = {"top": (0.05, 0.52, 0.4, 0.4), "front": (0.05, 0.08, 0.4, 0.4), "right": (0.48, 0.08, 0.25, 0.4)}
     for view, box in layout.items():
@@ -764,10 +841,18 @@ def draw_sheet(path, mesh, edges, sheet):
         axis.set_title(view.capitalize(), fontsize=9)
         axis.tick_params(labelsize=6)
         if view == "front":
-            axis.annotate("", xy=(low[0], low[2] - 0.08 * (high[2] - low[2] + 10)), xytext=(high[0], low[2] - 0.08 * (high[2] - low[2] + 10)),
+            gap = max(2, 0.06 * (high[2] - low[2]))
+            width = next(row for row in sheet["dimensions"] if row["id"].endswith("-overall-x"))
+            for x in (low[0], high[0]):
+                axis.plot([x, x], [low[2], low[2] - gap * 1.15], color="black", linewidth=0.45)
+            axis.set_ylim(bottom=low[2] - gap * 2.3)
+            axis.annotate("", xy=(low[0], low[2] - gap), xytext=(high[0], low[2] - gap),
                           arrowprops={"arrowstyle": "<->", "lw": 0.6})
-            axis.text((low[0] + high[0]) / 2, low[2] - 0.16 * (high[2] - low[2] + 10), f"{high[0] - low[0]:.2f}",
-                      ha="center", fontsize=7)
+            axis.text((low[0] + high[0]) / 2, low[2] - gap * 1.85, f"{width['nominal']:g} ±{width['tolerance']:g}",
+                      ha="center", va="center", fontsize=7)
+        if view == "top":
+            for index, row in enumerate((row for row in sheet["dimensions"] if "location_mm" in row), 1):
+                axis.annotate(str(index), xy=row["location_mm"], xytext=(5, 5), textcoords="offset points", fontsize=7)
     iso = figure.add_axes((0.48, 0.52, 0.25, 0.4), projection="3d")
     iso.add_collection3d(__import__("mpl_toolkits.mplot3d.art3d", fromlist=["Line3DCollection"]).Line3DCollection(
         [(mesh.vertices[a], mesh.vertices[b]) for a, b in edges], linewidths=0.3, colors="black"))
@@ -777,10 +862,12 @@ def draw_sheet(path, mesh, edges, sheet):
     iso.set_title("Isometric", fontsize=9)
     table = figure.add_axes((0.75, 0.3, 0.23, 0.65))
     table.axis("off")
-    rows = [f"{'*' if row['critical'] else ' '} {row['label'][:42]:42} {row['nominal']:>8.2f} ±{row['tolerance']:.2f}"
+    rows = [f"{'*' if row['critical'] else ' '} {row['label'][:42]:42} {row['nominal']:>8.3f} ±{row['tolerance']:.3f}"
             for row in sheet["dimensions"]]
-    table.text(0, 1, "Dimensions (mm, * = critical, inspect)\n\n" + "\n".join(rows[:48]), va="top", family="monospace",
-               fontsize=6.5)
+    table_heading = "Dimensions (mm, * = critical, inspect)"
+    if len(rows) > 38:
+        table_heading += "\nSee continuation sheets for all dimensions."
+    table.text(0, 1, table_heading + "\n\n" + "\n".join(rows[:38]), va="top", family="monospace", fontsize=6.5)
     block = figure.add_axes((0.75, 0.04, 0.23, 0.22))
     block.axis("off")
     block.add_patch(plt.Rectangle((0, 0), 1, 1, fill=False, lw=1))
@@ -793,6 +880,18 @@ def draw_sheet(path, mesh, edges, sheet):
                 f"{sheet['release_id']}", "Keywords": f"{sheet['revision_id']} {sheet['release_id']}"}
     with PdfPages(path, metadata=metadata) as pdf:
         pdf.savefig(figure)
+        if len(rows) > 38 or any(len(row["label"]) > 42 for row in sheet["dimensions"]):
+            full_rows = [f"{'*' if row['critical'] else ' '} {row['label']}  {row['nominal']:g} ±{row['tolerance']:g}"
+                         for row in sheet["dimensions"]]
+            for start in range(0, len(full_rows), 55):
+                continuation = plt.figure(figsize=(16.54, 11.69))
+                continuation.text(0.05, 0.965, f"{title['part_number']} | {sheet['status']} | {sheet['revision_id']}",
+                                  fontsize=11, fontweight="bold")
+                continuation.text(0.05, 0.93, "Dimensions (mm, * = critical, inspect)\n\n"
+                                  + "\n".join(full_rows[start:start + 55]), va="top", family="monospace",
+                                  fontsize=8, parse_math=False)
+                pdf.savefig(continuation)
+                plt.close(continuation)
     plt.close(figure)
 
 
@@ -804,10 +903,14 @@ def build_release(request):
         shutil.rmtree(release.output)
     release.output.mkdir(parents=True)
     release.cad()
-    bom = release.bom()
+    if not release.first_article:
+        bom = release.bom()
     drawings = release.drawings()
-    release.work_order(bom, drawings)
-    release.purchase_orders(bom)
+    if release.first_article:
+        release.first_article_order(drawings)
+    else:
+        release.work_order(bom, drawings)
+        release.purchase_orders(bom)
     release.ndas()
     checksums = {path: row["sha256"] for path, row in sorted(release.files.items())}
     (release.output / "checksums.json").write_text(json.dumps(checksums, indent=2), encoding="utf-8")
@@ -817,4 +920,4 @@ def build_release(request):
             "physical_required": [{"id": row["id"], "characteristic": row["characteristic"],
                                    "method": row["method"], "acceptance": row["acceptance"],
                                    "sample_size": row["sample_size"], "destructive": row["destructive"]}
-                                  for row in release.documents["work_order"]["inspection_plan"]]}
+                                  for row in release.documents["work_order"]["inspection_plan"] if not release.first_article]}

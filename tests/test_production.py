@@ -1,5 +1,6 @@
 """Production documents: generation, the document tests, the release gate and supplier packages."""
 from io import BytesIO
+import hashlib
 import json
 import time
 from zipfile import ZipFile
@@ -46,6 +47,13 @@ def statuses(release):
     return {row["id"]: row["status"] for row in release["tests"]}
 
 
+def nda_signature(release, supplier):
+    nda = next(row for row in release["documents"] if row["supplier"] == supplier and row["kind"] == "nda"
+               and row["path"].endswith(".pdf"))
+    return {"supplier_id": supplier, "signed_by": "Sam Ortiz", "customer_signed_by": "Alex Taylor",
+            "date": "2026-12-02", "nda_sha256": nda["sha256"]}
+
+
 def test_release_lifecycle_from_draft_to_supplier_package(client):
     project, revision = built(client, "enclosure for an Arduino Nano with an OLED display")
     response = client.post(f"/api/projects/{project['id']}/revisions/{revision}/production", json=INPUTS)
@@ -85,8 +93,10 @@ def test_release_lifecycle_from_draft_to_supplier_package(client):
     assert order["issuable"] and order["approval"]["approver"] == "Jordan Lee"
     # Technical data stays locked until the supplier's NDA is signed.
     assert client.get(f"/api/production/{release['id']}/package/printfarm").status_code == 409
+    documents = release["documents"]
     release = client.post(f"/api/production/{release['id']}/signatures",
-                          json={"supplier_id": "printfarm", "signed_by": "Sam Ortiz", "date": "2026-12-02"}).json()
+                          json=nda_signature(release, "printfarm")).json()
+    assert release["documents"] == documents
     package = client.get(f"/api/production/{release['id']}/package/printfarm")
     assert package.status_code == 200
     names = ZipFile(BytesIO(package.content)).namelist()
@@ -96,6 +106,64 @@ def test_release_lifecycle_from_draft_to_supplier_package(client):
     again = client.post(f"/api/projects/{project['id']}/revisions/{revision}/production", json=INPUTS).json()
     assert client.get(f"/api/production/{release['id']}").json()["status"] == "superseded"
     assert again["status"] == "draft"
+
+
+def test_first_article_shares_exact_customer_nda_schedule_without_production_approval(client):
+    from craftors.db import ProductionRelease, Revision, Session
+    from craftors.runner import revision_dir
+
+    project, revision = built(client, "enclosure for an Arduino Nano and a relay")
+    path = f"/api/projects/{project['id']}/revisions/{revision}/production"
+    inputs = {**INPUTS, "purpose": "first_article", "build_quantity": 3, "unit_prices": {},
+              "suppliers": INPUTS["suppliers"][:1], "nda": {**INPUTS["nda"], "kind": "one_way"}}
+    response = client.post(path, json=inputs)
+    assert response.status_code == 201, response.text
+    release = response.json()
+    assert release["counts"]["FAIL"] == 0, [row for row in release["tests"] if row["status"] == "FAIL"]
+    assert not release["physical_required"] and not release["approval"]
+    root = f"/api/production/{release['id']}"
+    assert client.post(f"{root}/release", json={"approver": "Alex Taylor"}).status_code == 409
+    assert client.get(f"{root}/package/printfarm").status_code == 409
+    nda = client.get(f"{root}/files/nda/NDA-PRINTFARM.json").json()
+    template = client.get(f"{root}/files/nda/NDA-PRINTFARM.md").text
+    assert nda["fields"]["party_a_name"] == INPUTS["buyer"]["name"]
+    assert "between Acme Devices LLC, located at 1 Main St, Springfield" in template
+    assert "Print Farm Inc, located at 2 Mill Rd, Springfield" in template
+    assert 'Party A is the "Disclosing Party"' in template
+    signature = nda_signature(release, "printfarm")
+    assert client.post(f"{root}/signatures", json={**signature, "nda_sha256": "0" * 64}).status_code == 409
+    assert client.post(f"{root}/signatures", json={**signature, "customer_signed_by": ""}).status_code == 422
+    signed = client.post(f"{root}/signatures", json=signature)
+    assert signed.status_code == 200, signed.text
+    assert statuses(signed.json())["N4"] == "PASS" and signed.json()["documents"] == release["documents"]
+    package = client.get(f"{root}/package/printfarm")
+    assert package.status_code == 200, package.text[:400]
+    with ZipFile(BytesIO(package.content)) as archive:
+        checksums = json.loads(archive.read("checksums.json"))
+        assert set(archive.namelist()) == set(checksums) | {"checksums.json"}
+        assert checksums == {row["path"]: row["sha256"] for row in nda["shared_documents"]} | {
+            "nda/NDA-PRINTFARM.pdf": signature["nda_sha256"]}
+        for name, digest in checksums.items():
+            assert hashlib.sha256(archive.read(name)).hexdigest() == digest
+        order = json.loads(archive.read("first-article/first-article.json"))
+        assert order["revision_id"] == revision and order["status"] == "FIRST ARTICLE ONLY"
+        assert order["process"] == "FDM" and len(order["parts"]) == 2
+        assert all(part["quantity"] == 3 and len(part["cad"]) == 3 for part in order["parts"])
+        assert any(row["critical"] for row in order["inspection_plan"])
+        assert not any(name.startswith(("purchase-orders/", "bom/")) for name in checksums)
+    with Session() as db:
+        stored = db.get(ProductionRelease, release["id"])
+        artifact = db.get(Revision, stored.revision_id).artifact_id
+    altered = revision_dir(artifact) / "production" / release["id"] / "first-article" / "first-article.pdf"
+    with altered.open("ab") as file:
+        file.write(b"tampered")
+    assert client.get(f"{root}/package/printfarm").status_code == 409
+    production = client.post(path, json=INPUTS).json()
+    assert client.get(root).json()["status"] == "draft" and production["status"] == "draft"
+    replacement = client.post(path, json=inputs).json()
+    assert replacement["signatures"] == []
+    assert client.get(root).json()["status"] == "superseded"
+    assert client.get(f"{root}/package/printfarm").status_code == 409
 
 
 def test_generic_parts_need_buyer_part_numbers(client):

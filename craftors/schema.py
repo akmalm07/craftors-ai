@@ -1,7 +1,8 @@
+from datetime import date
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 from .engineering_types import EngineeringSpec
 
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}$")]
@@ -344,6 +345,8 @@ class PrintSettings(Model):
 # Production release inputs. Every value is bounded; documents never contain free-form provider output.
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+DocumentDate = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$"),
+                         AfterValidator(lambda value: date.fromisoformat(value).isoformat())]
 
 
 class Party(Model):
@@ -381,15 +384,16 @@ class NDATerms(Model):
     kind: Literal["mutual", "one_way"] = "mutual"
     governing_law: Text = "State of Delaware, USA"
     term_years: int = Field(default=3, ge=1, le=10)
-    effective_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    effective_date: DocumentDate
 
 
 class ProductionInputs(Model):
+    purpose: Literal["production", "first_article"] = "production"
     build_quantity: int = Field(ge=1, le=100000)
     scrap_percent: Annotated[float, Field(ge=0, le=50)] = 5
     currency: Literal["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] = "USD"
     tax_percent: Annotated[float, Field(ge=0, le=30)] = 0
-    delivery_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    delivery_date: DocumentDate
     buyer: Party
     ship_to: Text
     suppliers: list[Supplier] = Field(min_length=1, max_length=6)
@@ -404,6 +408,8 @@ class ProductionInputs(Model):
     def check_suppliers(self):
         if len({row.id for row in self.suppliers}) != len(self.suppliers):
             raise ValueError("Supplier IDs must be unique.")
+        if self.purpose == "first_article" and (len(self.suppliers) != 1 or self.suppliers[0].kind != "printing"):
+            raise ValueError("A first-article package requires one printing supplier.")
         return self
 
 
@@ -427,4 +433,6 @@ class ReleaseApproval(Model):
 class NDASignature(Model):
     supplier_id: Key
     signed_by: Text
-    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    customer_signed_by: Text
+    nda_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    date: DocumentDate

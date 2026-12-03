@@ -466,7 +466,8 @@ export default function Workspace() {
                 revision?<><Circle size={8} fill="currentColor"/> {displayedReport?.verified_revision_id?"Checks complete":"Revision saved"}</>:"No revision"}</span>
               <button className="icon-button" aria-label={layout.bottom?"Collapse status panel":"Open status panel"} onClick={()=>setLayout({...layout,bottom:!layout.bottom})}><PanelBottomClose size={16}/></button>
             </div>
-            {layout.bottom&&<div className={`status-rows ${bottom==="Validation"?"engineering-panel":bottom==="Motion"?"motion-panel":""}`}>
+            {layout.bottom&&<div className={`status-rows ${bottom==="Validation"?"engineering-panel":
+              bottom==="Motion"?"motion-panel":bottom==="Production"?"production-panel":""}`}>
               {bottom==="Validation"?draftParts?<p className="panel-help">Engineering checks appear with the saved revision.</p>:<EngineeringValidation id={id} revision={revision}
                 report={displayedReport}
                 disabled={disabled} selectPart={part=>{setSelected(part);setHidden(old=>old.filter(item=>item!==part));}}
