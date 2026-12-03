@@ -70,6 +70,8 @@ def document_for(project, revision):
     cost = sum((stats.get(part["id"], {}).get("material_g") or 0) * PRICE_PER_G.get(part.get("material"), 0.05)
                for part in printed)
     environment = design.get("environment") or {}
+    from .reference import provenance, reference_for
+    reference = reference_for(project.example_key)
     return {
         "schema": SCHEMA,
         "revision_id": revision.id,
@@ -96,6 +98,9 @@ def document_for(project, revision):
         "manufacturing": {"printed_material_g": round(grams, 1), "estimated_material_cost_usd": round(cost, 2),
                           "cost_basis": "Printed grams times nominal material price. Excludes labor and hardware."},
         "status": report.get("status"),
+        # Third-party designs keep their attribution and license with every copy of the record.
+        "source": provenance(reference) if reference else None,
+        "keywords": reference.get("keywords", [])[:24] if reference else [],
     }
 
 
@@ -112,6 +117,9 @@ def searchable(document):
         if document["environment"].get("ip_target") not in {None, "none", "IP20"}:
             parts.append("waterproof sealed")
     parts += [key for key, value in document["options"].items() if value is True]
+    parts += document.get("keywords") or []
+    if document.get("source"):
+        parts += [document["source"]["title"], "open source", document["source"]["license"]]
     if document["verification"].get("computational_checks_passed"):
         parts.append("verified")
     return " ".join(str(part) for part in parts if part)
@@ -275,7 +283,8 @@ def summary(hit):
             "verified": hit["verified"], "score": hit["score"], "device": document.get("device"),
             "hardware": document.get("hardware"), "materials": document.get("materials"),
             "parameters": document.get("parameters"), "environment": document.get("environment"),
-            "verification": document.get("verification"), "manufacturing": document.get("manufacturing")}
+            "verification": document.get("verification"), "manufacturing": document.get("manufacturing"),
+            "source": document.get("source")}
 
 
 def library_design(db, revision_id, user_id):

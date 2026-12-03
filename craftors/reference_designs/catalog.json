@@ -1,0 +1,37 @@
+{
+  "schema": "craftors.reference-catalog.v1",
+  "designs": [
+    {
+      "key": "openearable-v1.3",
+      "name": "OpenEarable v1.3 earbud enclosure",
+      "description": "Open-source sensing earbud housing from the OpenEarable project: an in-ear earpiece (top and bottom shells) and a behind-the-ear main housing (top and bottom shells) for the electronics and battery. Imported unchanged from the published 3D-printing files.",
+      "keywords": ["earbud", "earbuds", "earphone", "earphones", "in-ear", "hearable", "earable", "headphone", "audio", "wearable", "enclosure", "shell", "housing"],
+      "material": "Resin",
+      "source": {
+        "title": "OpenEarable v1.3 enclosure (3D-printing files)",
+        "url": "https://open-earable.teco.edu/openearable-v1.3.html",
+        "download": "https://open-earable.teco.edu/assets/blob/Enclosure%20-%20OpenEarable%20v1.3.zip",
+        "download_sha256": "3d2b2c835efedf6212f6bffa803b1343a838299e4ab4afeac29f3c1d21621996",
+        "license": "MIT",
+        "license_url": "https://github.com/OpenEarable/open-earable/blob/main/LICENSE",
+        "copyright": "Copyright (c) 2022 Technology for Pervasive Computing, Karlsruhe Institute of Technology",
+        "retrieved": "2026-12-02"
+      },
+      "parts": [
+        {"id": "earpiece-top", "name": "Earpiece top shell", "file": "openearable-v1.3/earpiece-top.stl",
+         "sha256": "c8ea90982cc520ca67a046113e0f5d697df3112d6915da3892bac6c11d36d47d"},
+        {"id": "earpiece-bottom", "name": "Earpiece bottom shell", "file": "openearable-v1.3/earpiece-bottom.stl",
+         "sha256": "046c3c27e64d5e2e1d7e985155041fb5ba6f5a2cb089ae46418005bc12d28aab"},
+        {"id": "main-top", "name": "Main housing top shell", "file": "openearable-v1.3/main-top.stl",
+         "sha256": "f667e2e9e556b6a1f83976d57481f71584e982d6155ed8ed0c4218213ee3f30e"},
+        {"id": "main-bottom", "name": "Main housing bottom shell", "file": "openearable-v1.3/main-bottom.stl",
+         "sha256": "f568a7141d9fa4459e01bae891733b7d0f7a8bcb346ff991df29bbf387376d3e"}
+      ],
+      "notes": [
+        "Geometry is the publisher's STL, imported without modification and kept in its original coordinates (mm).",
+        "The source does not state a print material. Resin is a nominal assumption for cost estimates.",
+        "The earpiece top and main bottom STLs are not closed meshes as published, so volume-based checks are limited."
+      ]
+    }
+  ]
+}

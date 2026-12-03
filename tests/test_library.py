@@ -1,5 +1,6 @@
 """Design library retrieval: clean JSON parsing, BM25, embeddings, access control and design reuse."""
 import math
+from pathlib import Path
 import os
 import time
 
@@ -153,3 +154,53 @@ print("pgvector ok")
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=300,
                             env={**os.environ, "CRAFTORS_EMBEDDINGS": "hash"})
     assert "pgvector ok" in result.stdout, result.stderr[-2000:]
+
+
+def test_reference_catalog_files_match_checksums_and_carry_licenses():
+    import hashlib
+    from craftors.reference import ROOT, catalog
+    assert "openearable-v1.3" in catalog()
+    for entry in catalog().values():
+        source = entry["source"]
+        assert source["license"] and source["copyright"] and source["url"].startswith("https://")
+        folder = {Path(part["file"]).parent for part in entry["parts"]}
+        assert all((ROOT / name / "LICENSE").is_file() for name in folder)
+        for part in entry["parts"]:
+            data = (ROOT / part["file"]).read_bytes()
+            assert hashlib.sha256(data).hexdigest() == part["sha256"], part["file"]
+
+
+def test_reference_earbud_is_imported_unchanged_searchable_and_reusable(client):
+    import asyncio
+    from craftors.db import Project, Revision, Session
+    from craftors.reference import catalog, seed_references
+    from craftors.library import index_heads
+    from craftors.runner import project_uploads
+    from sqlalchemy import select
+    asyncio.run(seed_references())
+    with Session.begin() as db:
+        index_heads(db)
+    with Session() as db:
+        project = db.scalar(select(Project).where(Project.example_key == "ref:openearable-v1.3"))
+        revision = db.get(Revision, project.head_id)
+        parts = revision.design["graph"]["components"]
+        expected = {part["id"]: part["sha256"] for part in catalog()["openearable-v1.3"]["parts"]}
+        # The publisher's files are the parts, byte for byte. Nothing is regenerated.
+        assert {part["id"]: part["source"].split(".")[0] for part in parts} == expected
+        assert all(part["shape"] == "import" for part in parts)
+        assert len(revision.manifest["components"]) == 4
+        row = db.query(DesignDocument).filter_by(revision_id=revision.id).one()
+        assert row.public and not row.verified and row.document["source"]["license"] == "MIT"
+        origin = project.id
+    client.post("/api/auth/guest")
+    for query in ("earbud", "wireless earbuds housing", "in-ear earphone shell"):
+        hits = client.get("/api/library/search", params={"q": query}).json()
+        assert hits[0]["revision_id"] == revision.id, query
+        assert hits[0]["source"]["copyright"].startswith("Copyright (c) 2022")
+    reuse = client.post("/api/projects", json={"name": "Earbud variant"}).json()
+    job = complete(client, client.post(f"/api/projects/{reuse['id']}/jobs", json={"operations": [
+        {"tool": "use_library_design", "revision_id": revision.id}]}))
+    copied = client.get(f"/api/projects/{reuse['id']}/revisions/{job['revision_id']}").json()
+    assert {part["id"] for part in copied["design"]["graph"]["components"]} == set(expected)
+    assert {path.name for path in project_uploads(reuse["id"]).iterdir()} == {
+        path.name for path in project_uploads(origin).iterdir()}

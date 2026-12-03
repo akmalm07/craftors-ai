@@ -30,6 +30,8 @@ async def seed():
                             instruction="Increase width by 4 mm", design=updated.model_dump(mode="json"),
                             manifest=latest, operations=[op.model_dump(mode="json") for op in ops], provider="example"))
         print(f"Seeded {name}.", flush=True)
+    from .reference import seed_references
+    await seed_references()
     from .library import index_heads
     with Session.begin() as db:
         count = index_heads(db)

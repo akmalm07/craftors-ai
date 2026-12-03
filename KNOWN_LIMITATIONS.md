@@ -19,3 +19,9 @@
 - **Sensors in sealed boxes:** a BME280 in a sealed IP67 enclosure cannot measure ambient air. The tests do not flag this yet.
 - **Library BM25 scale:** BM25 runs in Python over at most 5,000 accessible documents. Larger libraries need database-side scoring.
 - **Hashed embeddings:** they are lexical, not semantic. Configure an OpenAI key for semantic retrieval.
+
+## Open-source reference designs (2026-12-02)
+
+- **Imported as published:** reference designs in `craftors/reference_designs/` are the publisher's files, checksum-pinned and imported unchanged. They are meshes, so parametric edits (dimensions, features) do not apply to them, and they are marked "not verified" until our tests run against them.
+- **Coverage:** the library holds one reference earbud (the OpenEarable v1.3 enclosure, MIT). No openly licensed earbud charging case was found that can be downloaded without an account. The MIT-licensed Open-Earbuds case is on Onshape and needs a signed-in STEP export.
+- **Mesh quality:** two OpenEarable STLs are not closed as published, so volume, mass and cost estimates are missing for those parts.

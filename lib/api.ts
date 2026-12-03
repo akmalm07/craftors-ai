@@ -46,7 +46,8 @@ export type Revision = Summary & {design:Design;manifest:{engine:string;componen
   checks:Finding[];bom:BOM[];engineering_report?:EngineeringReport;verification?:VerificationResult[]};operations:Operation[]};
 export type LibraryHit = {document_id:string;revision_id:string;project_id:string;title:string;family:string;
   verified:boolean;unit_cost_usd:number|null;score:number;bm25:number;cosine:number;embedding_model:string;
-  hardware:string[]|null;materials:string[]|null;device:{id:string;name:string}|null;printed_material_g:number|null};
+  hardware:string[]|null;materials:string[]|null;device:{id:string;name:string}|null;printed_material_g:number|null;
+  source?:{title:string;url:string;license:string;license_url:string;copyright:string;retrieved:string;modified:boolean}|null};
 export type Project = {id:string;name:string;description:string;example:string|null;updated_at:string;head_id:string|null};
 export type Detail = Project & {revision:Revision|null;history:Summary[];
   messages:{id:string;role:string;content:string}[];active_job:Job|null;latest_job?:Job|null};

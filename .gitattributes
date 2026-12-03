@@ -1,1 +1,2 @@
 craftors/templates/*.md text eol=lf
+*.stl binary

@@ -41,9 +41,12 @@ export default function DesignLibrary({session,refreshSession,onError}:{session:
     {hits&&(hits.length===0?<div className="empty-projects"><p>No published designs match. Build one and it joins the library.</p></div>:
       <div className="project-list" data-testid="library-results">{hits.map(hit=><article className="project-row" key={hit.revision_id}>
         <div className="library-hit"><strong>{hit.title}</strong>
-          <small>{hit.verified?<span className="verified"><BadgeCheck size={13}/> Verified</span>:"Not verified"}
+          <small>{hit.verified?<span className="verified"><BadgeCheck size={13}/> Verified</span>:hit.source?"Imported as published, not verified":"Not verified"}
             {hit.device?` · ${hit.device.name}`:""}{hit.hardware?.length?` · ${hit.hardware.join(", ")}`:""}
-            {hit.unit_cost_usd?` · about $${hit.unit_cost_usd.toFixed(2)} material`:""}</small></div>
+            {hit.unit_cost_usd?` · about $${hit.unit_cost_usd.toFixed(2)} material`:""}</small>
+          {hit.source&&<small className="library-source">Open-source reference · <a href={hit.source.url} target="_blank"
+            rel="noopener noreferrer">{hit.source.title}</a> · <a href={hit.source.license_url} target="_blank"
+            rel="noopener noreferrer">{hit.source.license}</a> · {hit.source.copyright}</small>}</div>
         <div className="row-actions"><button className="button" disabled={busy} onClick={()=>void start(hit)}
           aria-label={`Start from ${hit.title}`}>Start from this design <ArrowRight size={15}/></button></div>
       </article>)}</div>)}

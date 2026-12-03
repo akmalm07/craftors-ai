@@ -417,6 +417,7 @@ def library_search(request: Request, db: Db, q: Annotated[str, Query(max_length=
     return [{key: value for key, value in hit.items() if key != "document"} | {
         "hardware": hit["document"].get("hardware"), "materials": hit["document"].get("materials"),
         "device": hit["document"].get("device"), "verification": hit["document"].get("verification"),
+        "source": hit["document"].get("source"),
         "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g")} for hit in hits]
 
 

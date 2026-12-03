@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from . import agent
 from .approval import proposal_for
 from .catalog import CATALOG
-from .db import Session, uid
+from .db import Revision, Session, uid
 from .designs import CASE_WORDS, ELECTRONICS_WORDS, edit, environment_from_text, local_plan, modules_in
 from .devices import resolve as resolve_device, summary as device_summary
 from .drafts import draft_dir
@@ -167,8 +167,10 @@ def retrieve(state):
         return saved
     try:
         with Session() as db:
-            hits = library_search(db, req.prompt, owner_of(job.project_id), limit=3,
-                                  exclude_project=job.project_id, verified_only=True)
+            hits = library_search(db, req.prompt, owner_of(job.project_id), limit=6,
+                                  exclude_project=job.project_id)
+        # Verified designs, plus openly licensed reference designs, which carry their source and license.
+        hits = [hit for hit in hits if hit["verified"] or hit["document"].get("source")][:3]
     except Exception:  # Retrieval is advisory. A library failure never blocks a design.
         hits = []
     matches = [library_summary(hit) for hit in hits]
@@ -186,8 +188,11 @@ async def research(state):
                        *[op for op in state["ops"] if op.tool not in {"create_project_specification",
                                                                       "create_device_case",
                                                                       "create_electronics_enclosure"}]]
-                answer = (f"Started from the verified library design \"{top['title']}\" and applied the requested "
-                          "changes. Reusing a verified design reduces engineering and validation cost.")
+                kind = "verified library design" if top["verified"] else "open-source reference design"
+                answer = (f"Started from the {kind} \"{top['title']}\" and applied the requested changes. "
+                          "Reusing an existing design reduces engineering and validation cost.")
+                if top.get("source"):
+                    answer += f" Source: {top['source']['url']} ({top['source']['license']})."
                 return {"library": matches, "ops": ops[:12], "answer": answer,
                         "decision": Decision(message=answer, operations=ops[:12])}
         return {}
@@ -321,7 +326,8 @@ def guard_tools(state, decision, blank):
                *[op for op in ops if op.tool not in {"create_project_specification", "create_device_case",
                                                      "create_electronics_enclosure", "create_component",
                                                      "create_primitive", "apply_boolean_operation"}]]
-        notes.append(f"Started from the verified library design \"{matches[0]['title']}\".")
+        kind = "verified library design" if matches[0].get("verified") else "open-source reference design"
+        notes.append(f"Started from the {kind} \"{matches[0]['title']}\".")
         records.append(("library_reuse_guard", {"revision_id": matches[0]["revision_id"]}))
     modules = modules_in(prompt)
     if (blank and modules and re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
@@ -378,7 +384,7 @@ async def apply(state):
         base_spec, ops, derived = from_library(state, spec, state["ops"])
         result, tool_results = edit(base_spec, ops)
         if derived:
-            result.assumptions = [*result.assumptions, f"Derived from verified library revision {derived}."][-16:]
+            result.assumptions = [*result.assumptions, f"Derived from library revision {derived}."][-16:]
         original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
         if original and not result.graph.components:
             raise ValueError("The plan contains no buildable components. Add explicit solids or catalog parts.")
@@ -398,7 +404,8 @@ async def apply(state):
             hooks.progress(job.id, "GENERATING_ELECTRONICS")
         result = ProductSpec.model_validate(result.model_dump())
         permitted = job.payload.get("upload")
-        authorized = {p.source for p in spec.graph.components if p.source} | {permitted}
+        # Sources of an accessible library design were authorized by from_library's access check.
+        authorized = {p.source for p in [*spec.graph.components, *base_spec.graph.components] if p.source} | {permitted}
         if any(p.source and p.source not in authorized for p in result.graph.components):
             raise ValueError("Import CAD files through the authenticated project upload endpoint.")
     except ValueError as error:
@@ -426,6 +433,10 @@ def from_library(state, spec, ops):
         design = library_design(db, ops[0].revision_id, owner_of(state["job"].project_id))
     if design is None:
         raise ValueError("That library design is not available. Choose a revision from library_matches.")
+    from .reference import copy_sources
+    with Session() as db:
+        origin = db.get(Revision, ops[0].revision_id)
+    copy_sources(origin.project_id, state["job"].project_id, design)  # Imported parts need their files.
     derived = ProductSpec.model_validate(design)
     derived.engineering.verification_tests = []  # Tests are re-planned for the adapted design.
     return derived, ops[1:], ops[0].revision_id
