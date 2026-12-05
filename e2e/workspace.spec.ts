@@ -13,7 +13,7 @@ async function prompt(page:Page,instruction:string) {
   await page.getByLabel("Design mode").selectOption("local");
   await page.getByRole("textbox",{name:"Message Craftors"}).fill(instruction);
   await page.getByRole("button",{name:"Send message",exact:true}).click();
-  await expect(page.getByText(/CAD compiled and revision saved/).last()).toBeVisible();
+  await expect(page.getByText(/Revision saved\./).last()).toBeVisible();
 }
 
 test("A, D, E, F · Generate, edit, reject invalid input, restore and export",async({page})=>{

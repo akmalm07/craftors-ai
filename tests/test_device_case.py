@@ -441,3 +441,35 @@ def test_wall_minimum_can_target_one_case_dimension(tmp_path):
     spec.graph.components[0].case = case
     rows = results(compile_case(tmp_path / "b", ProductSpec.model_validate(spec.model_dump()), tests))
     assert rows["rugged-bumper"]["status"] == rows["rugged-wall"]["status"] == "PASS"
+
+
+def test_failed_repair_compiles_publish_the_last_verified_artifact(client, monkeypatch):
+    """A repair that never compiles must not delete or lose the verified candidate it falls back to."""
+    from craftors.engineering_types import EngineeringPlan
+    box = Operation(tool="create_primitive", component_id="block", name="Block",
+                    feature={"operation": "box", "dimensions": [40, 30, 10]})
+    impossible = VerificationTest(id="tiny", kind="extent_limit", title="Fits a 20 mm slot",
+                                  component_id="block", axis="x", maximum=20)
+
+    async def provider(context, *_args, planning=False, stage=None):
+        if planning:
+            return EngineeringPlan(summary="Block", intent="build", subsystems=["mechanical"]), "openai", "f", {}
+        if stage == "tests":
+            return VerificationPlan(summary="Slot", tests=[impossible]), "openai", "f", {}
+        if "failed_tests" in context or "error" in context:
+            # Every repair cuts empty space, which the CAD kernel rejects.
+            return Decision(message="Trim it.", operations=[box, Operation(
+                tool="apply_boolean_operation", component_id="block",
+                feature={"operation": "box", "combine": "difference", "dimensions": [5, 5, 5],
+                         "at": [500, 500, 500]})]), "openai", "f", {}
+        return Decision(message="Block.", operations=[box]), "openai", "f", {}
+
+    monkeypatch.setattr("craftors.agent.generate", provider)
+    client.post("/api/auth/guest")
+    project = client.post("/api/projects", json={"name": "Block"}).json()
+    path = f"/api/projects/{project['id']}"
+    job = complete(client, client.post(path + "/jobs", json={"prompt": "A 40 mm block", "mode": "provider"}))
+    revision = client.get(path + f"/revisions/{job['revision_id']}").json()
+    assert [part["id"] for part in revision["design"]["graph"]["components"]] == ["block"]
+    stl = client.get(f"{path}/revisions/{revision['id']}/assets/block/stl")
+    assert stl.status_code == 200 and trimesh.load(BytesIO(stl.content), file_type="stl").extents[0] > 39

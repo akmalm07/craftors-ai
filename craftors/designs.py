@@ -1,3 +1,4 @@
+import math
 import re
 
 from .catalog import CATALOG
@@ -17,15 +18,17 @@ EXAMPLES = {
     "organizer": ("Modular Desk Organizer", "An open printable tray with a hollowed body and two dividers."),
 }
 KEYWORDS = {
-    "stand": r"phone|smartphone|stand|tablet",
+    # Templates match only their own product. "Glue gun stand" or "cable organizer clip" are not these templates.
+    "stand": r"\b(?:phone|smartphone|tablet|ipad)s?\b(?:\s+\w+){0,3}\s+(?:stand|holder|dock)\b|^\s*(?:a\s+)?stand\s*$",
     "pi": r"raspberry|\bpi\b|single.board",
     "sensor": r"environment|sensor",
-    "organizer": r"organizer|organiser|tray|desk compartments",
+    "organizer": r"(?<!cable )(?<!wire )\b(?:desk\s+)?organi[sz]er\b(?!\s+clip)|\btray\b|desk compartments",
     "enclosure": r"enclosure|housing|case|box",
 }
 PARAMETERS = {
     "stand": [("width", "Width", 80, 45, 180), ("depth", "Depth", 71, 45, 150),
-              ("height", "Height", 95, 55, 175), ("wall", "Support thickness", 6, 3, 15)],
+              ("height", "Height", 95, 55, 175), ("wall", "Support thickness", 6, 3, 15),
+              ("angle", "Rest angle (degrees from horizontal)", 70, 45, 85)],
     "pi": [("width", "Width", 103, 94, 240), ("depth", "Depth", 74, 66, 200),
            ("height", "Height", 31, 23, 120), ("wall", "Wall thickness", 2.6, 1.2, 6)],
     "sensor": [("width", "Width", 116, 74, 240), ("depth", "Depth", 80, 53, 200),
@@ -191,6 +194,23 @@ def case_values(op, current):
     return CaseSpec.model_validate(merged)
 
 
+def fit_stand(product, explicit=()):
+    """Deepen the platform when a shallower rest angle would overhang it. Records the change as an assumption."""
+    from .geometry import stand_depth
+    values = {p.key: p for p in product.parameters}
+    if not all(key in values for key in ("angle", "depth", "height")):
+        return
+    need = stand_depth(values["height"].value, values["angle"].value)
+    if values["depth"].value >= need:
+        return
+    if need > values["depth"].maximum or "depth" in explicit:
+        raise ValueError(f"A {values['angle'].value:g}° rest at {values['height'].value:g} mm height needs a depth of "
+                         f"at least {need:.0f} mm. Reduce the height or use a steeper angle.")
+    values["depth"].value = float(math.ceil(need))
+    product.assumptions = [*product.assumptions, f"Depth increased to {values['depth'].value:g} mm so the "
+                           f"{values['angle'].value:g}° rest stays over the platform."][-16:]
+
+
 def edit(spec, operations):
     product = spec.model_copy(deep=True)
     results = []
@@ -276,10 +296,17 @@ def edit(spec, operations):
             if not op.parameters:
                 raise ValueError("Provide at least one dimension.")
             parameters = {p.key: p for p in product.parameters}
+            if "angle" in op.parameters and "angle" not in parameters and any(
+                    part.shape == "stand" for part in parts):
+                # Stands created before the rest angle existed gain the parameter when it is first set.
+                key, label, default, low, high = PARAMETERS["stand"][4]
+                product.parameters.append(Parameter(key=key, label=label, value=default, minimum=low, maximum=high))
+                parameters = {p.key: p for p in product.parameters}
             for key, value in op.parameters.items():
                 if key not in parameters:
                     raise ValueError(f"This design has no '{key}' parameter.")
                 parameters[key].value = value
+            fit_stand(product, explicit=set(op.parameters))
         elif tool == "assign_material":
             if not op.material or (op.component_id and not affected):
                 raise ValueError("Choose a valid material and component.")
@@ -416,6 +443,11 @@ def local_plan(spec, prompt):
             params[name] = current + float(relative[1])
         elif absolute:
             params[name] = float(absolute[1])
+    angle = re.search(r"(\d{2}(?:\.\d+)?)\s*(?:°|deg\b|degrees?\b)", query)
+    family_now = spec.family if spec.graph.components else next(
+        (op.family for op in operations if op.tool == "create_project_specification"), None)
+    if angle and family_now == "stand":
+        params["angle"] = min(85.0, max(45.0, float(angle[1])))
     if params:
         operations.append(Operation(tool="set_dimensions", parameters=params))
     if "vent" in query and (spec.graph.components or "enclosure" in query):
@@ -438,6 +470,12 @@ def local_plan(spec, prompt):
         for key, position in [("battery", (24, 0, 5)), ("sensor", (-23, 0, 5))]:
             if key in query:
                 operations.append(Operation(tool="place_hardware_component", catalog_id=key, position=position))
+    created = next((op.family for op in operations if op.tool == "create_project_specification"), None)
+    if created:
+        detail = f" with the rest at {params['angle']:g}° from horizontal" if "angle" in params else ""
+        return Decision(message=f"Built from the {EXAMPLES[created][0]} parametric template{detail}. "
+                                "Dimensions and material can be adjusted in chat or the properties panel.",
+                        operations=operations)
     message = ("Applied the supported design changes." if operations else
                "Local design commands support named templates, dimensions in mm, materials, enclosure vents, mounting holes, and battery or sensor placement. Use the builder controls for more detailed edits.")
     return Decision(message=message, operations=operations)

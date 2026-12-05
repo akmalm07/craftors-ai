@@ -25,3 +25,9 @@
 - **Imported as published:** reference designs in `craftors/reference_designs/` are the publisher's files, checksum-pinned and imported unchanged. They are meshes, so parametric edits (dimensions, features) do not apply to them, and they are marked "not verified" until our tests run against them.
 - **Coverage:** the library holds one reference earbud (the OpenEarable v1.3 enclosure, MIT). No openly licensed earbud charging case was found that can be downloaded without an account. The MIT-licensed Open-Earbuds case is on Onshape and needs a signed-in STEP export.
 - **Mesh quality:** two OpenEarable STLs are not closed as published, so volume, mass and cost estimates are missing for those parts.
+
+## Chat safety and reliability (2026-12-05)
+
+- **Prohibited requests:** firearms, firearm parts and conversion devices, and explosives are refused by a deterministic check before any AI call (`craftors/policy.py`), with the same rule in the AI prompts. It is keyword-based: review it before launch and extend it with any categories your terms of service exclude.
+- **Provider latency:** an AI design job typically takes 20-90 s. Rare degenerate provider streams are capped at 6,000 output tokens and retried once.
+- **Imported reference meshes:** reusing one keeps the publisher's geometry; meshes that are not closed are reported as needing revision.

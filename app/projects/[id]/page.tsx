@@ -209,6 +209,18 @@ export default function Workspace() {
     finally{setBusy(false);}
   }
   const apply=(...operations:Operation[])=>{void begin(operations);};
+  // A prompt handed over from the landing page or the new-project form starts building once, on an empty project.
+  const autostarted=useRef(false);
+  useEffect(()=>{
+    if(autostarted.current||loading||!data) return;
+    const query=new URLSearchParams(window.location.search);
+    const seed=query.get("prompt")?.trim();
+    if(query.get("start")!=="1"||!seed) return;
+    autostarted.current=true;
+    window.history.replaceState(null,"",window.location.pathname);
+    if(!data.revision&&!data.active_job) void begin([],seed);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[loading,data]);
   function attachPart(part:string) {
     setAttached(previous=>previous.includes(part)||previous.length>=12?previous:[...previous,part]);
     changeMode("AI");

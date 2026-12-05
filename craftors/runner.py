@@ -258,7 +258,9 @@ async def run_job(job_id):
         if state["outcome"] == "respond":
             finish(job_id, project.id, base_id, None, answer)
             return
-        artifact_id = state["artifact_id"]
+        artifact_id = state.get("artifact_id")
+        if not artifact_id:
+            raise ValueError("No design compiled successfully. Describe the part differently or start from a template.")
         result, manifest, report, ops = state["result"], state["manifest"], state["report"], state["ops"]
         directory = revision_dir(artifact_id)
         manifest["engineering_report"] = report
@@ -275,12 +277,11 @@ async def run_job(job_id):
         revision = Revision(id=uid(), project_id=project.id, parent_id=base_id, artifact_id=artifact_id,
                             instruction=instruction, design=result.model_dump(mode="json"), manifest=manifest,
                             provider=name, model=model, usage=usage, operations=[op.model_dump(mode="json") for op in ops])
-        confirmation = ("CAD compiled and revision saved. " if manifest.get("exports") else "Engineering revision saved. ")
-        if answer and name not in {"manual", "local"}:
-            answer = f"Design notes. See the validation report for verified results. {answer}"
+        # The design answer leads; the verified status and the save confirmation follow it.
+        confirmation = "Revision saved." if manifest.get("exports") else "Engineering revision saved."
         summary = verification_note(report)
         finish(job_id, project.id, base_id, revision,
-               f"{confirmation}{answer or ''} {summary}".strip() if req.prompt else None)
+               " ".join(part for part in (answer, summary, confirmation) if part).strip() if req.prompt else None)
         artifact_id = None
         artifacts = [key for key in artifacts if key != revision.artifact_id]
         await asyncio.to_thread(index_published, revision.id)
@@ -318,11 +319,24 @@ def recover_stale():
             event_for(job, "Worker timed out", "failed", job.error)
 
 
+def concurrency():
+    """Jobs one worker process runs at once. AI jobs mostly wait on providers and CAD runs in subprocesses."""
+    try:
+        return max(1, min(8, int(os.getenv("CRAFTORS_WORKER_CONCURRENCY", "3"))))
+    except ValueError:
+        return 3
+
+
 async def worker(stop=None):
+    """Runs job slots concurrently. Claims are atomic, so slots and worker processes never share a job."""
+    await asyncio.gather(*(slot(stop, index == 0) for index in range(concurrency())))
+
+
+async def slot(stop=None, maintenance=True):
     last_recovery = 0
     while stop is None or not stop.is_set():
         try:
-            if time.monotonic() - last_recovery > 60:
+            if maintenance and time.monotonic() - last_recovery > 60:
                 recover_stale()
                 reap_drafts()
                 last_recovery = time.monotonic()

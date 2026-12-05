@@ -15,7 +15,7 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-7"
+ENGINE = "cadquery-2.7.0-craftors-8"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5"}
@@ -179,16 +179,38 @@ def enclosure_part(spec, part, w, d, h, t):
     return base
 
 
+def stand_profile(d, h, t, angle=None):
+    """Rest and brace outlines in the YZ plane (mm). The rest's front face leans back at `angle` degrees from
+    the platform. Without an angle the legacy fixed profile is kept so older revisions compile unchanged."""
+    if angle is None:
+        rest = [(d*0.15, 2), (d*0.40, h), (d*0.40-t, h), (d*0.15-t, 2)]
+        rest = [(y - d*0.24, z) for y, z in rest]
+        return rest, [(-d*.10, t-1), (d*.36, t-1), (d*.14, h*.83)]
+    run = (h - 2) / math.tan(math.radians(angle))
+    bottom = -d*0.09
+    top = bottom + run
+    if top > d*0.5 - 2:
+        raise ValueError(f"A {angle:g}° rest needs a depth of at least {stand_depth(h, angle):.0f} mm.")
+    rest = [(bottom, 2), (top, h), (top - t, h), (bottom - t, 2)]
+    apex = bottom + 0.83*(top - bottom) - t/2
+    return rest, [(-d*.10, t-1), (min(d*0.5 - 2, max(d*.36, top)), t-1), (apex, 2 + 0.83*(h - 2))]
+
+
+def stand_depth(h, angle):
+    """Smallest platform depth that keeps a rest of this height and angle over the platform."""
+    return ((h - 2) / math.tan(math.radians(angle)) + 2) / 0.59
+
+
 def compile_solid(spec, part, upload_dir, on_feature=None):
     p = parameters(spec)
     w, d, h = (p.get("width", part.dimensions[0]), p.get("depth", part.dimensions[1]), p.get("height", part.dimensions[2]))
     t = p.get("wall", 3)
     if part.shape == "stand":
-        profile = [(d*0.15, 2), (d*0.40, h), (d*0.40-t, h), (d*0.15-t, 2)]
+        profile, brace = stand_profile(d, h, t, p.get("angle"))
         platform = rounded(w, d, t, 5)
-        rest = cq.Workplane("YZ").polyline(profile).close().extrude(w-8).translate((-(w-8)/2, -d*0.24, 0))
+        rest = cq.Workplane("YZ").polyline(profile).close().extrude(w-8).translate((-(w-8)/2, 0, 0))
         lip = rounded(w-8, t*1.3, min(h*0.16, 17), t*0.45).translate((0, -d*0.26, t-1))
-        braces = cq.Workplane("YZ").polyline([(-d*.10, t-1), (d*.36, t-1), (d*.14, h*.83)]).close().extrude(t)
+        braces = cq.Workplane("YZ").polyline(brace).close().extrude(t)
         body = platform.union(rest).union(lip)
         for x in (-w*.34, w*.34):
             body = body.union(braces.translate((x-t/2, 0, 0)))

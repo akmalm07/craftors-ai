@@ -10,6 +10,13 @@ import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 import Viewport from "@/components/viewport";
 import DesignLibrary from "@/components/library";
 
+/** A short project name from the user's first prompt, e.g. "Phone stand for my desk". */
+function nameFrom(prompt:string) {
+  const words=prompt.replace(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:make|design|build|create)(?:\s+me)?\s+/i,"")
+    .replace(/^(?:an?|the)\s+/i,"").replace(/[^\p{L}\p{N}\s-]/gu," ").trim().split(/\s+/).slice(0,6).join(" ");
+  return words?(words[0].toUpperCase()+words.slice(1)).slice(0,90):"Untitled prototype";
+}
+
 export default function Projects() {
   const router=useRouter();
   const {session, refreshSession}=useSession();
@@ -35,7 +42,7 @@ export default function Projects() {
   }
   useEffect(()=>{
     const existing=new URLSearchParams(window.location.search).get("prompt");
-    if(existing){setSeedPrompt(existing);setName("Untitled prototype");setForm(true);}
+    if(existing){setSeedPrompt(existing);setName(nameFrom(existing));setForm(true);}
     void refresh();
   },[]);
   const create=async (event:React.FormEvent)=>{
@@ -44,7 +51,7 @@ export default function Projects() {
     try{
       if(!session?.user) {await guest();await refreshSession();}
       const p=await api<Project>("/projects",json({name,description:""}));
-      router.push(`/projects/${p.id}${seedPrompt?`?prompt=${encodeURIComponent(seedPrompt)}`:""}`);
+      router.push(`/projects/${p.id}${seedPrompt.trim()?`?start=1&prompt=${encodeURIComponent(seedPrompt.trim())}`:""}`);
     }catch(e){setError((e as Error).message);}
     finally{setBusy(false);}
   };

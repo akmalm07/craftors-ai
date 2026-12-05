@@ -58,7 +58,8 @@ class Parameter(Model):
     @model_validator(mode="after")
     def check_range(self):
         if not self.minimum <= self.value <= self.maximum:
-            raise ValueError(f"{self.label} must be between {self.minimum:g} and {self.maximum:g} mm.")
+            unit = "°" if self.key == "angle" else " mm"
+            raise ValueError(f"{self.label} must be between {self.minimum:g}{unit} and {self.maximum:g}{unit}.")
         return self
 
 

@@ -19,6 +19,7 @@ from .drafts import draft_dir
 from .engineering_types import EngineeringPlan, EngineeringSpec
 from .knowledge import profiles, search
 from .memory import context_memory, requirements
+from .policy import refusal_for
 from .providers import web_research, web_search_enabled
 from .schema import CaseSpec, CaseUpdate, Decision, Operation, ProductSpec
 from .validation import validate
@@ -63,6 +64,7 @@ class State(TypedDict, total=False):
     report: dict | None
     builds: dict
     artifact_id: str | None
+    refused: bool
     compiles: int
     ai_repairs: int
     iterations: list
@@ -105,6 +107,10 @@ async def understand(state):
     if req.operations or not req.prompt:
         return out
     hooks.progress(job.id, "UNDERSTANDING")
+    if refusal := refusal_for(req.prompt):
+        # Prohibited items are declined before any provider call, template or library lookup.
+        return {**out, "name": "policy", "answer": refusal, "refused": True,
+                "decision": Decision(message=refusal, operations=[]), "ops": []}
     if req.mode == "local":
         decision = local_plan(state["spec"], req.prompt)
         device_id, note = resolve_device(req.prompt)
@@ -179,6 +185,8 @@ def retrieve(state):
 
 
 async def research(state):
+    if state.get("refused"):
+        return {}
     if not provider_mode(state):
         if state["req"].mode == "local" and re.search(REUSE_WORDS, (state["req"].prompt or "").casefold()):
             matches = retrieve(state)
@@ -258,7 +266,7 @@ def case_operation(state, ops=None):
 
 
 async def design(state):
-    if state["req"].operations or not state["req"].prompt:
+    if state["req"].operations or not state["req"].prompt or state.get("refused"):
         return {}
     if not provider_mode(state):
         return {}
@@ -267,6 +275,14 @@ async def design(state):
     saved = job.payload.get("checkpoint", {})
     usage, name, model = state["usage"], state["name"], state["model"]
     reference = agent.pico_reference(plan, req.prompt, state["snapshot"])
+    if plan and plan.intent == "clarify" and not saved.get("decision") and not state.get("device_id") and \
+            not local_plan(state["spec"], req.prompt).operations:
+        # The plan found no buildable request. Ask instead of inventing a product.
+        questions = " ".join(plan.questions[:3]) or ("What would you like to make? For example, a phone stand, "
+                                                     "an electronics enclosure or a desk organizer.")
+        decision = Decision(message=questions[:1600], operations=[])
+        agent.checkpoint(job.id, decision=decision.model_dump(mode="json"), usage=usage)
+        return {"decision": decision, "ops": [], "answer": decision.message}
     if saved.get("decision"):
         decision = Decision.model_validate(saved["decision"])
     elif reference:
@@ -329,6 +345,16 @@ def guard_tools(state, decision, blank):
         kind = "verified library design" if matches[0].get("verified") else "open-source reference design"
         notes.append(f"Started from the {kind} \"{matches[0]['title']}\".")
         records.append(("library_reuse_guard", {"revision_id": matches[0]["revision_id"]}))
+    template = local_plan(state["spec"], prompt) if blank else None
+    angled = template and any(op.tool == "set_dimensions" and "angle" in (op.parameters or {})
+                              for op in template.operations)
+    if angled and "create_project_specification" not in tools and "use_library_design" not in tools:
+        # A stand with a stated viewing angle uses the template, whose rest angle is a checked parameter.
+        ops = list(template.operations)
+        tools = {op.tool for op in ops}
+        notes.append("Built the stand from the parametric template so the requested rest angle is exact.")
+        records.append(("stand_angle_guard", {"angle": next(op.parameters["angle"] for op in ops
+                                                            if op.tool == "set_dimensions")}))
     modules = modules_in(prompt)
     if (blank and modules and re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
             "create_electronics_enclosure", "use_library_design", "create_device_case",
@@ -345,7 +371,10 @@ def guard_tools(state, decision, blank):
         records.append(("service_environment_guard", environment.model_dump(exclude_none=True)))
     if not records:
         return decision, []
-    message = " ".join([decision.message, *notes])[:1600]
+    # When the AI only asked a question, the reply describes the design the guard built instead.
+    lead = decision.message if decision.operations else (template.message if template and template.operations
+                                                         else "Built a first draft with default values.")
+    message = " ".join([lead, *notes])[:1600]
     return decision.model_copy(update={"operations": ops[:12], "message": message}), records
 
 
@@ -356,6 +385,8 @@ def triage(state):
     original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
     if blocked or (not original and not state["ops"] and not req.profile_id and not (decision and decision.engineering)):
         return "respond"
+    if not state["ops"] and not req.profile_id and decision is not None and not decision.engineering             and decision.message:
+        return "respond"  # The AI asked a question instead of proposing a design.
     return "apply"
 
 
@@ -492,9 +523,11 @@ async def plan_tests(state):
 
 async def compile_step(state):
     job, req, hooks, result = state["job"], state["req"], state["hooks"], state["result"]
-    if state.get("artifact_id"):
-        shutil.rmtree(hooks.revision_dir(state["artifact_id"]), ignore_errors=True)
-        shutil.rmtree(draft_dir(state["artifact_id"]), ignore_errors=True)
+    previous = state.get("artifact_id")
+    if previous and previous != (state.get("good") or {}).get("artifact_id"):
+        # The last verified candidate's artifacts are kept so a failed repair can fall back to them.
+        shutil.rmtree(hooks.revision_dir(previous), ignore_errors=True)
+        shutil.rmtree(draft_dir(previous), ignore_errors=True)
     artifact_id = uid()
     preview = bool(req.prompt and not req.operations and result.graph.components and not state.get("pending_approval"))
     agent.checkpoint(job.id, draft_token=artifact_id if preview else None)
@@ -524,8 +557,12 @@ async def verify(state):
     records.append({"tool": "run_verification_tests", "result": {
         key: report["verification"][key] for key in ("tests", "passed", "failed", "unverified", "ai_generated")}})
     agent.checkpoint(job.id, report=report, usage=state["usage"], tool_records=records)
+    earlier = (state.get("good") or {}).get("artifact_id")
+    if earlier and earlier != state["artifact_id"]:
+        shutil.rmtree(hooks.revision_dir(earlier), ignore_errors=True)
+        shutil.rmtree(draft_dir(earlier), ignore_errors=True)
     good = {"ops": state["ops"], "result": result, "manifest": manifest, "report": report,
-            "answer": state.get("answer"), "decision": state.get("decision")}
+            "answer": state.get("answer"), "decision": state.get("decision"), "artifact_id": state["artifact_id"]}
     return {"report": report, "builds": builds, "iterations": report["verification"]["iterations"],
             "tool_records": records, "tool_results": [], "good": good}
 
@@ -567,12 +604,14 @@ async def repair(state):
     error = state.get("error")
     report = state.get("report") if not error else None
     failures = failing(report) if report else []
+    restored = {}
     if error and (not provider_mode(state) or not state.get("plan") or state["compiles"] >= MAX_COMPILES
                   or state["ai_repairs"] >= MAX_AI_REPAIRS):
         state = restore_good(state, error)
+        restored = {key: state.get(key) for key in GOOD_KEYS}
         error, failures = None, failing(state["report"])
     if not error and not failures:
-        return {}
+        return restored
     hooks.progress(job.id, "Repairing design", message=(error or "; ".join(
         f"{row.get('rule_id') or row['code']}: {row['message']}" for row in failures))[:240])
     ops, answer, usage = list(state["ops"]), state.get("answer"), state["usage"]
@@ -604,17 +643,18 @@ async def repair(state):
         fallback = local_plan(state["spec"], state["req"].prompt)
         if fallback.operations and can_repair(state):
             new_ops = fallback.operations
-            answer = (f"The AI's custom geometry did not compile ({error[:120]}). Built the closest verified "
-                      f"template instead. {fallback.message}")
+            answer = ("My custom geometry for this did not form a valid solid, so I started from the closest "
+                      f"proven template instead. {fallback.message}")
     if new_ops is None and error:
         # The AI could not produce a valid plan. Continue from the last compiled candidate instead of failing.
         state = restore_good(state, error)
+        restored = {key: state.get(key) for key in GOOD_KEYS}
         ops, answer = list(state["ops"]), state.get("answer")
     if new_ops is None:
         locked = bool(re.search(MATERIAL_WORDS, (state["req"].prompt or "").casefold()))
         fixed = repair_operations(state["result"], state["manifest"].get("verification", []), lock_material=locked)
         if not fixed:
-            return {"usage": usage, "outcome": "exhausted"}
+            return {**restored, "usage": usage, "outcome": "exhausted"}
         repairs, notes, replaced = fixed
         candidate = [op for op in ops if op.tool not in replaced or op.tool == "set_dimensions"] + repairs
         try:
@@ -623,7 +663,7 @@ async def repair(state):
         except ValueError:
             unchanged = True
         if unchanged or len(candidate) > 12:
-            return {"usage": usage, "outcome": "exhausted"}
+            return {**restored, "usage": usage, "outcome": "exhausted"}
         new_ops = candidate
         base = (answer or "").split(" Verification repair:")[0]
         notes = list(dict.fromkeys([*state.get("repair_notes", []), *notes]))
@@ -635,6 +675,10 @@ async def repair(state):
     return {"ops": decision.operations, "decision": decision, "answer": decision.message, "usage": usage,
             "ai_repairs": state["ai_repairs"] + used_ai, "repair_notes": state.get("repair_notes", []),
             "error": None}
+
+
+# Fields of the last verified candidate. A repair that gives up publishes these instead of the failed attempt.
+GOOD_KEYS = ("ops", "result", "manifest", "report", "answer", "decision", "artifact_id", "error")
 
 
 def restore_good(state, error):

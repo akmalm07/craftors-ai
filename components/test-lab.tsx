@@ -151,7 +151,8 @@ function StressScene({project,revision,bounds,result,running}:SceneProps) {
       <mesh position={[bounds.center.x,bounds.center.y,30]} rotation-x={Math.PI/2}><cylinderGeometry args={[3,3,30,16]}/>
         <meshStandardMaterial color="#6d7a81" metalness={.6}/></mesh>
     </group>
-    <Html position={[bounds.center.x,bounds.center.y,bounds.max.z+60]} center className="lab-label">
+    {/* Beside the part rather than above the press, so the camera framing never clips it. */}
+    <Html position={[bounds.max.x+Math.max(20,bounds.size.x*0.35),bounds.center.y,bounds.max.z]} center className="lab-label">
       {Number(result?.load_n ?? 50).toFixed(0)} N · {Number(result?.stress_mpa ?? 0).toFixed(1)} MPa</Html>
   </>;
 }
