@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, KeyRound, Settings2, UserRound } from "lucide-react";
-import { api, defaults, guest, json, type Account, type Preferences } from "@/lib/api";
+import { api, defaults, guest, json, type Account, type AccountInfo, type Preferences } from "@/lib/api";
+import { AccountPlan } from "@/components/account-plan";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 
 export default function Settings() {
@@ -15,7 +16,23 @@ export default function Settings() {
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
+  const [flow,setFlow]=useState<"form"|"forgot"|"reset">("form");
+  const [token,setToken]=useState("");
+  const [google,setGoogle]=useState(false);
   useEffect(()=>{if(session)setPreferences({...defaults,provider:session.default_provider,...session.user?.settings});},[session]);
+  useEffect(()=>{
+    // Links from emails and redirects from Google or checkout land here.
+    const query=new URLSearchParams(window.location.search);
+    if(query.get("mode")==="register")setMode("register");
+    if(query.get("reset")){setToken(query.get("reset")||"");setFlow("reset");}
+    if(query.get("verify"))void api("/auth/email/verify",json({token:query.get("verify")}))
+      .then(()=>setNotice("Email verified.")).catch(e=>setError((e as Error).message));
+    if(query.get("auth")==="google_failed")setError("Google sign-in did not complete. Try again.");
+    if(query.get("billing")==="success")setNotice("Thanks! Your plan will update as soon as the payment is confirmed.");
+    if(query.get("billing")==="cancelled")setNotice("Checkout was cancelled. Your plan has not changed.");
+    if([...query.keys()].length)window.history.replaceState(null,"","/settings");
+    api<AccountInfo>("/account").then(info=>setGoogle(info.integrations.google)).catch(()=>{});
+  },[]);
   async function run(action:()=>Promise<unknown>,success:string){
     setBusy(true);setNotice("");setError("");
     try{await action();await refreshSession();setNotice(success);setPassword("");}
@@ -35,15 +52,28 @@ export default function Settings() {
         <><p>{session?.user?"This browser has a guest workspace. Create an account to keep these projects when you sign in elsewhere.":"Sign in to a saved workspace or start a guest workspace."}</p>
           <div className="segmented"><button aria-pressed={mode==="login"} onClick={()=>setMode("login")}>Sign in</button>
             <button aria-pressed={mode==="register"} onClick={()=>setMode("register")}>Create account</button></div>
-          <form className="settings-form" onSubmit={e=>{e.preventDefault();void run(()=>api<Account>(`/auth/${mode}`,json({email,password})),
+          {google&&<a className="button" href="/api/auth/google/start">Continue with Google</a>}
+          {flow==="forgot"&&<form className="settings-form" onSubmit={e=>{e.preventDefault();void run(()=>api("/auth/password/forgot",json({email})),
+            "If that email has an account, a reset link is on its way.");}}>
+            <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
+            <button className="button primary" disabled={busy}>Send reset link</button>
+            <button type="button" className="text-button" onClick={()=>setFlow("form")}>Back to sign in</button></form>}
+          {flow==="reset"&&<form className="settings-form" onSubmit={e=>{e.preventDefault();void run(async()=>{
+            await api<Account>("/auth/password/reset",json({token,password}));setFlow("form");},"Password updated. You are signed in.");}}>
+            <label>New password<input type="password" value={password} minLength={10} maxLength={128} onChange={e=>setPassword(e.target.value)}
+              autoComplete="new-password" required/></label>
+            <button className="button primary" disabled={busy}>Set new password</button></form>}
+          {flow==="form"&&<form className="settings-form" onSubmit={e=>{e.preventDefault();void run(()=>api<Account>(`/auth/${mode}`,json({email,password})),
             mode==="register"?"Account created.":"Signed in.");}}>
             <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
             <label>Password<input type="password" value={password} minLength={10} maxLength={128} onChange={e=>setPassword(e.target.value)}
               autoComplete={mode==="register"?"new-password":"current-password"} required/></label>
             <button className="button primary" disabled={busy}>{mode==="login"?"Sign in":"Create account"}</button>
             {!session?.user&&<button type="button" className="button" disabled={busy||!session} onClick={()=>void run(guest,"Guest workspace started.")}>Continue as guest</button>}
-          </form></>}
+            {mode==="login"&&<button type="button" className="text-button" onClick={()=>setFlow("forgot")}>Forgot password?</button>}
+          </form>}</>}
       </section>
+      {session?.user&&<AccountPlan key={session.user.id+(session.user.plan||"")} onNotice={setNotice} onError={setError}/>}
       <form onSubmit={e=>{e.preventDefault();void run(async()=>{if(!session?.user)await guest();
         await api("/settings",json({...preferences,model:preferences.model?.trim()||null},"PATCH"));},"Preferences saved.");}}>
         <section className="settings-section"><h2><KeyRound size={20}/> AI provider</h2>

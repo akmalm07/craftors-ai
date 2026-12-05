@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Box, CircuitBoard, Copy, FolderOpen, Layers3, Plus, Search, Settings2, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
-import { api, guest, json, type Detail, type Project } from "@/lib/api";
+import { ApiError, api, guest, json, type Detail, type LimitDetail, type Project } from "@/lib/api";
+import { LimitDialog } from "@/components/plans";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 import Viewport from "@/components/viewport";
 import DesignLibrary from "@/components/library";
@@ -24,6 +25,8 @@ export default function Projects() {
   const [feature,setFeature]=useState<Detail|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
+  const [limit,setLimit]=useState<LimitDetail|null>(null);
+  const report=(e:unknown)=>{if(e instanceof ApiError&&e.limit)setLimit(e.limit);else setError((e as Error).message);};
   const [form,setForm]=useState(false);
   const [name,setName]=useState("");
   const [seedPrompt,setSeedPrompt]=useState("");
@@ -52,7 +55,10 @@ export default function Projects() {
       if(!session?.user) {await guest();await refreshSession();}
       const p=await api<Project>("/projects",json({name,description:""}));
       router.push(`/projects/${p.id}${seedPrompt.trim()?`?start=1&prompt=${encodeURIComponent(seedPrompt.trim())}`:""}`);
-    }catch(e){setError((e as Error).message);}
+    }catch(e){
+      if(e instanceof ApiError&&e.limit)setLimit(e.limit);
+      else setError((e as Error).message);
+    }
     finally{setBusy(false);}
   };
   async function duplicate(id:string) {
@@ -60,7 +66,7 @@ export default function Projects() {
     try{if(!session?.user){await guest();await refreshSession();}
       const p=await api<Project>(`/projects/${id}/duplicate`,{method:"POST"});
       router.push(`/projects/${p.id}`);
-    }catch(e){setError((e as Error).message);}
+    }catch(e){report(e);}
     finally{setBusy(false);}
   }
   async function deleteProject(id:string){
@@ -79,6 +85,7 @@ export default function Projects() {
       <div className="page-heading"><div><h1>Projects</h1><p>Open an existing design or start building a physical prototype.</p></div>
         <button className="button primary" disabled={loading} onClick={()=>{setForm(true);setName("");}}><Plus size={17}/> New project</button></div>
       {error&&<ErrorNote error={error} onClose={()=>setError("")}/>}
+      {limit&&<LimitDialog limit={limit} onClose={()=>setLimit(null)}/>}
       {form&&<motion.form initial={{opacity:0,y:-5}} animate={{opacity:1,y:0}} onSubmit={create} className="new-project">
         <label>Project name<input autoFocus value={name} onChange={e=>setName(e.target.value)} maxLength={100}
           placeholder="e.g. Desk-mounted sensor" required/></label>
@@ -104,7 +111,7 @@ export default function Projects() {
               <Link className="icon-button" aria-label={`Open ${p.name}`} href={`/projects/${p.id}`}><ArrowRight size={17}/></Link></div>}
           </article>)}</div>}
         </section>}
-        <DesignLibrary session={session} refreshSession={refreshSession} onError={setError}/>
+        <DesignLibrary session={session} refreshSession={refreshSession} onError={setError} onLimit={setLimit}/>
         {filter!=="Your projects"&&<section id="examples" className="project-section"><h2>Example projects <span>{examples.length}</span></h2>
           {feature?.revision&&examples.some(p=>p.id===feature.id)&&<div className="dashboard-feature">
             <div><CircuitBoard size={23}/><h3>{feature.name}</h3><p>{feature.description}</p>

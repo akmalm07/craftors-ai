@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BadgeCheck, Library, Search } from "lucide-react";
-import { api, guest, json, type LibraryHit, type Project, type Session } from "@/lib/api";
+import { ApiError, api, guest, json, type LibraryHit, type LimitDetail, type Project, type Session } from "@/lib/api";
 
 /** Search published designs and start a new project from a verified one. */
-export default function DesignLibrary({session,refreshSession,onError}:{session:Session|null;
-  refreshSession:()=>Promise<Session|null>;onError:(message:string)=>void}) {
+export default function DesignLibrary({session,refreshSession,onError,onLimit}:{session:Session|null;
+  refreshSession:()=>Promise<Session|null>;onError:(message:string)=>void;onLimit?:(limit:LimitDetail)=>void}) {
   const router=useRouter();
   const [query,setQuery]=useState("");
   const [hits,setHits]=useState<LibraryHit[]|null>(null);
@@ -27,7 +27,7 @@ export default function DesignLibrary({session,refreshSession,onError}:{session:
       const project=await api<Project>("/projects",json({name:`${hit.title}`.slice(0,90)+" variant",description:""}));
       await api(`/projects/${project.id}/jobs`,json({operations:[{tool:"use_library_design",revision_id:hit.revision_id}]}));
       router.push(`/projects/${project.id}`);
-    } catch(e){onError((e as Error).message);}
+    } catch(e){if(e instanceof ApiError&&e.limit&&onLimit)onLimit(e.limit);else onError((e as Error).message);}
     finally{setBusy(false);}
   }
   return <section className="project-section" aria-labelledby="library-heading">

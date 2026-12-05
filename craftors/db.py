@@ -45,6 +45,16 @@ class User(Identity, Base):
     email: Mapped[str | None] = mapped_column(String(254), unique=True)
     password: Mapped[str | None] = mapped_column(String(260))
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Account and billing. A user without an email is a guest; plan applies to signed-up accounts.
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    phone: Mapped[str | None] = mapped_column(String(20))
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    plan: Mapped[str] = mapped_column(String(24), default="free")
+    plan_status: Mapped[str] = mapped_column(String(24), default="active")
+    plan_renews_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class Login(Base):
@@ -171,3 +181,51 @@ class ProductionRelease(Identity, Base):
 
 Index("ix_jobs_claim", Job.status, Job.created_at)
 
+
+class UsageEvent(Identity, Base):
+    """AI tokens charged to a user. Accounts are metered per UTC day; guests over their lifetime."""
+    __tablename__ = "usage_events"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(32))
+    job_id: Mapped[str | None] = mapped_column(String(32))
+    day: Mapped[str] = mapped_column(String(10))
+    kind: Mapped[str] = mapped_column(String(16), default="build")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+
+Index("ix_usage_events_user_day", UsageEvent.user_id, UsageEvent.day)
+
+
+class BillingEvent(Base):
+    """Processed payment-provider webhook events, so retried deliveries apply once."""
+    __tablename__ = "billing_events"
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    kind: Mapped[str] = mapped_column(String(80))
+
+
+class PrototypeShipment(Identity, Base):
+    """A plan-included prototype print shipped to the customer. Fulfilment is handled by operations staff."""
+    __tablename__ = "prototype_shipments"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("revisions.id", ondelete="CASCADE"))
+    month: Mapped[str] = mapped_column(String(7))
+    status: Mapped[str] = mapped_column(String(24), default="requested")
+    address: Mapped[dict] = mapped_column(JSON)
+    tracking: Mapped[str | None] = mapped_column(String(120))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class OneTimeCode(Identity, Base):
+    """Hashed single-use codes for email verification, password reset and phone verification."""
+    __tablename__ = "one_time_codes"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(24))
+    code_hash: Mapped[str] = mapped_column(String(64), index=True)
+    target: Mapped[str | None] = mapped_column(String(254))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)

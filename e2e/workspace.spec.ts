@@ -287,7 +287,21 @@ test("Library · find a verified design and start a variant from it",async({page
   const results=page.getByTestId("library-results");
   await expect(results).toContainText("iPhone 17 Pro case");
   await expect(results).toContainText("Verified");
+  // A guest has one project. Starting a second asks for a free account, which keeps the first project.
   await results.getByRole("button",{name:/Start from iPhone 17 Pro case/}).first().click();
+  const limit=page.getByRole("dialog");
+  await expect(limit).toContainText("Create an account to keep building");
+  await limit.getByRole("link",{name:/Create a free account/}).click();
+  await page.getByLabel("Email",{exact:true}).fill(`library-${Date.now()}@example.test`);
+  await page.getByLabel("Password",{exact:true}).fill("acceptance-password");
+  await page.getByRole("button",{name:"Create account",exact:true}).last().click();
+  await expect(page.getByRole("heading",{name:"Plan and usage"})).toBeVisible();
+  await expect(page.getByRole("meter",{name:"AI token budget used"}).first()).toBeVisible();
+  await page.goto("/projects");
+  await expect(page.getByText("Library source case").first()).toBeVisible();
+  await page.getByLabel("Search the design library").fill("iphone 17 pro case");
+  await page.getByRole("button",{name:"Search library",exact:true}).click();
+  await page.getByTestId("library-results").getByRole("button",{name:/Start from iPhone 17 Pro case/}).first().click();
   await expect(page.getByRole("button",{name:/iPhone 17 Pro case/}).first()).toBeVisible({timeout:60000});
   await expect(page.getByTestId("verification-summary")).toContainText(/Verification tests: (\d+) of \1 passed/);
 });

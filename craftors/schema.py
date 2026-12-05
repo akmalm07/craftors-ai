@@ -311,6 +311,10 @@ class Decision(Model):
     engineering: EngineeringSpec | None = None
 
 
+FINISH_PROMPT = ("Finish this product to a minimum working, production-ready state: make every failing verification "
+                 "test pass and resolve blocking findings. Do not add features or change the design intent.")
+
+
 class JobRequest(Model):
     prompt: str = Field(default="", max_length=3000)
     mode: Literal["provider", "local"] = "provider"
@@ -320,9 +324,14 @@ class JobRequest(Model):
     profile_id: Key | None = None
     context_parts: list[Key] = Field(default_factory=list, max_length=12)
     verify: bool = False
+    finish: bool = Field(default=False, description="Only repair the current design until its tests pass.")
 
     @model_validator(mode="after")
     def check_input(self):
+        if self.finish:
+            if self.operations or self.verify or self.context_parts or self.mode != "provider":
+                raise ValueError("Finishing repairs the current design on its own.")
+            self.prompt = FINISH_PROMPT
         if self.verify and (self.prompt.strip() or self.operations or self.profile_id or self.context_parts):
             raise ValueError("Verify the current revision as a separate operation.")
         if not self.verify and not self.prompt.strip() and not self.operations and not self.profile_id:

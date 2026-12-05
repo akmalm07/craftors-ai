@@ -67,10 +67,12 @@ async def protect(request, call_next):
         host = request.headers.get("host", "")
         if origin and urlsplit(origin).netloc not in {host, expected}:
             return JSONResponse({"detail": "Request origin does not match Craftors."}, 403)
-        if request.url.path.startswith("/api/auth/") or request.url.path.endswith(("/jobs", "/import")) or "/print/" in request.url.path:
+        if (request.url.path.startswith(("/api/auth/", "/api/account/phone", "/api/billing/checkout"))
+                or request.url.path.endswith(("/jobs", "/import", "/shipments")) or "/print/" in request.url.path):
             tag = request.client.host if request.client else "unknown"
             cookie = request.cookies.get(COOKIE, "")
-            group = "auth" if "/auth/" in request.url.path else "print" if "/print/" in request.url.path else "work"
+            group = ("auth" if request.url.path.startswith(("/api/auth/", "/api/account/phone", "/api/billing/checkout"))
+                     else "print" if "/print/" in request.url.path else "work")
             key = (group, tag if group == "auth" or not cookie else hashlib.sha256(cookie.encode()).hexdigest())
             tick = time.monotonic()
             if len(rate_buckets) >= 4096:
@@ -127,7 +129,9 @@ def establish(response, db, user):
 
 
 def account(user):
-    return {"id": user.id, "email": user.email, "settings": user.settings}
+    from .plans import plan_for
+    return {"id": user.id, "email": user.email, "settings": user.settings, "plan": plan_for(user).key,
+            "email_verified": bool(user.email_verified)}
 
 
 class Credentials(Model):
@@ -266,12 +270,22 @@ def list_projects(request: Request, db: Db):
     return [project_data(p) for p in db.scalars(select(Project).where(filters).order_by(Project.updated_at.desc()))]
 
 
+def check_project_limit(db, user):
+    from .plans import plan_for
+    plan = plan_for(user)
+    count = len(db.scalars(select(Project.id).where(Project.owner_id == user.id).limit(plan.projects + 1)).all())
+    if count >= plan.projects:
+        if not user.email:
+            raise HTTPException(402, detail={"code": "guest_project_limit", "message": (
+                "Without an account you can build one project. Create a free account to start more."),
+                "options": ["create_account"]})
+        raise HTTPException(409, f"Your {plan.name} plan allows {plan.projects} projects. Delete one or upgrade.")
+
+
 @app.post("/api/projects", status_code=201)
 def new_project(data: NewProject, request: Request, db: Db):
     user = current(request, db)
-    count = db.scalars(select(Project.id).where(Project.owner_id == user.id).limit(50)).all()
-    if len(count) >= 50:
-        raise HTTPException(409, "Delete a project before creating another. The limit is 50.")
+    check_project_limit(db, user)
     p = Project(id=uid(), owner_id=user.id, name=data.name, description=data.description)
     db.add(p)
     db.commit()
@@ -345,9 +359,7 @@ def remove_project(key: str, request: Request, db: Db):
 def duplicate(key: str, request: Request, db: Db):
     user = current(request, db)
     p = project_for(db, request, key)
-    count = db.scalars(select(Project.id).where(Project.owner_id == user.id).limit(50)).all()
-    if len(count) >= 50:
-        raise HTTPException(409, "Delete a project before creating another. The limit is 50.")
+    check_project_limit(db, user)
     copy = Project(id=uid(), owner_id=user.id, name=f"{p.name[:92]} copy", description=p.description)
     db.add(copy)
     if p.head_id:
@@ -384,7 +396,7 @@ def duplicate(key: str, request: Request, db: Db):
     return project_data(copy)
 
 
-def enqueue(db, p, job_request, upload=None, resumed=None):
+def enqueue(db, p, job_request, upload=None, resumed=None, token_limit=None):
     if job_request.base_revision is not None and job_request.base_revision != p.head_id:
         raise HTTPException(409, "This revision changed. Refresh and retry.")
     active = db.scalar(select(Job.id).where(Job.project_id == p.id, Job.status.in_(ACTIVE)).limit(1))
@@ -393,15 +405,21 @@ def enqueue(db, p, job_request, upload=None, resumed=None):
     job = Job(id=uid(), project_id=p.id, payload={"head": p.head_id,
               "request": job_request.model_dump(mode="json"), "upload": upload},
               events=[], status="queued", stage="Waiting for worker")
+    if token_limit is not None:
+        job.payload["token_limit"] = token_limit
     if resumed:
         job.payload["message_id"] = resumed.get("message_id")
+        # Tokens already charged before the pause carry over so the resumed job is not charged twice.
+        job.payload["billed"] = resumed.get("billed")
+        job.payload["token_limit"] = resumed.get("token_limit")
         job.payload["checkpoint"] = {key: value for key, value in resumed.get("checkpoint", {}).items()
                                      if key not in {"report", "approval", "approved_digest", "draft_token"}}
     event_for(job, "Waiting for worker")
     db.add(job)
     if job_request.prompt and not resumed:
         message_id = uid()
-        db.add(Message(id=message_id, project_id=p.id, role="user", content=job_request.prompt.strip()))
+        content = "Finish my product to a minimum working state." if job_request.finish else job_request.prompt.strip()
+        db.add(Message(id=message_id, project_id=p.id, role="user", content=content))
         job.payload["message_id"] = message_id
     db.commit()
     return job_data(job)
@@ -459,12 +477,36 @@ def queue_job(key: str, payload: JobRequest, request: Request, db: Db):
     p = project_for(db, request, key, True, True)
     if payload.verify and not p.head_id:
         raise HTTPException(409, "Build a revision before running verification.")
+    if payload.finish and not p.head_id:
+        raise HTTPException(409, "Build a design before finishing it.")
+    limit = token_gate(db, p, payload)
     if payload.context_parts:
         revision = db.get(Revision, p.head_id) if p.head_id else None
         parts = ProductSpec.model_validate(revision.design).graph.components if revision else []
         if set(payload.context_parts) - {part.id for part in parts}:
             raise HTTPException(422, "One or more attached parts are absent from the current revision.")
-    return enqueue(db, p, payload)
+    return enqueue(db, p, payload, token_limit=limit)
+
+
+def uses_ai(payload):
+    return bool(payload.prompt.strip() and payload.mode == "provider" and not payload.operations and not payload.verify)
+
+
+def token_gate(db, p, payload):
+    """Refuse AI work the plan no longer covers. Returns the job's token limit, or None for jobs without AI."""
+    from .plans import budget, exhausted_options
+    if not uses_ai(payload):
+        return None
+    user = db.get(User, p.owner_id)
+    state = budget(db, user)
+    if state["phase"] == "build" and not payload.finish:
+        return state["build_left"]
+    if state["phase"] in {"build", "finish"} and payload.finish:
+        return state["build_left"] + state["finish_left"]
+    message = ("You have used this plan's AI design budget." if state["phase"] == "exhausted" else
+               "You have used this plan's AI build budget. The remaining reserve can finish your current product.")
+    raise HTTPException(402, detail={"code": "budget_exhausted", "message": message,
+                                     "options": exhausted_options(state, user), "budget": state})
 
 
 @app.post("/api/projects/{key}/import", status_code=202)
@@ -1004,3 +1046,9 @@ def supplier_package(release_id: str, supplier_id: str, request: Request, db: Db
         raise
     return FileResponse(target, media_type="application/zip", filename=target.name,
                         headers={"Cache-Control": "private, no-store"}, background=BackgroundTask(work.cleanup))
+
+
+# Accounts, plans, billing and plan entitlements live in their own module.
+from .accounts import router as accounts_router  # noqa: E402
+
+app.include_router(accounts_router)

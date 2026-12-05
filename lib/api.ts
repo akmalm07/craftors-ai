@@ -58,7 +58,21 @@ export type Job = {id:string;status:"queued"|"running"|"awaiting_approval"|"comp
   revision_id:string|null;events:{stage:string;status:string;message:string|null;at:string}[];report?:EngineeringReport|null;approval?:Approval|null;
   draft?:Draft|null;plan_summary?:string|null};
 export type Operation = {tool:string;[key:string]:unknown};
-export type Account = {id:string;email:string|null;settings:Partial<Preferences>};
+export type Account = {id:string;email:string|null;settings:Partial<Preferences>;plan?:string;email_verified?:boolean};
+export type Budget = {plan:string;plan_name:string;phase:"build"|"finish"|"exhausted";used:number;allowance:number;
+  finish_reserve:number;build_left:number;finish_left:number;daily:boolean;resets_at:string|null;projects:number;
+  prototypes_per_month:number;prototypes_left:number};
+export type PlanInfo = {key:string;name:string;price_usd_month:number;tokens:number;finish_tokens:number;projects:number;
+  prototypes_per_month:number;daily:boolean;purchasable:boolean};
+export type AccountState = Account & {email_verified:boolean;google:boolean;phone:string|null;phone_verified:boolean;
+  plan:string;plan_status:string;plan_renews_at:string|null;billing_portal:boolean;budget:Budget};
+export type AccountInfo = {account:AccountState|null;plans:PlanInfo[];integrations:{billing:boolean;google:boolean;sms:boolean}};
+export type LimitOption = "finish"|"wait"|"upgrade"|"create_account";
+export type LimitDetail = {code:string;message:string;options:LimitOption[];budget?:Budget};
+/** An API error that keeps the structured detail of plan and budget limits (HTTP 402). */
+export class ApiError extends Error {
+  constructor(message:string, public status:number, public limit:LimitDetail|null=null){super(message);}
+}
 export type Preferences = {provider:string;model:string|null;units:"mm"|"in";appearance:"graphite"|"high-contrast"};
 export type Session = {user:Account|null;providers:{name:string;model:string;configured:boolean}[];default_provider:string};
 export type PrintSettings = {orientation:Vector;bed:Vector;layer:number;infill:number;nozzle:number;wall:number;material:string};
@@ -68,8 +82,10 @@ export async function api<T>(path:string, init?:RequestInit):Promise<T> {
   if (!response.ok) {
     const json = await response.json().catch(()=>null);
     const detail = json?.detail;
-    throw new Error(typeof detail==="string" ? detail : Array.isArray(detail)
-      ? detail.map((error:{msg:string})=>error.msg).join(" · ") : `Request failed (${response.status})`);
+    if (detail && typeof detail==="object" && !Array.isArray(detail) && typeof detail.code==="string")
+      throw new ApiError(detail.message, response.status, detail as LimitDetail);
+    throw new ApiError(typeof detail==="string" ? detail : Array.isArray(detail)
+      ? detail.map((error:{msg:string})=>error.msg).join(" · ") : `Request failed (${response.status})`, response.status);
   }
   return response.json() as Promise<T>;
 }
@@ -84,4 +100,5 @@ export const guest=()=>api<Account>("/auth/guest",{method:"POST"});
 export const materials=["PLA","PETG","ABS","TPU","PA12","Resin","Stainless Steel","Aluminum"] as const;
 export const defaults:Preferences={provider:"openai",model:null,units:"mm",appearance:"graphite"};
 export const terminal=(status:Job["status"])=>status==="completed" || status==="failed" || status==="cancelled";
-
+export const tokens=(value:number)=>value>=1_000_000?`${(value/1_000_000).toFixed(value%1_000_000?1:0)}M`:
+  value>=1000?`${Math.round(value/1000)}k`:String(value);

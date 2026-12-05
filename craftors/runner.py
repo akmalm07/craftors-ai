@@ -304,9 +304,22 @@ async def run_job(job_id):
         except Exception:
             LOG.exception("Could not record failure for job %s", job_id)
     finally:
+        meter(job_id)
         for key in {*artifacts, *([artifact_id] if artifact_id else [])}:
             shutil.rmtree(revision_dir(key), ignore_errors=True)
             shutil.rmtree(draft_dir(key), ignore_errors=True)
+
+
+def meter(job_id):
+    """Charge the project owner for the AI tokens this job used, whatever its outcome."""
+    from .plans import charge
+    try:
+        with Session.begin() as db:
+            job = db.get(Job, job_id, with_for_update=True)
+            if job:
+                charge(db, job)
+    except Exception:
+        LOG.exception("Could not record token usage for job %s", job_id)
 
 
 def recover_stale():

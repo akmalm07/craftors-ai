@@ -8,7 +8,7 @@ import { Factory, FlaskConical, ArrowLeft, ArrowRight, ArrowUp, Box, Check, Chev
   LoaderCircle, Maximize, Move, PanelBottomClose, PanelLeftClose, PanelRightClose, Printer, Redo2, RotateCcw, Ruler,
   Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
-import { api, asset, docs, guest, json, terminal, type Detail, type Draft, type Job, type MotionPose, type Operation,
+import { ApiError, api, asset, docs, guest, json, terminal, type AccountInfo, type Budget, type LimitDetail, type Detail, type Draft, type Job, type MotionPose, type Operation,
   type PreviewPart, type Project, type Revision, type Vector } from "@/lib/api";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 import { Properties } from "@/components/properties";
@@ -19,6 +19,8 @@ import { BuilderCatalog } from "@/components/builder-catalog";
 import { MotionWorkspace } from "@/components/motion-study";
 import Viewport from "@/components/viewport";
 import { Production } from "@/components/production";
+import { LimitDialog, UsageMeter } from "@/components/plans";
+import { PrototypeShipping } from "@/components/prototype-shipping";
 import dynamic from "next/dynamic";
 const TestLab=dynamic(()=>import("@/components/test-lab").then(module=>module.TestLab),{ssr:false});
 
@@ -57,6 +59,12 @@ export default function Workspace() {
   const [layout,setLayout]=useState({left:true,right:true,bottom:true});
   const [bottom,setBottom]=useState<"Validation"|"Motion"|"Activity"|"Production">("Validation");
   const [job,setJob]=useState<Job|null>(null);
+  const [budget,setBudget]=useState<Budget|null>(null);
+  const [limit,setLimit]=useState<LimitDetail|null>(null);
+  const loadBudget=useCallback(()=>{
+    api<AccountInfo>("/account").then(info=>setBudget(info.account?.budget||null)).catch(()=>{});
+  },[]);
+  useEffect(()=>{loadBudget();},[loadBudget]);
   const [playback,setPlayback]=useState<DraftPlayback|null>(null);
   const [readyDraft,setReadyDraft]=useState("");
   const [selected,setSelected]=useState<string|null>(null);
@@ -156,6 +164,7 @@ export default function Workspace() {
       if(next.status==="completed"&&next.revision_id){setRedo([]);setCompareId(null);}
       void refresh().then(()=>{
         if(alive)setJob(current=>current?.id===next.id&&!terminal(current.status)?next:current);
+        loadBudget();
       });
     };
     const timer=window.setInterval(()=>{
@@ -166,7 +175,7 @@ export default function Workspace() {
     stream.onmessage=e=>{lastStream=performance.now();try{update(JSON.parse(e.data));}catch{}};
     stream.onerror=()=>{stream.close();lastStream=0;};
     return ()=>{alive=false;stream.close();window.clearInterval(timer);};
-  },[jobId,watching,refresh]);
+  },[jobId,watching,refresh,loadBudget]);
   useEffect(()=>{
     if(!playback)return;
     const remaining=playback.draft.frames.length-playback.shown;
@@ -205,8 +214,23 @@ export default function Workspace() {
       setCompareId(null);
       setJob(result);
       if(overridePrompt){setPrompt("");setAttached([]);await refresh();}
-    }catch(e){setError((e as Error).message);}
+    }catch(e){
+      if(e instanceof ApiError&&e.limit){setLimit(e.limit);loadBudget();}
+      else setError((e as Error).message);
+    }
     finally{setBusy(false);}
+  }
+  /** Spend the finishing reserve on making the current design pass its tests. */
+  async function finishProduct(){
+    if(disabled||!revision)return;
+    setError("");setBusy(true);
+    try{
+      setJob(await api<Job>(`/projects/${id}/jobs`,json({finish:true,base_revision:revision.id})));
+      await refresh();
+    }catch(e){
+      if(e instanceof ApiError&&e.limit)setLimit(e.limit);
+      else setError((e as Error).message);
+    }finally{setBusy(false);}
   }
   const apply=(...operations:Operation[])=>{void begin(operations);};
   // A prompt handed over from the landing page or the new-project form starts building once, on an empty project.
@@ -490,7 +514,9 @@ export default function Workspace() {
                 } : undefined}/>:bottom==="Motion"?
                 <MotionWorkspace key={`${revision?.id??"empty"}:${selected??""}`} part={selectedPart} parts={parts}
                   studies={studies} disabled={disabled} onPose={setMotionPose} apply={apply}/>:bottom==="Production"?
-                <Production project={id} revision={revision} disabled={disabled||!!data.example}/>:
+                <><Production project={id} revision={revision} disabled={disabled||!!data.example}/>
+                  {revision&&!data.example&&<PrototypeShipping project={id} revisionId={revision.id} budget={budget}
+                    disabled={disabled} onLimit={setLimit} onShipped={loadBudget}/>}</>:
                 job?.events.map((event,index)=><div key={index}><span className="event-time">{new Date(event.at).toLocaleTimeString()}</span><span>{event.stage}{event.message&&` · ${event.message}`}</span></div>)||<p>New engineering jobs appear here.</p>}
             </div>}
           </div>
@@ -522,6 +548,8 @@ export default function Workspace() {
                   <strong><LoaderCircle size={14} className="spin"/> {frame?frame.action:stage}</strong>
                   {(frame||job?.plan_summary)&&<p>{frame?.part.name||job?.plan_summary}</p>}</div>}
               </div>
+              {budget&&mode==="provider"&&<UsageMeter budget={budget} compact/>}
+              {limit&&<LimitDialog limit={limit} onFinish={revision?()=>void finishProduct():undefined} onClose={()=>setLimit(null)}/>}
               <form className="chat-compose" onSubmit={e=>{e.preventDefault();
                 if(mode==="local"&&/^(?:show (?:the )?)?exploded view[.!]?$/i.test(prompt.trim())&&parts.length){setFlags(old=>({...old,exploded:true}));setPrompt("");return;}
                 if(prompt.trim())void begin([],prompt.trim());}}>

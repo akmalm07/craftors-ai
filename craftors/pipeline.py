@@ -88,6 +88,17 @@ def provider_mode(state):
     return bool(req.prompt and not req.operations and req.mode == "provider")
 
 
+def tokens_used(state):
+    usage = state.get("usage") or {}
+    return int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0)
+
+
+def within_budget(state):
+    """True while the job may make another AI call. Deterministic repairs continue past the limit."""
+    limit = state["job"].payload.get("token_limit")
+    return limit is None or tokens_used(state) < limit
+
+
 def is_case_request(state):
     plan = state.get("plan")
     text = " ".join(filter(None, [state["req"].prompt, plan.summary if plan else ""]))
@@ -131,6 +142,11 @@ async def understand(state):
                "selected_profile": req.profile_id or snapshot.get("engineering", {}).get("profile_id"),
                "findings": (base.manifest.get("engineering_report") if base else None)
                or (base.manifest.get("checks", []) if base else [])}
+    if req.finish:
+        context["finish_only"] = True
+        context["failing_tests"] = [{k: row.get(k) for k in ("id", "kind", "status", "message", "actual", "expected")}
+                                    for row in (base.manifest.get("verification", []) if base else [])
+                                    if row.get("status") in {"FAIL", "UNKNOWN"}][:16]
     usage, name, model = dict(saved.get("usage", {})), saved.get("provider"), saved.get("model")
     settings = state["settings"]
     if saved.get("plan"):
@@ -185,8 +201,8 @@ def retrieve(state):
 
 
 async def research(state):
-    if state.get("refused"):
-        return {}
+    if state.get("refused") or state["req"].finish:
+        return {}  # Finishing repairs the existing design and needs no new research.
     if not provider_mode(state):
         if state["req"].mode == "local" and re.search(REUSE_WORDS, (state["req"].prompt or "").casefold()):
             matches = retrieve(state)
@@ -383,9 +399,12 @@ def triage(state):
     req, plan, decision, spec = state["req"], state.get("plan"), state.get("decision"), state["spec"]
     blocked = any(row["status"] == "FAIL" for row in state["requested"])
     original = plan and plan.intent == "build" and not spec.graph.components and "mechanical" in plan.subsystems
+    if req.finish and not blocked:
+        return "apply"  # Finishing always re-verifies and repairs the current design, even with no AI edits.
     if blocked or (not original and not state["ops"] and not req.profile_id and not (decision and decision.engineering)):
         return "respond"
-    if not state["ops"] and not req.profile_id and decision is not None and not decision.engineering             and decision.message:
+    if (not state["ops"] and not req.profile_id and decision is not None and not decision.engineering
+            and decision.message):
         return "respond"  # The AI asked a question instead of proposing a design.
     return "apply"
 
@@ -442,7 +461,8 @@ async def apply(state):
     except ValueError as error:
         return {"error": hooks.describe(error)}
     pending = None
-    if provider_mode(state):
+    # Finishing was explicitly requested and only repairs the design, so it needs no second consent.
+    if provider_mode(state) and not req.finish:
         proposal = proposal_for(spec, result)
         if proposal and proposal["id"] != job.payload.get("checkpoint", {}).get("approved_digest"):
             # The candidate is verified and repaired first. Consent is requested for the final candidate.
@@ -490,7 +510,8 @@ async def plan_tests(state):
         if saved is not None:
             from .engineering_types import VerificationTest
             ai_tests = [VerificationTest.model_validate(row) for row in saved]
-        elif provider_mode(state) and mechanical:
+        elif provider_mode(state) and mechanical and within_budget(state) and not state["req"].finish:
+            # Finishing keeps the existing tests: the goal is to pass them, not to add new ones.
             context = {"prompt": state["req"].prompt, "requirements": state["context"].get("memory", {}).get("requirements", []),
                        "engineering_plan": state["plan"].model_dump(mode="json") if state.get("plan") else None,
                        "design": {"components": [{k: v for k, v in part.model_dump(mode="json").items()
@@ -617,7 +638,7 @@ async def repair(state):
     ops, answer, usage = list(state["ops"]), state.get("answer"), state["usage"]
     new_ops, used_ai = None, False
     geometry_never_compiled = bool(error) and not state.get("good") and not state["spec"].graph.components
-    if provider_mode(state) and state["ai_repairs"] < MAX_AI_REPAIRS and not (
+    if provider_mode(state) and state["ai_repairs"] < MAX_AI_REPAIRS and within_budget(state) and not (
             geometry_never_compiled and state["ai_repairs"] >= 1):
         used_ai = True
         context = {**state["context"], "failed_plan": [op.model_dump(mode="json") for op in ops],
