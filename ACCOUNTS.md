@@ -78,3 +78,16 @@ by staff.
 - An admin screen to manage shipments and adjust users' plans (do it in the database or Stripe for now).
 - Proration and plan-change rules beyond what the Stripe customer portal provides.
 - Two-factor sign-in. Phone verification is in place and can be extended to a second factor.
+
+## Legal pages and account deletion
+
+- `/terms` and `/privacy` are drafted from what the code actually does (data stored, cookies, providers, retention).
+  Set `NEXT_PUBLIC_LEGAL_ENTITY`, `NEXT_PUBLIC_LEGAL_EMAIL`, `NEXT_PUBLIC_LEGAL_ADDRESS` and
+  `NEXT_PUBLIC_LEGAL_JURISDICTION` before building the web app; unset values render as bracketed placeholders.
+  Have counsel review both before launch, and update them when you add a provider, tracker or data field.
+- Sign-up and plan checkout show consent lines linking both pages. The landing page, projects list and settings link them.
+- `DELETE /api/account` with `{"confirm": "DELETE"}` erases the user, projects, revisions, uploads, drafts, cache,
+  usage records and shipments. It refuses while a paid subscription is active or a build is running.
+  Deleting a project now also removes its files from disk.
+- The privacy policy says unreachable guest workspaces may be removed after 90 days and logs and backups rotate within 30 days.
+  Configure the backup rotation to match; guest cleanup is not automated yet.

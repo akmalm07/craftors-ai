@@ -293,3 +293,37 @@ def test_google_sign_in_is_unavailable_until_configured(client, monkeypatch):
     assert "state=" in start.headers["location"] and "craftors_oauth_state" in start.headers.get("set-cookie", "")
     bad = client.get("/api/auth/google/callback?code=abc&state=forged", follow_redirects=False)
     assert bad.status_code == 303 and "google_failed" in bad.headers["location"]
+
+
+def test_delete_account_erases_projects_and_files_and_waits_for_cancellation(client):
+    from craftors.runner import cache_dir, project_uploads
+    email = register(client)
+    user_id = user_of(client)
+    project = client.post("/api/projects", json={"name": "Erase me"}).json()["id"]
+    for folder in (project_uploads(project), cache_dir() / project):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "part.stl").write_bytes(b"solid x\nendsolid x\n")
+    erase = lambda body: client.request("DELETE", "/api/account", json=body)
+    assert erase({"confirm": "yes"}).status_code == 422
+    with Session.begin() as db:
+        user = db.get(User, user_id)
+        user.plan, user.plan_status, user.stripe_subscription_id = "pro", "active", "sub_test"
+    assert erase({"confirm": "DELETE"}).status_code == 409
+    with Session.begin() as db:
+        db.get(User, user_id).plan_status = "canceled"
+    assert erase({"confirm": "DELETE"}).status_code == 200
+    with Session() as db:
+        assert db.get(User, user_id) is None and db.get(Project, project) is None
+    assert not project_uploads(project).exists() and not (cache_dir() / project).exists()
+    assert client.get("/api/auth/session").json()["user"] is None
+    assert client.post("/api/auth/login", json={"email": email, "password": "correct-horse-9"}).status_code == 401
+
+
+def test_deleting_a_project_removes_its_files(client):
+    from craftors.runner import project_uploads
+    register(client)
+    project = client.post("/api/projects", json={"name": "Files"}).json()["id"]
+    project_uploads(project).mkdir(parents=True, exist_ok=True)
+    (project_uploads(project) / "a.stl").write_bytes(b"solid a\nendsolid a\n")
+    assert client.delete(f"/api/projects/{project}").status_code == 200
+    assert not project_uploads(project).exists()

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, KeyRound, Settings2, UserRound } from "lucide-react";
+import { ArrowLeft, Check, KeyRound, Settings2, Trash2, UserRound } from "lucide-react";
 import { api, defaults, guest, json, type Account, type AccountInfo, type Preferences } from "@/lib/api";
 import { AccountPlan } from "@/components/account-plan";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
+import { LegalLinks } from "@/components/legal";
 
 export default function Settings() {
   const {session,sessionError,refreshSession}=useSession();
@@ -19,6 +20,7 @@ export default function Settings() {
   const [flow,setFlow]=useState<"form"|"forgot"|"reset">("form");
   const [token,setToken]=useState("");
   const [google,setGoogle]=useState(false);
+  const [erase,setErase]=useState("");
   useEffect(()=>{if(session)setPreferences({...defaults,provider:session.default_provider,...session.user?.settings});},[session]);
   useEffect(()=>{
     // Links from emails and redirects from Google or checkout land here.
@@ -69,6 +71,8 @@ export default function Settings() {
             <label>Password<input type="password" value={password} minLength={10} maxLength={128} onChange={e=>setPassword(e.target.value)}
               autoComplete={mode==="register"?"new-password":"current-password"} required/></label>
             <button className="button primary" disabled={busy}>{mode==="login"?"Sign in":"Create account"}</button>
+            {mode==="register"&&<p className="legal-consent">By creating an account you agree to the <Link href="/terms">Terms of Service</Link> and
+              acknowledge the <Link href="/privacy">Privacy Policy</Link>.</p>}
             {!session?.user&&<button type="button" className="button" disabled={busy||!session} onClick={()=>void run(guest,"Guest workspace started.")}>Continue as guest</button>}
             {mode==="login"&&<button type="button" className="text-button" onClick={()=>setFlow("forgot")}>Forgot password?</button>}
           </form>}</>}
@@ -95,6 +99,15 @@ export default function Settings() {
             <button className="button primary" disabled={busy}>Save preferences</button></div>
         </section>
       </form>
+      {session?.user&&<section className="settings-section danger-zone"><h2><Trash2 size={20}/> Delete {session.user.email?"account":"guest workspace"}</h2>
+        <p>Permanently deletes {session.user.email?"your account and ":""}every project, revision, upload and generated file. This cannot be undone.
+          Cancel any paid subscription first. Download designs you want to keep before deleting.</p>
+        <form className="settings-form" onSubmit={e=>{e.preventDefault();void run(async()=>{
+          await api("/account",json({confirm:"DELETE"},"DELETE"));setErase("");},"Deleted. Your data has been erased.");}}>
+          <label>Type DELETE to confirm<input value={erase} onChange={e=>setErase(e.target.value)} autoComplete="off"/></label>
+          <button className="button danger" disabled={busy||erase!=="DELETE"}>Delete permanently</button></form>
+      </section>}
+      <LegalLinks/>
     </main>
   </div>;
 }

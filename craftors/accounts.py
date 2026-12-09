@@ -2,6 +2,7 @@
 
 Endpoints:
   GET  /api/account                      account, plan and AI budget
+  DELETE /api/account                    delete the account or guest workspace and every project and file it owns
   GET  /api/plans                        plan catalog for pricing screens
   POST /api/auth/email/verify/request    send an email verification link
   POST /api/auth/email/verify            confirm an email with its token
@@ -37,9 +38,10 @@ from pydantic import Field, StringConstraints
 from sqlalchemy import select
 from typing import Annotated, Literal
 
-from .api import Db, account, current, establish, password_hash, project_for, revision_for
-from .db import BillingEvent, OneTimeCode, PrototypeShipment, Revision, User, now
+from .api import COOKIE, Db, account, current, establish, password_hash, project_files, project_for, remove_files, revision_for
+from .db import BillingEvent, Job, OneTimeCode, Project, PrototypeShipment, Revision, User, now
 from .notify import send_email, send_sms, sms_configured
+from .runner import ACTIVE
 from .plans import PAID, budget, catalog, plan_for, plans
 from .schema import Model
 
@@ -104,6 +106,30 @@ def get_account(request: Request, db: Db):
     return {"account": account_state(db, user) if user else None, "plans": catalog(),
             "integrations": {"billing": billing_configured(), "google": google_configured(),
                              "sms": sms_configured()}}
+
+
+class DeleteAccount(Model):
+    confirm: Literal["DELETE"]
+
+
+@router.delete("/api/account")
+def delete_account(data: DeleteAccount, request: Request, response: Response, db: Db):
+    """Erase the user, their projects, revisions, uploads, usage and shipments. Promised by the privacy policy."""
+    user = current(request, db)
+    if user.plan in PAID and user.plan_status in {"active", "trialing", "past_due"} and user.stripe_subscription_id:
+        raise HTTPException(409, "Cancel your subscription in the billing portal first, then delete the account.")
+    projects = db.scalars(select(Project).where(Project.owner_id == user.id)).all()
+    ids = [p.id for p in projects]
+    if ids and db.scalar(select(Job.id).where(Job.project_id.in_(ids), Job.status.in_(ACTIVE)).limit(1)):
+        raise HTTPException(409, "A build is still running. Cancel it or wait for it to finish, then delete the account.")
+    folders = [folder for p in projects for folder in project_files(db, p)]
+    for p in projects:
+        db.delete(p)
+    db.delete(user)
+    db.commit()
+    remove_files(folders)
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
 
 
 @router.get("/api/plans")

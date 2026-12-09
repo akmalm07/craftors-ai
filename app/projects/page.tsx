@@ -7,6 +7,7 @@ import { ArrowRight, Box, CircuitBoard, Copy, FolderOpen, Layers3, Plus, Search,
 import { motion } from "motion/react";
 import { ApiError, api, guest, json, type Detail, type LimitDetail, type Project } from "@/lib/api";
 import { LimitDialog } from "@/components/plans";
+import { LegalLinks } from "@/components/legal";
 import { Brand, ErrorNote, Loading, useSession } from "@/components/ui";
 import Viewport from "@/components/viewport";
 import DesignLibrary from "@/components/library";
@@ -126,6 +127,7 @@ export default function Projects() {
           </article>)}</div>
         </section>}
       </>}
+      <LegalLinks/>
     </main>
   </div>;
 }

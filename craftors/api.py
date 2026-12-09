@@ -347,11 +347,25 @@ def rename_project(key: str, data: NewProject, request: Request, db: Db):
     return project_data(p)
 
 
+def project_files(db, project):
+    """Every on-disk folder that belongs to a project: revisions (with production documents), drafts, cache, uploads."""
+    artifacts = db.scalars(select(Revision.artifact_id).where(Revision.project_id == project.id)).all()
+    folders = [revision_dir(a) for a in artifacts if a] + [draft_dir(a) for a in artifacts if a]
+    return folders + [cache_dir() / project.id, project_uploads(project.id)]
+
+
+def remove_files(folders):
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 @app.delete("/api/projects/{key}")
 def remove_project(key: str, request: Request, db: Db):
     p = project_for(db, request, key, True, True)
+    folders = project_files(db, p)
     db.delete(p)
     db.commit()
+    remove_files(folders)
     return {"ok": True}
 
 

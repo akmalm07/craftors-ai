@@ -8,6 +8,7 @@ import { ArrowDown, ArrowDownRight, ArrowRight, Box, Boxes, Braces, ChevronRight
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { api, type Detail, type Project } from "@/lib/api";
 import { Brand } from "@/components/ui";
+import { LegalLinks } from "@/components/legal";
 import Viewport from "@/components/viewport";
 
 const examples = [
@@ -180,7 +181,7 @@ export default function Landing() {
           </div>
         </section>
       </main>
-      <footer className="site-footer"><Brand/><Link href="/projects">Workspace <ArrowRight size={15}/></Link></footer>
+      <footer className="site-footer"><Brand/><LegalLinks className="site-footer-links"/><Link href="/projects">Workspace <ArrowRight size={15}/></Link></footer>
     </div>
   </MotionConfig>;
 }

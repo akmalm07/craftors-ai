@@ -37,7 +37,7 @@ export function UsageMeter({budget,compact=false}:{budget:Budget;compact?:boolea
 /** The three paid plans, with the current one marked. */
 export function PlanCards({plans,current,busy,onChoose}:{plans:PlanInfo[];current?:string;busy?:boolean;
   onChoose:(plan:PlanInfo)=>void}) {
-  return <div className="plan-cards">{plans.filter(plan=>plan.purchasable).map(plan=>
+  return <><div className="plan-cards">{plans.filter(plan=>plan.purchasable).map(plan=>
     <article key={plan.key} className={`plan-card${plan.key===current?" current":""}${plan.key==="pro"?" featured":""}`}>
       <header><strong>{plan.name}</strong><span><b>${plan.price_usd_month}</b>/month</span></header>
       <ul>
@@ -48,7 +48,9 @@ export function PlanCards({plans,current,busy,onChoose}:{plans:PlanInfo[];curren
       </ul>
       <button className={`button${plan.key==="pro"?" primary":""}`} disabled={busy||plan.key===current}
         onClick={()=>onChoose(plan)}>{plan.key===current?"Current plan":`Choose ${plan.name}`}</button>
-    </article>)}</div>;
+    </article>)}</div>
+    <p className="legal-consent">Plans renew monthly until cancelled, and you can cancel any time in Settings. By subscribing you agree to
+      the <Link href="/terms">Terms of Service</Link> and acknowledge the <Link href="/privacy">Privacy Policy</Link>.</p></>;
 }
 
 export async function startCheckout(plan:string) {
