@@ -182,18 +182,22 @@ test("AI presents successive CAD frames in the viewport",async({page})=>{
   expect(meshes.size).toBeGreaterThanOrEqual(2);
 });
 
-test("Landing and mobile · render CAD, toggle assembly, and enter a project",async({page})=>{
+test("Landing and mobile · autoplaying build video, examples in 3D, and enter a project",async({page})=>{
   await page.goto("/");
   await expect(page.getByRole("heading",{level:1})).toHaveText(/Think it\.\s*Then build it\./);
-  await expect(page.getByRole("button",{name:"Exploded",exact:true})).toBeEnabled();
-  await expect(page.locator(".hero-scene canvas")).toBeVisible();
-  await page.waitForTimeout(900);
+  const video=page.locator("video.hero-video");
+  await expect(video).toBeVisible();
+  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.muted&&v.loop&&!v.paused&&v.readyState>=2)).toBe(true);
+  for(const file of ["/media/build-reel.mp4","/media/build-reel.webm","/media/build-reel-poster.jpg"])
+    expect((await page.request.get(file)).ok()).toBe(true);
+  await page.getByRole("button",{name:"Pause animation"}).click();
+  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
+  await page.getByRole("button",{name:"Play animation"}).click();
   await page.screenshot({path:"output/playwright/landing-desktop.png"});
-  await page.getByRole("button",{name:"Exploded",exact:true}).click();
-  await page.getByRole("region",{name:/Interactive CAD model/}).first().press("ArrowRight");
-  await expect(page.getByRole("button",{name:"Assembled",exact:true})).toBeVisible();
+  await page.locator("#examples").scrollIntoViewIfNeeded();
+  await expect(page.locator(".example-art canvas")).toBeVisible();
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole("button",{name:"Assembled",exact:true}).click();
+  await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForTimeout(600);
   await page.screenshot({path:"output/playwright/landing-mobile.png"});
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth",390);

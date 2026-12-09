@@ -46,6 +46,18 @@ npm run dev -- --port 3000
 
 On macOS and Linux, use `python3.12 -m venv .venv`, executables under `.venv/bin`, and export the same variables. Use separate worker and API processes for deployments. The API Swagger UI and OpenAPI schema are served through the frontend at [API docs](http://localhost:3000/api/docs) and [OpenAPI JSON](http://localhost:3000/api/openapi.json).
 
+## Landing video
+
+The looping hero video (`public/media/build-reel.mp4`, `.webm` and poster) is recorded from the scripted build
+animation at `/reel` (`components/build-reel.tsx`). Every frame is a pure function of time, so the recording is
+deterministic. With the web app, API and seeded examples running, regenerate it after changing the examples or the
+animation:
+
+```powershell
+$env:FFMPEG = "ffmpeg"   # path to ffmpeg.exe if it is not on PATH
+node scripts/record-build-reel.mjs
+```
+
 ## Deployment
 
 Deploy the web, API, worker, and migration containers as separate processes from the two Dockerfiles. Run migrations and seed before admitting traffic. Route browser requests through the same HTTPS origin as Next.js, set `CRAFTORS_PUBLIC_ORIGIN` to that origin, and set `CRAFTORS_ENV=production` for secure session cookies. Next.js must be built with the intended internal API destination if it differs from Compose. Share the artifact volume between the API and worker and back it up with PostgreSQL. The API, PostgreSQL, and worker should remain internal. See [ARCHITECTURE.md](ARCHITECTURE.md) and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for public deployment constraints.

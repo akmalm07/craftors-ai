@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownRight, ArrowRight, Box, Boxes, Braces, ChevronRight, CircuitBoard, Command, Crosshair,
-  Layers3, MousePointer2, Printer, ScanLine, Sparkles } from "lucide-react";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { ArrowDown, ArrowDownRight, ArrowRight, Box, Boxes, ChevronRight, CircuitBoard, Command, Crosshair,
+  Layers3, Printer, Sparkles } from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
 import { api, type Detail, type Project } from "@/lib/api";
 import { Brand } from "@/components/ui";
 import { LegalLinks } from "@/components/legal";
 import Viewport from "@/components/viewport";
+import HeroReel from "@/components/hero-reel";
 
 const examples = [
   {key:"sensor", label:"Environmental sensor", suffix:"Electronics assembly", Icon:CircuitBoard},
@@ -26,8 +27,6 @@ export default function Landing() {
   const [preview,setPreview]=useState<Detail|null>(null);
   const [previewError,setPreviewError]=useState("");
   const [active,setActive]=useState("sensor");
-  const [exploded,setExploded]=useState(true);
-  const [step,setStep]=useState("Assembly");
   const [prompt,setPrompt]=useState("");
   const [error,setError]=useState(false);
   const exampleStage=useRef<HTMLDivElement>(null);
@@ -61,13 +60,7 @@ export default function Landing() {
   },[active,projects]);
   const example=projects.find(p=>p.example===active);
   const shown=active==="sensor"?hero:preview?.id===example?.id?preview:null;
-  const featured=hero?.revision;
   const productId=hero?.id;
-  const useStep=(next:string)=>{
-    setStep(next);
-    if(next==="Specification"||next==="Solid model") setExploded(false);
-    if(next==="Assembly") setExploded(true);
-  };
   return <MotionConfig reducedMotion="user">
     <div className="landing">
       <header className="site-header">
@@ -100,39 +93,13 @@ export default function Landing() {
               </div>
             </motion.div>
             <div className="hero-preview">
-              <div className="preview-frame">
+              <div className="preview-frame reel-frame">
                 <div className="preview-corner corner-tl"/><div className="preview-corner corner-tr"/>
                 <div className="preview-corner corner-bl"/><div className="preview-corner corner-br"/>
-                <div className="preview-top">
-                  <div className="preview-title"><div className="preview-led"/><span>ENVIRONMENTAL SENSOR</span></div>
-                  <span className="preview-axis">CAD / ISO</span>
-                </div>
-                <div className="hero-scene">
-                  {featured&&productId?<Viewport project={productId} revision={featured} hero exploded={exploded} grid={true} wire={step==="Solid model"}/>: 
-                    <div className="hero-scene-state">{error?"Examples will appear once the engineering service is ready.":"Loading the CAD assembly…"}</div>}
-                </div>
-                {featured&&<AnimatePresence mode="wait">
-                  <motion.div className="hero-readout" key={step} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}
-                    exit={{opacity:0,y:4}} transition={{duration:.17}}>
-                    {step==="Specification"?<><Braces size={14}/><span>{featured.design.parameters.slice(0,3).map(p=>p.value).join(" × ")} mm</span></>:
-                      step==="Solid model"?<><ScanLine size={14}/><span>{featured.manifest.engine.split("-").slice(0,2).join(" ").replace("cadquery","CadQuery")}</span></>:
-                      <><Layers3 size={14}/><span>{featured.manifest.components.length} assembly components</span></>}
-                  </motion.div>
-                </AnimatePresence>}
-                <div className="preview-bottom">
-                  <span><MousePointer2 size={13}/> Drag or use arrow keys</span>
-                  <button onClick={()=>{setStep("Assembly");setExploded(!exploded);}} aria-pressed={exploded} disabled={!featured}>
-                    <Layers3 size={15}/> {exploded?"Exploded":"Assembled"}
-                  </button>
-                </div>
+                <HeroReel/>
               </div>
-              <div className="preview-modes" aria-label="Prototype views">
-                {["Specification","Solid model","Assembly"].map((state,index)=>{
-                  const Icon=[Braces,Box,Layers3][index];
-                  return <button key={state} aria-pressed={step===state} onClick={()=>useStep(state)} disabled={!featured}>
-                    <Icon size={14}/>{state}</button>;
-                })}
-              </div>
+              <p className="reel-caption">Four products built from one sentence each: an environmental sensor, a phone stand,
+                a Raspberry Pi case and a desk organizer.</p>
             </div>
           </div>
         </section>
