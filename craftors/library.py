@@ -120,7 +120,8 @@ def blueprint_keywords(design):
     words = []
     blueprint = design.get("blueprint") or {}
     if blueprint.get("key") in FAMILIES:
-        words.append(FAMILIES[blueprint["key"]][1])
+        from .blueprints import SYNONYMS
+        words += [FAMILIES[blueprint["key"]][1], *SYNONYMS.get(blueprint["key"], [])]
     for use in design.get("module_uses", []):
         entry = modules().get(use.get("module_id"))
         if entry:

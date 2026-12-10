@@ -418,15 +418,30 @@ def edit(spec, operations):
     return ProductSpec.model_validate(product.model_dump()), results
 
 
-MODULE_WORDS_LOCAL = (r"\b(?:battery (?:door|cover|compartment)|snap[- ]?(?:fit|hook)|insert boss|screw boss|"
-                      r"standoffs?|vents?|grille|cable gland|gland|magnet|keyhole|light pipe|button cap|"
-                      r"usb-?c? (?:port|opening|cutout)|(?:port|opening|cutout) for|fan (?:mount|guard)|nut trap|"
-                      r"strain relief|zip[- ]tie anchor|rubber feet|feet)\b")
+# Words too general to mean "add a module" on their own ("add a battery" places the battery itself).
+GENERIC_MODULE_WORDS = {"battery", "mount", "load", "holder", "lid", "door", "wall", "board", "exit", "entry", "cable",
+                        "screw", "switch", "led", "aa", "aaa", "18650", "push", "drop", "pocket", "tpu", "management",
+                        "wire", "sealed", "waterproof", "ip65", "cooling", "airflow", "fastener", "mounting", "hang",
+                        "closure", "grip", "harness", "indicator", "rod", "connector", "protection", "load"}
+
+
+def module_words():
+    """Distinctive module vocabulary from the catalog: kind names and their keywords."""
+    from .modules import KINDS
+    words = {"post", "posts", "cradle", "cutout", "opening", "slot", "pull", "bracket", "feet", "standoffs"}
+    for kind, entry in KINDS.items():
+        words |= {kind.replace("-", " ")} | {word.casefold() for word in entry[2]}
+    return sorted(words - GENERIC_MODULE_WORDS, key=len, reverse=True)
+
+
+def mentions_module(query):
+    text = re.sub(r"[-_]", " ", query)
+    return any(re.search(rf"\b{re.escape(word.replace('-', ' '))}\b", text) for word in module_words())
 
 
 def module_request(spec, query):
     """A deterministic add_module for 'add a <module>' on an existing design: the top match on the host floor."""
-    if not spec.graph.components or not re.search(r"\badd\b", query) or not re.search(MODULE_WORDS_LOCAL, query):
+    if not spec.graph.components or not re.search(r"\badd\b", query) or not mentions_module(query):
         return None
     from .geometry import placement
     from .modules import search

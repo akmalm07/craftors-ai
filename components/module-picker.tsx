@@ -44,7 +44,11 @@ export function ModulePicker({parts,disabled,apply,printable}:{parts:Part[];disa
     let active=true;
     const timer=setTimeout(()=>{
       api<ModuleEntry[]>(`/modules?q=${encodeURIComponent(query.trim())}&limit=8`)
-        .then(rows=>{if(active){setResults(rows);setStatus(rows.length?"":"No modules match.");}})
+        .then(rows=>{if(active){
+          setResults(rows);setStatus(rows.length?"":"No modules match.");
+          // A choice from an earlier search never carries over to results that no longer show it.
+          setChosen(previous=>previous&&rows.some(row=>row.id===previous.id)?previous:null);
+        }})
         .catch(error=>{if(active)setStatus((error as Error).message);});
     },200);
     return()=>{active=false;clearTimeout(timer);};
@@ -81,6 +85,7 @@ export function ModulePicker({parts,disabled,apply,printable}:{parts:Part[];disa
         ({chosen.tests.length?chosen.tests.map(test=>test.title).join("; "):"geometry and design rules"}) run with the next build.</p>
     </>}
     {status&&<p role="status">{status}</p>}
-    <button className="button full" disabled={disabled||!chosen}><Plus size={14}/> Add module</button>
+    <button className="button full" disabled={disabled||!chosen}><Plus size={14}/>
+      {chosen?`Add ${chosen.title}`:"Choose a module"}</button>
   </form>;
 }

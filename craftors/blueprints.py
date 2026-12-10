@@ -821,6 +821,49 @@ def regenerate(spec, changes):
 
 PREFIX = "lib:"
 
+# Everyday names people use for each family, so search finds them without the exact product word.
+SYNONYMS = {
+    "pencil-cup": ["marker holder", "pen holder", "desk cup", "brush holder"],
+    "plant-pot": ["planter", "succulent pot", "flower pot", "herb pot"],
+    "headphone-stand": ["headset stand", "headset holder", "earphone stand"],
+    "phone-stand": ["smartphone stand", "smartphone holder", "mobile stand", "cell phone holder"],
+    "laptop-riser": ["notebook stand", "notebook computer stand", "laptop stand", "ergonomic posture"],
+    "tablet-stand": ["ipad stand", "e-reader stand", "recipe stand"],
+    "desk-tray": ["valet tray", "catchall", "organizer tray"],
+    "stacking-bin": ["parts bin", "storage bin", "small parts drawer"],
+    "battery-box": ["battery holder", "battery pack"],
+    "power-bank": ["usb battery pack", "portable charger"],
+    "sensor-node": ["weatherproof enclosure", "outdoor sensor box"],
+    "junction-box": ["electrical box", "splice box"],
+    "pi-case": ["raspberry pi enclosure", "single board computer case"],
+    "cable-station": ["cable organizer", "charging cable station", "cord organizer"],
+    "charging-dock": ["charging stand", "watch charger stand"],
+    "key-rack": ["key holder", "key hanger"],
+    "tool-rack": ["tool holder", "screwdriver rack"],
+    "spool-holder": ["filament holder", "spool stand"],
+    "door-stop": ["door wedge", "doorstop"],
+    "coaster-set": ["drink coaster", "cup coaster"],
+    "media-holder": ["disc holder", "game case holder", "blu-ray rack"],
+    "cord-wrap": ["cable winder", "earbud wrap"],
+    "drawer-handle": ["cabinet pull", "drawer pull"],
+    "wall-hook": ["coat hook", "towel hook"],
+}
+
+
+def reindex():
+    """Rebuild the search documents of published library products (after keyword or synonym changes)."""
+    from sqlalchemy import select
+    from .db import Project, Revision, Session
+    from .library import index_revision
+    count = 0
+    with Session.begin() as db:
+        for project in db.scalars(select(Project).where(Project.example_key.like(PREFIX + "%"))):
+            revision = db.get(Revision, project.head_id) if project.head_id else None
+            if revision:
+                index_revision(db, revision, project)
+                count += 1
+    return count
+
 
 def verified_keys():
     """Products the library verifier accepted, in catalog order."""

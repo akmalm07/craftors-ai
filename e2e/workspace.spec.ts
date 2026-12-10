@@ -295,7 +295,7 @@ test("Library · find a verified design and start a variant from it",async({page
   await expect(results).toContainText("iPhone 17 Pro case");
   await expect(results).toContainText("Verified");
   // A guest has one project. Starting a second asks for a free account, which keeps the first project.
-  await results.getByRole("button",{name:/Start from iPhone 17 Pro case/}).first().click();
+  await results.getByRole("button",{name:/Use iPhone 17 Pro case/}).first().click();
   const limit=page.getByRole("dialog");
   await expect(limit).toContainText("Create an account to keep building");
   await limit.getByRole("link",{name:/Create a free account/}).click();
@@ -308,9 +308,42 @@ test("Library · find a verified design and start a variant from it",async({page
   await expect(page.getByText("Library source case").first()).toBeVisible();
   await page.getByLabel("Search the design library").fill("iphone 17 pro case");
   await page.getByRole("button",{name:"Search library",exact:true}).click();
-  await page.getByTestId("library-results").getByRole("button",{name:/Start from iPhone 17 Pro case/}).first().click();
+  await page.getByTestId("library-results").getByRole("button",{name:/Use iPhone 17 Pro case/}).first().click();
   await expect(page.getByRole("button",{name:/iPhone 17 Pro case/}).first()).toBeVisible({timeout:60000});
   await expect(page.getByTestId("verification-summary")).toContainText(/Verification tests: (\d+) of \1 passed/);
+});
+
+test("Library · compare two products, use one, add a module in Manual mode and check it",async({page})=>{
+  test.setTimeout(200000);
+  await page.goto("/projects");
+  await page.getByLabel("Search the design library").fill("shelf bracket");
+  await page.getByRole("button",{name:"Search library",exact:true}).click();
+  const results=page.getByTestId("library-results");
+  await expect(results).toContainText("shelf bracket");
+  const picks=results.getByRole("checkbox",{name:/Compare/});
+  await picks.nth(0).check();
+  await picks.nth(1).check();
+  const table=page.getByTestId("library-comparison");
+  await expect(table).toContainText("Overall size");
+  await expect(table).toContainText("Physical tests still needed");
+  await page.screenshot({path:"output/playwright/library-compare.png"});
+  await table.getByRole("button",{name:"Use this design"}).first().click();
+  await expect(page.getByText(/Revision saved|Checks complete/).first()).toBeVisible({timeout:90000});
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Add module",exact:true}).first().click();
+  const picker=page.getByRole("form",{name:"Add an engineering module"});
+  await picker.getByLabel("Search modules").fill("keyhole slot");
+  await picker.getByRole("option",{name:/Keyhole slot/}).first().click();
+  await expect(picker).toContainText("Needs a host wall");
+  await picker.getByLabel("Face",{exact:true}).selectOption({label:"Front wall (−Y)"});  // The bracket's wall plate.
+  await picker.getByRole("button",{name:/^Add Keyhole slot/}).click();
+  // A keyhole is cut into the host, so the saved design records the module rather than a new part.
+  const id=page.url().split("/projects/")[1].split(/[?#]/)[0];
+  await expect.poll(async()=>(await (await page.request.get(`/api/projects/${id}`)).json())
+    .revision.design.module_uses.map((use:{module_id:string})=>use.module_id).join(),{timeout:90000}).toContain("keyhole-");
+  await page.getByRole("button",{name:"Verify"}).click();
+  await expect(page.getByText("Checks complete")).toBeVisible({timeout:90000});
+  await page.screenshot({path:"output/playwright/library-module.png"});
 });
 
 test("Test lab · animated physical tests open only from the Test button",async({page})=>{
@@ -354,6 +387,10 @@ test("Production · generate, test, approve and release documents",async({page})
   for(const field of await panel.getByLabel(/unit price/).all()) await field.fill("1.25");
   await panel.getByRole("button",{name:"Regenerate documents"}).click();
   await expect(panel.getByText(/0 failed/)).toBeVisible({timeout:120000});
+  // Computed evidence alone earns at most moderate confidence: physical tests and approval are pending.
+  const confidence=panel.getByTestId("release-confidence");
+  await expect(confidence).toContainText("Confidence: Moderate");
+  await expect(confidence).toContainText("Physical test evidence");
   await panel.getByText(/Physical test results/).click();
   await panel.getByLabel("Tester").fill("QA Lab");
   for(const select of await panel.getByLabel(/ result$/).all()) await select.selectOption("PASS");
@@ -362,6 +399,7 @@ test("Production · generate, test, approve and release documents",async({page})
   await panel.getByLabel("Approver").fill("Jordan Lee");
   await panel.getByRole("button",{name:/Approve for production/}).click();
   await expect(panel.locator(".release-status")).toHaveText("released",{timeout:120000});
+  await expect(panel.getByTestId("release-confidence")).toContainText("Confidence: High");
   await panel.getByLabel("Customer signer").first().fill("Alex Taylor");
   await panel.getByLabel("Supplier signer").first().fill("Sam Ortiz");
   await panel.getByRole("button",{name:"Record both signatures"}).first().click();

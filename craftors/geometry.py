@@ -90,7 +90,7 @@ def apply_features(solid, features, on_feature=None):
             before = solid.val().Volume()
             solid = solid.cut(target)
             if abs(before - solid.val().Volume()) < 1e-6:
-                raise ValueError("Cut does not intersect the part. Move it into the solid.")
+                raise ValueError("Cut does not intersect the part. Move it into the solid, or pick another face or offset.")
         elif feature.combine == "intersection":
             solid = solid.intersect(target)
         else:

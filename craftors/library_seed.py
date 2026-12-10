@@ -151,10 +151,14 @@ def run(kind, jobs, only=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["modules", "products", "publish"])
+    parser.add_argument("action", choices=["modules", "products", "publish", "reindex"])
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     parser.add_argument("--only", nargs="*")
     args = parser.parse_args()
+    if args.action == "reindex":
+        from .blueprints import reindex
+        print(f"Reindexed {reindex()} library design(s).")
+        return
     if args.action == "publish":
         import asyncio
         from .blueprints import publish

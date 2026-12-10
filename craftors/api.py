@@ -451,7 +451,8 @@ def library_search(request: Request, db: Db, q: Annotated[str, Query(max_length=
         "hardware": hit["document"].get("hardware"), "materials": hit["document"].get("materials"),
         "device": hit["document"].get("device"), "verification": hit["document"].get("verification"),
         "source": hit["document"].get("source"),
-        "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g")} for hit in hits]
+        "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g"),
+        "blueprint": (hit["document"].get("blueprint") or {}).get("key")} for hit in hits]
 
 
 @app.get("/api/library/documents/{revision_id}")
