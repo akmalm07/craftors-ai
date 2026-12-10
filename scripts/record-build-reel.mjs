@@ -46,6 +46,6 @@ await session.browser.close();
 const input=["-y","-framerate",String(FPS),"-i",path.join(frames,"f%05d.png")];
 execFileSync(FFMPEG,[...input,"-c:v","libx264","-preset","slow","-crf","25","-pix_fmt","yuv420p","-movflags","+faststart",
   "-an","public/media/build-reel.mp4"],{stdio:"inherit"});
-execFileSync(FFMPEG,[...input,"-c:v","libvpx-vp9","-b:v","0","-crf","38","-row-mt","1","-deadline","good","-an",
+execFileSync(FFMPEG,[...input,"-c:v","libvpx-vp9","-b:v","0","-crf","46","-row-mt","1","-deadline","good","-an",
   "public/media/build-reel.webm"],{stdio:"inherit"});
 console.log(`Encoded ${count} frames (${duration.toFixed(1)} s).`);

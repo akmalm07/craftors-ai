@@ -198,7 +198,7 @@ test("Landing and mobile · autoplaying build video, examples in 3D, and enter a
   await expect(page.locator(".example-model canvas")).toBeVisible();
   await page.getByRole("button",{name:/Tabletop Refractor/}).click();
   await expect(page.locator(".example-model .view-label")).toContainText("Tabletop Refractor");
-  await expect(page.locator(".title-block")).toContainText("Collisions");
+  await expect(page.locator(".title-block")).toContainText(/\d+ parts · 0 collisions/);
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForTimeout(600);

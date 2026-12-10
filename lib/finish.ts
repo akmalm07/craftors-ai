@@ -142,11 +142,17 @@ export function projectUV(geometry:BufferGeometry,unitsPerMm=.001) {
   geometry.setAttribute("uv",new BufferAttribute(uv,2));
 }
 
+// One tiled copy per finish is shared by every material using it, so each texture uploads to the GPU once.
+const tiles=new Map<string,Texture>();
 function tiled(texture:Texture,finish:Finish){
+  const key=`${finish}:${texture.uuid}`;
+  const cached=tiles.get(key);
+  if(cached)return cached;
   const copy=texture.clone();
   const tile=TILE[finish]??30;
   copy.repeat.set(1/tile,1/tile);
   copy.needsUpdate=true;
+  tiles.set(key,copy);
   return copy;
 }
 
@@ -199,8 +205,7 @@ export function finishMaterial({finish,color,clipping=[],emissive=0,wireframe=fa
   return material;
 }
 
-/** Dispose a finish material without releasing the shared procedural textures' canvases. */
+/** Dispose a finish material. Its textures are shared across materials and stay cached. */
 export function disposeFinish(material:MeshPhysicalMaterial){
-  [material.map,material.bumpMap,material.roughnessMap].forEach(texture=>texture?.dispose());
   material.dispose();
 }
