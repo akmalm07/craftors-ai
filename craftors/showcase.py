@@ -11,8 +11,10 @@ from .designs import hardware
 from .schema import Component, DesignGraph, Feature, ProductSpec
 
 SHOWCASE = {
-    "drone": ("Quadcopter Frame", "A 220 mm class quadcopter: stacked carbon plates with bolt-on arms and tube "
-              "legs, four motors and propellers, a flight controller under a canopy, a gimbal camera and a strapped battery."),
+    "drone": ("Quadcopter Frame (concept)", "Concept model, not flight-tested. A 220 mm class quadcopter: stacked "
+              "carbon plates with bolt-on arms and tube legs, four motors and bought propellers, a flight controller "
+              "under a canopy, a gimbal camera and a strapped battery. Thrust, vibration and crash loads are not "
+              "verified; use a proven open frame for anything that flies."),
     "telescope": ("Tabletop Refractor", "An 80 mm class refractor on an alt-azimuth fork and a tabletop tripod, "
                   "with a dew shield, finder scope, focuser and eyepiece."),
 }
@@ -45,11 +47,19 @@ def drone():
     B, reach = 46.0, 80 * math.sqrt(2)
     plate_top, arm_top, deck = B + 3, B + 8, B + 30
     standoffs = [(34, 12), (-34, 12), (-34, -12), (34, -12)]
+    root = ((22, 5), (22, -5))  # Arm-root bolt positions in each arm's own frame.
+
+    def turn(point, heading):
+        c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+        return (round(point[0] * c - point[1] * s, 3), round(point[0] * s + point[1] * c, 3), -1)
+
+    arm_bolts = [turn(point, heading) for heading in (45, 135, 225, 315) for point in root]
     parts = [part("bottom-plate", "Bottom plate", "Carbon Fiber", "#24272b", [
         feature("extrude", profile=[(56, 0), (44, 32), (-44, 32), (-56, 0), (-44, -32), (44, -32)], amount=3),
         *[feature("hole", radius=6, dimensions=(12, 12, 5), at=(x, y, -1)) for x in (-24, 0, 24) for y in (-18, 18)],
         feature("cutout", dimensions=(4, 22, 5), at=(-8, 0, -1)),
         feature("cutout", dimensions=(4, 22, 5), at=(8, 0, -1)),
+        *[feature("hole", radius=1.6, dimensions=(3.2, 3.2, 5), at=point) for point in arm_bolts],
     ], position=(0, 0, B), printable=False)]
     for index, heading in enumerate((45, 135, 225, 315), 1):
         parts.append(part(f"arm-{index}", f"Carbon arm {index}", "Carbon Fiber", "#24272b", [
@@ -60,6 +70,7 @@ def drone():
             feature("hole", radius=3.5, dimensions=(7, 7, 7), at=(reach, 0, -1)),
             *[feature("hole", radius=1.6, dimensions=(3.2, 3.2, 7), at=(round(reach + dx, 3), dy, -1))
               for dx, dy in ((8, 0), (-8, 0), (0, 8), (0, -8))],
+            *[feature("hole", radius=1.6, dimensions=(3.2, 3.2, 7), at=(x, y, -1)) for x, y in root],
             feature("cylinder", radius=4, dimensions=(8, 8, B - 3), at=(60, 0, -(B + 3) + 6)),
             feature("sphere", radius=6, at=(60, 0, -(B + 3) + 6)),
         ], position=(0, 0, plate_top), rotation=(0, 0, heading), printable=False))
@@ -124,12 +135,12 @@ def drone():
     for index, heading in enumerate((45, 135, 225, 315), 1):
         x, y = (round(80 * math.copysign(1, math.cos(math.radians(heading))), 3),
                 round(80 * math.copysign(1, math.sin(math.radians(heading))), 3))
-        parts.append(part(f"prop-{index}", f"Propeller {index}", "PLA", "#454b52", [
+        parts.append(part(f"prop-{index}", f"Propeller {index} (bought, 5-inch)", "PA12", "#454b52", [
             feature("cylinder", radius=5.5, dimensions=(11, 11, 6)),
             feature("extrude", profile=blade, amount=1.8, at=(0, 0, 2)),
             feature("extrude", profile=[(-a, -b) for a, b in blade], amount=1.8, at=(0, 0, 2)),
             feature("hole", radius=2.65, dimensions=(5.3, 5.3, 8), at=(0, 0, -1)),
-        ], position=(x, y, arm_top + 21), rotation=(0, 0, 35 + 50 * index)))
+        ], position=(x, y, arm_top + 21), rotation=(0, 0, 35 + 50 * index), printable=False))
     return ProductSpec(
         name=SHOWCASE["drone"][0], family="custom", description=SHOWCASE["drone"][1],
         requirements=["Use millimeters for all engineering dimensions.",
