@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 from sqlalchemy import select
 
@@ -33,6 +34,11 @@ async def seed():
     await seed_showcase()
     from .reference import seed_references
     await seed_references()
+    if os.getenv("CRAFTORS_SEED_LIBRARY", "1") != "0":
+        from .blueprints import publish
+        created = await publish()
+        if created:
+            print(f"Published {created} verified library product(s).", flush=True)
     from .library import index_heads
     with Session.begin() as db:
         count = index_heads(db)

@@ -15,7 +15,7 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-8"
+ENGINE = "cadquery-2.7.0-craftors-9"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5",
@@ -54,6 +54,10 @@ def shape_feature(feature):
             shape = cq.Workplane("XZ").polyline(feature.profile).close().revolve(feature.angle, (0, 0), (0, 1))
     else:
         raise ValueError(f"{op} requires an existing solid.")
+    if feature.direction == "x":
+        shape = shape.rotate((0, 0, 0), (0, 1, 0), 90)
+    elif feature.direction == "y":
+        shape = shape.rotate((0, 0, 0), (1, 0, 0), -90)
     return shape.translate(feature.at)
 
 

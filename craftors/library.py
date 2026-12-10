@@ -101,8 +101,31 @@ def document_for(project, revision):
         "status": report.get("status"),
         # Third-party designs keep their attribution and license with every copy of the record.
         "source": provenance(reference) if reference else None,
-        "keywords": reference.get("keywords", [])[:24] if reference else [],
+        "keywords": (reference.get("keywords", [])[:24] if reference else []) + blueprint_keywords(design),
+        "blueprint": design.get("blueprint"),
+        "modules": [use["module_id"] for use in design.get("module_uses", [])][:32],
+        "physical_tests_required": (verification.get("physical_tests_required") or [])[:12],
+        "evidence": {"tests": [{key: row.get(key) for key in ("id", "kind", "title", "status", "actual", "expected", "unit")}
+                               for row in manifest.get("verification", [])][:24],
+                     "collisions": len((manifest.get("geometry_evidence") or {}).get("collisions", [])),
+                     "solids": (manifest.get("geometry_evidence") or {}).get("solid_count"),
+                     "basis": "Computed by the CAD compiler and verifier. Physical tests are listed separately."},
     }
+
+
+def blueprint_keywords(design):
+    """Search words for a library product: its family title and the modules it is built from."""
+    from .blueprints import FAMILIES
+    from .modules import KINDS, catalog as modules
+    words = []
+    blueprint = design.get("blueprint") or {}
+    if blueprint.get("key") in FAMILIES:
+        words.append(FAMILIES[blueprint["key"]][1])
+    for use in design.get("module_uses", []):
+        entry = modules().get(use.get("module_id"))
+        if entry:
+            words += [entry["title"].split(" · ")[0], *KINDS[entry["kind"]][2][:4]]
+    return list(dict.fromkeys(words))[:24]
 
 
 def searchable(document):

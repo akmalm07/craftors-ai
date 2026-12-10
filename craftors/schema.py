@@ -46,6 +46,9 @@ class Feature(Model):
     copies: int = Field(default=1, ge=1, le=12)
     pitch: Size = 4
     axis: Literal["x", "y"] = "x"
+    direction: Literal["z", "x", "y"] = Field(default="z", description=(
+        "Axis a cylinder, hole, boss, cone, pattern or extrusion points along. x and y cut side walls. The shape is "
+        "built along +Z, turned so +Z becomes +X or +Y, then moved to at."))
 
 
 class Parameter(Model):
@@ -227,6 +230,21 @@ class MotionStudy(Model):
         return self
 
 
+class ModuleUse(Model):
+    """An engineering module placed on the design. Its parts carry the instance prefix in their IDs."""
+    module_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{1,79}$")]
+    instance: Key
+    host_id: Key | None = None
+    position: Vec = (0, 0, 0)
+    rotation: Rotation = (0, 0, 0)
+
+
+class BlueprintRef(Model):
+    """The parametric library generator a design came from. Changing a value regenerates its parts."""
+    key: Key
+    values: dict[Key, Size] = Field(default_factory=dict, max_length=20)
+
+
 class ProductSpec(Model):
     schema_version: Literal[1, 2, 3, 4] = 4
     unit: Literal["mm"] = "mm"
@@ -246,6 +264,8 @@ class ProductSpec(Model):
     graph: DesignGraph = Field(default_factory=DesignGraph)
     engineering: EngineeringSpec = Field(default_factory=EngineeringSpec)
     motion_studies: list[MotionStudy] = Field(default_factory=list, max_length=32)
+    blueprint: BlueprintRef | None = None
+    module_uses: list[ModuleUse] = Field(default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def check_parameters(self):
@@ -271,7 +291,7 @@ class Operation(Model):
                   "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
                   "set_part_color", "set_motion_study", "replace_feature", "delete_feature",
                   "create_device_case", "set_case_parameters", "create_electronics_enclosure",
-                  "set_service_environment", "use_library_design"]
+                  "set_service_environment", "use_library_design", "add_module"]
     component_id: Key | None = None
     family: Family | None = None
     name: Label | None = None
@@ -299,6 +319,9 @@ class Operation(Model):
     gasket: bool | None = None
     sealed_ports: bool | None = None
     environment: EnvironmentUpdate | None = None
+    module_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{1,79}$")] | None = Field(default=None, description=(
+        "Engineering module ID from the module library, such as battery-door-2xaa-petg. add_module places it at "
+        "position and rotation and cuts its mating opening into component_id, the host part."))
 
 
 class ToolResult(Model):

@@ -259,6 +259,8 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
         return environmental(test, spec, parts, stats, result)
     if kind == "access_opening" and not case_part:
         return port_access(test, spec, solids, tol)
+    if kind in {"snap_fit_strain", "beam_bending"}:
+        return beam_test(test, spec, parts)
     subject = parts.get(test.component_id) if test.component_id else case_part
     if kind in {"fit_no_interference", "fit_clearance", "access_opening", "retention_lip", "insertion_strain",
                 "drop_energy"} and (not case_part or not device_part):
@@ -435,6 +437,57 @@ def execute(test, spec, parts, solids, stats, case_part, device_part):
                       "The printable mesh has open or non-manifold edges.", row["non_manifold_edges"], 0, "edges",
                       "Mesh edge adjacency of the tessellated solid.")
     return result(test, "UNKNOWN", "Unsupported test kind.")
+
+
+def beam_test(test, spec, parts):
+    """Closed-form cantilever checks for snap arms, hooks, clips and bracket arms (Bayer snap-fit guide and
+    Euler-Bernoulli beam theory). FDM parts use 80 % of bulk strain and strength. Verify with a physical sample."""
+    from .environmental import FDM_STRENGTH
+    from .verification import MATERIALS
+    part = parts.get(test.component_id)
+    beam = test.beam
+    if not part or not beam:
+        return result(test, "UNKNOWN", "This test needs a component and its cantilever geometry.")
+    data = MATERIALS.get(part.material)
+    if not data:
+        return result(test, "UNKNOWN", f"No strength data is recorded for {part.material}.")
+    knockdown = FDM_STRENGTH if spec.fabrication.process == "fdm" and part.material not in {
+        "Aluminum", "Stainless Steel", "Carbon Fiber"} else 1.0
+    factor = test.safety_factor or 1.0
+    L, t, w = beam.length_mm, beam.thickness_mm, beam.width_mm
+    if test.kind == "snap_fit_strain":
+        if beam.deflection_mm is None:
+            return result(test, "UNKNOWN", "A snap-fit check needs the undercut deflection.")
+        # Bayer: epsilon = c * t * y / L^2, c = 1.5 for constant section, 1.09 when the tip is half the root.
+        c = 1.09 + (1.5 - 1.09) * (beam.taper - 0.5) / 0.5
+        strain = c * t * beam.deflection_mm / L ** 2
+        allowed = test.maximum if test.maximum is not None else data["strain"] * knockdown / factor
+        force = w * t ** 2 * data["modulus"] / 1e6 * strain / (6 * L)  # N, modulus in MPa
+        ok = strain <= allowed + 1e-9
+        return result(test, "PASS" if ok else "FAIL",
+                      f"The {L:g} mm {part.material} arm ({t:g} mm thick, tip/root {beam.taper:g}) deflects "
+                      f"{beam.deflection_mm:g} mm at {strain * 100:.2f} % strain, allowed {allowed * 100:.2f} %. "
+                      f"Deflection force about {force:.1f} N.",
+                      round(strain * 100, 3), f"<= {allowed * 100:.2f}", "%",
+                      "Bayer snap-fit cantilever formula. Allowable strain is the material's permissible short-term "
+                      f"strain, times {knockdown:g} for FDM, divided by {factor:g} for repeated use.",
+                      deflection_force_n=round(force, 2))
+    load = test.load_n if test.load_n is not None else 0
+    stress = 6 * load * L / (w * t ** 2)
+    deflection = 4 * load * L ** 3 / (data["modulus"] / 1e6 * w * t ** 3)
+    allowed = data["yield_mpa"] * knockdown
+    safety = allowed / stress if stress > 0 else math.inf
+    required = test.safety_factor or 2.0
+    limit = test.maximum if test.maximum is not None else L / 20
+    ok = safety >= required and deflection <= limit
+    return result(test, "PASS" if ok else "FAIL",
+                  f"A {load:g} N tip load on the {L:g} × {w:g} × {t:g} mm {part.material} arm gives {stress:.1f} MPa "
+                  f"(safety factor {safety:.1f}, required {required:g}) and {deflection:.2f} mm tip deflection "
+                  f"(limit {limit:.2f} mm).",
+                  round(safety, 2), f"safety >= {required:g}, deflection <= {limit:.2f} mm", "×",
+                  "Euler-Bernoulli cantilever with a tip load, rectangular section. FDM strength taken as "
+                  f"{knockdown:.0%} of bulk yield. Layer orientation and stress risers at the root are not modeled.",
+                  stress_mpa=round(stress, 2), deflection_mm=round(deflection, 3), load_n=load)
 
 
 def port_access(test, spec, solids, tol):

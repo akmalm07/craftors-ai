@@ -40,8 +40,17 @@ class EngineeringPlan(EngineeringModel):
 TestKind = Literal["fit_no_interference", "fit_clearance", "access_opening", "retention_lip", "insertion_strain",
                    "drop_energy", "mass_limit", "extent_limit", "wall_minimum", "watertight", "static_stress",
                    "ingress_protection", "thermal_rise", "temperature_rating", "vibration_resonance", "uv_resistance",
-                   "power_budget"]
+                   "power_budget", "snap_fit_strain", "beam_bending"]
 Bound = Annotated[float, Field(ge=-5000, le=5000, allow_inf_nan=False)]
+
+
+class Beam(EngineeringModel):
+    """A rectangular cantilever: a snap arm, hook, bracket arm or clip. Millimeters."""
+    length_mm: float = Field(ge=0.5, le=1000)
+    thickness_mm: float = Field(ge=0.2, le=200, description="Section depth in the bending direction.")
+    width_mm: float = Field(ge=0.2, le=1000)
+    deflection_mm: float | None = Field(default=None, ge=0, le=100, description="Snap undercut the arm must clear.")
+    taper: float = Field(default=1.0, ge=0.5, le=1.0, description="Tip thickness over root thickness.")
 
 
 class VerificationTest(EngineeringModel):
@@ -61,6 +70,7 @@ class VerificationTest(EngineeringModel):
     safety_factor: float | None = Field(default=None, ge=1, le=5)
     load_n: float | None = Field(default=None, ge=0, le=5000, description="Static load for a stress test.")
     ip_code: Literal["IP20", "IP44", "IP54", "IP65", "IP67"] | None = None
+    beam: "Beam | None" = Field(default=None, description="Cantilever geometry for snap_fit_strain and beam_bending.")
 
     @model_validator(mode="after")
     def check_range(self):
