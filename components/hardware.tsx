@@ -51,8 +51,8 @@ export function Hardware({project,revision,disabled,apply}:{project:Project;revi
     }}));
   const edges=connections.map((wire,index)=>({id:String(index),source:wire.component_a,target:wire.component_b,
     sourceHandle:wire.pin_a,targetHandle:wire.pin_b,label:`${wire.pin_a} → ${wire.pin_b}`,
-    style:{stroke:"#b2e6de",strokeWidth:1.6},labelStyle:{fill:"#dcf5f1",fontSize:9},
-    labelBgPadding:[4,3] as [number,number],labelBgStyle:{fill:"#263235"},markerEnd:{type:MarkerType.ArrowClosed,color:"#b2e6de"}}));
+    style:{stroke:"#1f4fd1",strokeWidth:1.6},labelStyle:{fill:"#0e1a2b",fontSize:9},
+    labelBgPadding:[4,3] as [number,number],labelBgStyle:{fill:"#f3f4f1"},markerEnd:{type:MarkerType.ArrowClosed,color:"#1f4fd1"}}));
   const saveWire=(next:Connection[])=>apply({tool:"create_assembly",connections:next});
   function selectPart(key:string){
     setSelection(key);setLocation(defaultPosition(key));setRotation([0,0,0]);
@@ -91,7 +91,7 @@ export function Hardware({project,revision,disabled,apply}:{project:Project;revi
         <div className="wiring-canvas" aria-label="Wiring diagram">
           {nodes.length?<ReactFlow key={revision?.id} nodeTypes={nodeTypes} defaultNodes={nodes} defaultEdges={edges} fitView fitViewOptions={{padding:.25}}
             nodesConnectable={false} colorMode="dark" minZoom={.3}>
-            <Background color="#3f4d50" gap={20}/><Controls showInteractive={false}/>
+            <Background color="#c3c8cc" gap={20}/><Controls showInteractive={false}/>
           </ReactFlow>:<div className="wiring-empty"><Cable size={28}/><p>Add a catalog component with pins to start wiring.</p></div>}
         </div>
         <form className="wire-form" onSubmit={e=>{e.preventDefault();saveWire([...connections,

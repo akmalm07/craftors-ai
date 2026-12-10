@@ -97,7 +97,7 @@ export const asset=(project:string, revision:string, part:string, format:string,
 export const docs=(project:string, revision:string, format:"csv"|"json")=>
   `/api/projects/${project}/revisions/${revision}/documentation/${format}`;
 export const guest=()=>api<Account>("/auth/guest",{method:"POST"});
-export const materials=["PLA","PETG","ABS","TPU","PA12","Resin","Stainless Steel","Aluminum"] as const;
+export const materials=["PLA","PETG","ABS","TPU","PA12","Resin","Stainless Steel","Aluminum","Carbon Fiber"] as const;
 export const defaults:Preferences={provider:"openai",model:null,units:"mm",appearance:"graphite"};
 export const terminal=(status:Job["status"])=>status==="completed" || status==="failed" || status==="cancelled";
 export const tokens=(value:number)=>value>=1_000_000?`${(value/1_000_000).toFixed(value%1_000_000?1:0)}M`:

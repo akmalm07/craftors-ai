@@ -180,9 +180,9 @@ function Plate({bed}:{bed:Vector}) {
   const [w,d]=bed;
   return <group position={[0,-.25,0]}>
     <mesh rotation-x={-Math.PI/2}>
-      <planeGeometry args={[w,d]}/><meshStandardMaterial color="#23383e" transparent opacity={.78}/>
+      <planeGeometry args={[w,d]}/><meshStandardMaterial color="#d8dee3" transparent opacity={.85}/>
     </mesh>
-    <gridHelper args={[Math.max(w,d),Math.max(6,Math.round(Math.max(w,d)/10)),"#719097","#3b525a"]}
+    <gridHelper args={[Math.max(w,d),Math.max(6,Math.round(Math.max(w,d)/10)),"#8d9aa6","#c3cbd2"]}
       scale={[w/Math.max(w,d),1,d/Math.max(w,d)]} position-y={.1}/>
   </group>;
 }
@@ -258,7 +258,7 @@ export default function Scene(props:SceneProps) {
       <hemisphereLight args={["#f3f6f7","#1d2426",.6]}/>
       <directionalLight position={[-95,180,125]} intensity={2.4} color="#fff7ee"/>
       <directionalLight position={[135,35,-70]} intensity={1.1} color="#dbe9ff"/>
-      {!printPart && grid && <gridHelper args={[span*5,44,"#546c73","#2a3b42"]} position-y={exploded?-span*.102:-.25}/>}
+      {!printPart && grid && <gridHelper args={[span*5,44,"#a9b4bf","#cfd6dc"]} position-y={exploded?-span*.102:-.25}/>}
       {printPart && bed && <Plate bed={bed}/>}
       <Suspense fallback={<Html center><span className="scene-loader">Loading CAD geometry</span></Html>}>
         <group position-y={printHeight} rotation-x={-Math.PI/2}>

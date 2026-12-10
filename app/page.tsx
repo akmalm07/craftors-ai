@@ -3,153 +3,165 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownRight, ArrowRight, Box, Boxes, ChevronRight, CircuitBoard, Command, Crosshair,
-  Layers3, Printer, Sparkles } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { api, type Detail, type Project } from "@/lib/api";
 import { Brand } from "@/components/ui";
 import { LegalLinks } from "@/components/legal";
 import Viewport from "@/components/viewport";
 import HeroReel from "@/components/hero-reel";
 
-const examples = [
-  {key:"sensor", label:"Environmental sensor", suffix:"Electronics assembly", Icon:CircuitBoard},
-  {key:"stand", label:"Adjustable phone stand", suffix:"Parametric design", Icon:Box},
-  {key:"pi", label:"Raspberry Pi enclosure", suffix:"Mechanical fit", Icon:Boxes},
-  {key:"enclosure", label:"Electronics enclosure", suffix:"Removable lid", Icon:Layers3},
-  {key:"organizer", label:"Modular desk organizer", suffix:"Print preparation", Icon:Printer},
+// The landing page is one drawing sheet: a zone-marked frame, the headline as the drawing note, the build video
+// as View A and a title block filled from the quadcopter example's compiled revision.
+const ORDER=["drone","telescope","sensor","pi","enclosure","organizer","stand"];
+const ZONES=[1,2,3,4,5,6,7,8];
+const ROWS=["A","B","C","D","E","F"];
+const NOTES=[
+  ["Describe the product in plain language.","Add sizes, loads, materials or the hardware it has to fit. Craftors asks when something is missing."],
+  ["Every part is solid CAD in millimetres.","Plates, shells, brackets and imported hardware are modelled as real solids you can edit by dimension or by chat."],
+  ["Fit is checked before a revision is published.","Parts are intersected against each other, hardware is checked against its housing, and engineering tests report what passes."],
+  ["Every change is a new revision.","Earlier revisions stay open, so you can compare, roll back or branch a design."],
+  ["Export what a printer or shop needs.","STEP, STL, 3MF, OBJ, GLB and DXF, a bill of materials, print settings and manufacturing documents."],
 ];
+const revisionLetter=(index:number)=>String.fromCharCode(65+index);
+const shortDate=(value:string)=>new Date(value).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
 
 export default function Landing() {
   const router=useRouter();
   const [projects,setProjects]=useState<Project[]>([]);
-  const [hero,setHero]=useState<Detail|null>(null);
+  const [drawing,setDrawing]=useState<Detail|null>(null);
+  const [history,setHistory]=useState<Detail|null>(null);
   const [preview,setPreview]=useState<Detail|null>(null);
+  const [active,setActive]=useState("drone");
   const [previewError,setPreviewError]=useState("");
-  const [active,setActive]=useState("sensor");
   const [prompt,setPrompt]=useState("");
-  const [error,setError]=useState(false);
-  const exampleStage=useRef<HTMLDivElement>(null);
-  const [showExample,setShowExample]=useState(false);
+  const stage=useRef<HTMLDivElement>(null);
+  const [showModel,setShowModel]=useState(false);
   useEffect(()=>{
-    if(!exampleStage.current)return;
-    const observer=new IntersectionObserver(([entry])=>setShowExample(entry.isIntersecting),{rootMargin:"130px 0px"});
-    observer.observe(exampleStage.current);
+    if(!stage.current)return;
+    const observer=new IntersectionObserver(([entry])=>setShowModel(entry.isIntersecting),{rootMargin:"160px 0px"});
+    observer.observe(stage.current);
     return ()=>observer.disconnect();
   },[]);
   useEffect(()=>{
     let alive=true;
     api<Project[]>("/projects").then(async list=>{
-      if(!alive) return;
-      setProjects(list);
-      const featured=list.find(p=>p.example==="sensor");
-      if(featured){
-        const value=await api<Detail>(`/projects/${featured.id}`);
-        if(alive) {setHero(value);setPreview(value);}
-      } else if(alive) setError(true);
-    }).catch(()=>{if(alive)setError(true);});
+      if(!alive)return;
+      const examples=list.filter(p=>p.example&&p.example!=="stand").sort((a,b)=>{
+        const rank=(p:Project)=>{const i=ORDER.indexOf(p.example!);return i<0?ORDER.length:i;};
+        return rank(a)-rank(b);
+      });
+      setProjects(examples);
+      const drone=examples.find(p=>p.example==="drone")??examples[0];
+      const sensor=examples.find(p=>p.example==="sensor");
+      if(drone)api<Detail>(`/projects/${drone.id}`).then(value=>{if(alive){setDrawing(value);setPreview(value);}}).catch(()=>{});
+      if(sensor)api<Detail>(`/projects/${sensor.id}`).then(value=>{if(alive)setHistory(value);}).catch(()=>{});
+    }).catch(()=>{});
     return ()=>{alive=false;};
   },[]);
+  const selected=projects.find(p=>p.example===active);
   useEffect(()=>{
-    const target=projects.find(p=>p.example===active);
-    if(!target || active==="sensor") return;
+    if(!selected||preview?.id===selected.id)return;
     let alive=true;
-    api<Detail>(`/projects/${target.id}`).then(value=>{if(alive)setPreview(value);})
-      .catch(()=>{if(alive)setPreviewError(target.id);});
+    api<Detail>(`/projects/${selected.id}`).then(value=>{if(alive)setPreview(value);})
+      .catch(()=>{if(alive)setPreviewError(selected.id);});
     return ()=>{alive=false;};
-  },[active,projects]);
-  const example=projects.find(p=>p.example===active);
-  const shown=active==="sensor"?hero:preview?.id===example?.id?preview:null;
-  const productId=hero?.id;
-  return <MotionConfig reducedMotion="user">
-    <div className="landing">
-      <header className="site-header">
-        <div className="nav-shell">
-          <Brand/>
-          <nav aria-label="Main navigation">
-            <a href="#workflow">Workflow</a><a href="#examples">Examples</a><a href="#capabilities">Capabilities</a>
-          </nav>
-          <Link href="/projects" className="button nav-button">Open workspace <ArrowRight size={15}/></Link>
-        </div>
+  },[selected,preview?.id]);
+  const shown=preview&&preview.id===selected?.id?preview:null;
+  const manifest=drawing?.revision?.manifest as (NonNullable<Detail["revision"]>["manifest"]&{geometry_evidence?:{collisions?:unknown[]}})|undefined;
+  // Drawing convention: Rev A is the first issue. The table lists the newest revision first.
+  const revisions=(history?.history??[]).map((rev,i)=>({...rev,letter:revisionLetter(i)})).reverse().slice(0,4);
+  const drawingRev=drawing?.history?.length?revisionLetter(drawing.history.length-1):"—";
+  const collisions=manifest?(manifest.geometry_evidence?.collisions?.length??0):null;
+  return <div className="sheet-page">
+    <div className="sheet">
+      <div className="sheet-zones top" aria-hidden="true">{ZONES.map(z=><span key={z}>{z}</span>)}</div>
+      <div className="sheet-zones side" aria-hidden="true">{ROWS.map(r=><span key={r}>{r}</span>)}</div>
+      <header className="sheet-header">
+        <Brand/>
+        <nav aria-label="Main navigation"><a href="#notes">How it works</a><a href="#examples">Examples</a></nav>
+        <Link href="/projects" className="sheet-button ghost">Open workspace <ArrowRight size={15}/></Link>
       </header>
+
       <main>
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-field" aria-hidden="true"><div className="hero-orbit"/></div>
-          <div className="hero-inner">
-            <motion.div className="hero-copy" initial={{opacity:.7,y:12}} animate={{opacity:1,y:0}} transition={{duration:.65}}>
-              <h1 id="hero-title">Think it.<br/><span>Then build it.</span></h1>
-              <p>Turn an idea into a physical prototype with AI, editable CAD, and real hardware in one workspace.</p>
-              <form className="hero-prompt" onSubmit={event=>{
-                event.preventDefault();
-                router.push(prompt.trim()? `/projects?prompt=${encodeURIComponent(prompt.trim())}`:"/projects");
-              }}>
-                <Sparkles size={19} className="prompt-symbol"/>
-                <input aria-label="Describe your product idea" maxLength={3000} value={prompt} onChange={event=>setPrompt(event.target.value)}
-                  placeholder="Describe what you want to make…"/>
-                <button type="submit" className="button primary"><span>Start building</span><ArrowRight size={17}/></button>
-              </form>
-              <div className="hero-example-link">
-                <Link href={productId?`/projects/${productId}`:"/projects#examples"}><span><Box size={15}/></span> Explore a real prototype <ChevronRight size={13}/></Link>
+        <section className="sheet-hero" aria-labelledby="hero-title">
+          <div className="sheet-copy">
+            <h1 id="hero-title">Drawn, checked <b>and ready to make.</b></h1>
+            <div className="sheet-dimension" aria-hidden="true"><span>one sentence</span></div>
+            <p>Describe a product. Craftors models every part as solid CAD, checks how the parts fit, and exports
+              files a printer or machine shop can use.</p>
+            <form className="sheet-prompt" onSubmit={event=>{
+              event.preventDefault();
+              router.push(prompt.trim()?`/projects?prompt=${encodeURIComponent(prompt.trim())}`:"/projects");
+            }}>
+              <label htmlFor="hero-prompt">Describe your product</label>
+              <div>
+                <input id="hero-prompt" maxLength={3000} value={prompt} onChange={event=>setPrompt(event.target.value)}
+                  placeholder="A tabletop refractor on a tripod with a finder scope"/>
+                <button type="submit" className="sheet-button">Draw it <ArrowRight size={16}/></button>
               </div>
-            </motion.div>
-            <div className="hero-preview">
-              <div className="preview-frame reel-frame">
-                <div className="preview-corner corner-tl"/><div className="preview-corner corner-tr"/>
-                <div className="preview-corner corner-bl"/><div className="preview-corner corner-br"/>
-                <HeroReel/>
-              </div>
-              <p className="reel-caption">Four products built from one sentence each: an environmental sensor, a phone stand,
-                a Raspberry Pi case and a desk organizer.</p>
-            </div>
+            </form>
+            <Link className="sheet-link" href={drawing?`/projects/${drawing.id}`:"/projects"}>
+              Open the quadcopter drawing <ArrowRight size={14}/></Link>
           </div>
-        </section>
-        <div className="capability-bar" id="capabilities">
-          <div><Sparkles/><span>AI design builder</span></div>
-          <div><Box/><span>Parametric CAD</span></div>
-          <div><CircuitBoard/><span>Hardware assemblies</span></div>
-          <div><Printer/><span>Print preparation</span></div>
-        </div>
-
-        <section className="landing-section workflow" id="workflow">
-          <div className="section-intro">
-            <h2>From a sentence to<br/>something you can hold.</h2>
-            <p>Keep the prompt, parts, and engineering decisions in one project. Change a dimension or move a component and generate a new revision from the same design.</p>
-          </div>
-          <div className="workflow-rail">
-            {[
-              {Icon:Command,title:"Describe the product",copy:"Start with a plain-language request. Add dimensions, constraints, or the hardware you want to fit."},
-              {Icon:Crosshair,title:"Inspect and refine",copy:"Open the generated solids, edit parameters, and check component placement before committing to a revision."},
-              {Icon:ArrowDownRight,title:"Prepare and export",copy:"Orient printable parts, review mesh checks, and download STEP, STL, 3MF, or a bill of materials."},
-            ].map(({Icon,title,copy})=><motion.article key={title} initial={{opacity:.74,y:13}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.25}} transition={{duration:.4}}>
-              <span className="step-icon"><Icon size={21}/></span><h3>{title}</h3><p>{copy}</p>
-            </motion.article>)}
-          </div>
-          <a className="scroll-link" href="#examples">Browse editable examples <ArrowDown size={15}/></a>
+          <figure className="sheet-view">
+            <div className="sheet-view-frame"><HeroReel/></div>
+            <figcaption><b>View A</b>Five products, each built from one sentence and recorded from the example projects.</figcaption>
+          </figure>
+          <dl className="title-block" aria-label="Quadcopter example, compiled revision">
+            <div className="span-2"><dt>Title</dt><dd>{drawing?.name??"—"}</dd></div>
+            <div><dt>Sheet</dt><dd>1 of 1</dd></div>
+            <div><dt>Rev</dt><dd>{drawingRev}</dd></div>
+            <div className="span-2"><dt>Checked</dt><dd>{manifest?`${manifest.components.length} parts · ${collisions} collisions`:"—"}</dd></div>
+            <div><dt>Units</dt><dd>mm</dd></div>
+            <div><dt>Formats</dt><dd>{manifest?manifest.exports.filter(f=>f!=="glb").map(f=>f.toUpperCase()).join(" · "):"—"}</dd></div>
+          </dl>
         </section>
 
-        <section className="landing-section examples-section" id="examples">
-          <div className="section-intro">
-            <h2>Open a working design.</h2>
-            <p>Explore the assembly and design history, then make a copy to try your own changes.</p>
+        <section className="sheet-notes" id="notes" aria-labelledby="notes-title">
+          <h2 id="notes-title">General notes</h2>
+          <ol>{NOTES.map(([title,copy],i)=><li key={title}><span className="balloon">{i+1}</span>
+            <div><strong>{title}</strong><p>{copy}</p></div></li>)}</ol>
+          <div className="revision-table">
+            <table>
+              <caption>Revisions of the environmental sensor example</caption>
+              <thead><tr><th>Rev</th><th>Description</th><th>Date</th></tr></thead>
+              <tbody>{revisions.length?revisions.map(rev=><tr key={rev.id}>
+                <td><svg className="rev-mark" viewBox="0 0 28 24" role="img" aria-label={`Revision ${rev.letter}`}><path d="M14 2 26 22H2Z"/><text x="14" y="19">{rev.letter}</text></svg></td><td>{rev.instruction}</td><td>{shortDate(rev.created_at)}</td></tr>):
+                <tr><td>—</td><td>Loading revisions</td><td/></tr>}</tbody>
+            </table>
           </div>
-          <div className="examples-browser">
-            <div className="example-art" ref={exampleStage}>
-              {showExample&&(shown?.revision?<Viewport key={shown.id} hero grid project={shown.id} revision={shown.revision}
-                exploded={active==="sensor"||active==="pi"||active==="enclosure"}/>:
-                <div className="hero-scene-state" role="status">{!example||previewError===example.id?
-                  "Preview unavailable":"Loading the selected CAD model…"}</div>)}
+        </section>
+
+        <section className="sheet-examples" id="examples" aria-labelledby="examples-title">
+          <h2 id="examples-title">Example drawings</h2>
+          <p className="sheet-lede">Open any of these, turn it, take it apart, then copy it and change what you need.</p>
+          <div className="examples-sheet">
+            <div className="example-model" ref={stage}>
+              {showModel&&(shown?.revision?<Viewport key={shown.id} hero grid project={shown.id} revision={shown.revision}/>:
+                <div className="hero-scene-state" role="status">{selected&&previewError===selected.id?
+                  "Preview unavailable":"Loading the selected drawing…"}</div>)}
+              <span className="view-label">View B · {selected?.name??"Example"}</span>
             </div>
-            <div className="example-selector">
-              {examples.map(({key,label,suffix,Icon})=><button key={key} aria-pressed={key===active} onClick={()=>{setPreviewError("");setActive(key);}}>
-                <Icon size={20}/><span><strong>{label}</strong><small>{suffix}</small></span><ChevronRight size={18}/>
-              </button>)}
-              <Link className="button primary" href={example?`/projects/${example.id}`:"/projects"}>Open this design<ArrowRight size={16}/></Link>
+            <div className="parts-list">
+              <table>
+                <thead><tr><th>Item</th><th>Drawing</th></tr></thead>
+                <tbody>{projects.map((project,i)=><tr key={project.id} aria-selected={project.example===active}>
+                  <td>{String(i+1).padStart(2,"0")}</td>
+                  <td><button onClick={()=>{setPreviewError("");setActive(project.example!);}} aria-pressed={project.example===active}>
+                    <strong>{project.name}</strong><small>{project.description}</small></button></td>
+                </tr>)}</tbody>
+              </table>
+              <Link className="sheet-button" href={selected?`/projects/${selected.id}`:"/projects"}>Open this drawing <ArrowRight size={16}/></Link>
             </div>
           </div>
         </section>
       </main>
-      <footer className="site-footer"><Brand/><LegalLinks className="site-footer-links"/><Link href="/projects">Workspace <ArrowRight size={15}/></Link></footer>
-    </div>
-  </MotionConfig>;
-}
 
+      <footer className="sheet-footer">
+        <Brand/>
+        <LegalLinks className="site-footer-links"/>
+        <Link href="/projects">Workspace <ArrowRight size={14}/></Link>
+      </footer>
+    </div>
+  </div>;
+}

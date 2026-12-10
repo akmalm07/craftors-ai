@@ -20,7 +20,7 @@ export default function HeroReel() {
   },[reduced]);
   return <>
     <video ref={video} className="hero-video" muted loop playsInline preload="auto" autoPlay={!reduced}
-      poster="/media/build-reel-poster.jpg" aria-label="Animation of Craftors building four products step by step"
+      poster="/media/build-reel-poster.jpg" aria-label="Animation of Craftors building five products part by part, then showing each as an exploded view"
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}>
       <source src="/media/build-reel.mp4" type="video/mp4"/>
       <source src="/media/build-reel.webm" type="video/webm"/>

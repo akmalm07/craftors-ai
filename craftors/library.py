@@ -35,7 +35,8 @@ RRF_K = 60
 MAX_CANDIDATES = 5000
 # Nominal material prices for a relative production-cost estimate, USD per gram of printed material.
 PRICE_PER_G = {"PLA": 0.025, "PETG": 0.028, "ABS": 0.027, "TPU": 0.045, "PA12": 0.12, "Resin": 0.09,
-               "Aluminum": 0.30, "Stainless Steel": 0.50}
+               "Aluminum": 0.30, "Stainless Steel": 0.50,
+               "Carbon Fiber": 0.20}
 STOP = {"a", "an", "and", "the", "of", "for", "to", "with", "in", "on", "by", "is", "it", "my", "me", "make",
         "please", "can", "you", "that", "this", "design", "create", "build", "new", "i", "want", "need", "like"}
 

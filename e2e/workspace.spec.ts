@@ -184,7 +184,7 @@ test("AI presents successive CAD frames in the viewport",async({page})=>{
 
 test("Landing and mobile · autoplaying build video, examples in 3D, and enter a project",async({page})=>{
   await page.goto("/");
-  await expect(page.getByRole("heading",{level:1})).toHaveText(/Think it\.\s*Then build it\./);
+  await expect(page.getByRole("heading",{level:1})).toHaveText(/Drawn, checked\s*and ready to make\./);
   const video=page.locator("video.hero-video");
   await expect(video).toBeVisible();
   await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.muted&&v.loop&&!v.paused&&v.readyState>=2)).toBe(true);
@@ -195,13 +195,16 @@ test("Landing and mobile · autoplaying build video, examples in 3D, and enter a
   await page.getByRole("button",{name:"Play animation"}).click();
   await page.screenshot({path:"output/playwright/landing-desktop.png"});
   await page.locator("#examples").scrollIntoViewIfNeeded();
-  await expect(page.locator(".example-art canvas")).toBeVisible();
+  await expect(page.locator(".example-model canvas")).toBeVisible();
+  await page.getByRole("button",{name:/Tabletop Refractor/}).click();
+  await expect(page.locator(".example-model .view-label")).toContainText("Tabletop Refractor");
+  await expect(page.locator(".title-block")).toContainText("Collisions");
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForTimeout(600);
   await page.screenshot({path:"output/playwright/landing-mobile.png"});
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth",390);
-  await page.getByRole("link",{name:"Explore a real prototype"}).click();
+  await page.getByRole("link",{name:"Open the quadcopter drawing"}).click();
   await expect(page.getByText("Example project. Make a copy to edit its design.")).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
   await page.screenshot({path:"output/playwright/builder-mobile.png"});

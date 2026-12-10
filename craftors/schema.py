@@ -13,7 +13,8 @@ Angle = Annotated[float, Field(ge=-360, le=360, allow_inf_nan=False)]
 Vec = tuple[Distance, Distance, Distance]
 Rotation = tuple[Angle, Angle, Angle]
 Dimensions = tuple[Size, Size, Size]
-Material = Literal["PLA", "PETG", "ABS", "TPU", "PA12", "Resin", "Stainless Steel", "Aluminum", "PCB", "Hardware"]
+Material = Literal["PLA", "PETG", "ABS", "TPU", "PA12", "Resin", "Stainless Steel", "Aluminum", "Carbon Fiber", "PCB",
+                   "Hardware"]
 Family = Literal["stand", "pi", "sensor", "enclosure", "organizer", "custom"]
 
 

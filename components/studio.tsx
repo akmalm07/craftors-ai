@@ -6,7 +6,7 @@
 import { Environment, Lightformer } from "@react-three/drei";
 
 export function StudioEnvironment({intensity=1}:{intensity?:number}) {
-  return <Environment resolution={256} frames={2} environmentIntensity={intensity}>
+  return <Environment resolution={256} frames={Infinity} environmentIntensity={intensity}>
     <color attach="background" args={["#3a4246"]}/>
     <Lightformer form="rect" intensity={3.2} color="#fff6ec" position={[-4,5,3]} rotation={[-.8,-.6,0]} scale={[6,3,1]}/>
     <Lightformer form="rect" intensity={2.1} color="#eaf3ff" position={[5,3,2]} rotation={[-.4,.9,0]} scale={[4,5,1]}/>

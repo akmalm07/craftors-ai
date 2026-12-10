@@ -11,8 +11,8 @@ from .designs import hardware
 from .schema import Component, DesignGraph, Feature, ProductSpec
 
 SHOWCASE = {
-    "drone": ("Quadcopter Frame", "A 220 mm class quadcopter: a nylon X frame with landing legs, four motors, "
-              "propellers, a flight controller under a canopy, a camera pod and an underslung battery."),
+    "drone": ("Quadcopter Frame", "A 220 mm class quadcopter: stacked carbon plates with bolt-on arms and tube "
+              "legs, four motors and propellers, a flight controller under a canopy, a gimbal camera and a strapped battery."),
     "telescope": ("Tabletop Refractor", "An 80 mm class refractor on an alt-azimuth fork and a tabletop tripod, "
                   "with a dew shield, finder scope, focuser and eyepiece."),
 }
@@ -41,65 +41,95 @@ def part(id, name, material, color, features, position=(0, 0, 0), rotation=(0, 0
 
 
 def drone():
-    reach, deck = 78, 38
-    frame = [feature("box", dimensions=(70, 56, 4)),
-             feature("extrude", profile=bar(2 * reach * math.sqrt(2) + 12, 16, 45), amount=4),
-             feature("extrude", profile=bar(2 * reach * math.sqrt(2) + 12, 16, -45), amount=4)]
-    for x in (-reach, reach):
-        for y in (-reach, reach):
-            frame.append(feature("cylinder", radius=14, dimensions=(28, 28, 4), at=(x, y, 0)))
-    for x in (-50, 50):
-        for y in (-50, 50):
-            frame.append(feature("cylinder", radius=4, dimensions=(8, 8, 32), at=(x, y, -32)))
-            frame.append(feature("sphere", radius=5.5, at=(x, y, -32)))
-    for x in (-12.5, 12.5):
-        for y in (-12.5, 12.5):
-            frame.append(feature("cylinder", radius=2.2, dimensions=(4.4, 4.4, 6), at=(x, y, 4)))
-    top = deck + 4
-    parts = [part("frame", "X frame with landing legs", "PA12", "#2b3034", frame, position=(0, 0, deck))]
+    """A stacked carbon frame: bottom plate, four bolt-on arms with tube legs, standoffs and a top plate."""
+    B, reach = 46.0, 80 * math.sqrt(2)
+    plate_top, arm_top, deck = B + 3, B + 8, B + 30
+    standoffs = [(34, 12), (-34, 12), (-34, -12), (34, -12)]
+    parts = [part("bottom-plate", "Bottom plate", "Carbon Fiber", "#24272b", [
+        feature("extrude", profile=[(56, 0), (44, 32), (-44, 32), (-56, 0), (-44, -32), (44, -32)], amount=3),
+        *[feature("hole", radius=6, dimensions=(12, 12, 5), at=(x, y, -1)) for x in (-24, 0, 24) for y in (-18, 18)],
+        feature("cutout", dimensions=(4, 22, 5), at=(-8, 0, -1)),
+        feature("cutout", dimensions=(4, 22, 5), at=(8, 0, -1)),
+    ], position=(0, 0, B), printable=False)]
+    for index, heading in enumerate((45, 135, 225, 315), 1):
+        parts.append(part(f"arm-{index}", f"Carbon arm {index}", "Carbon Fiber", "#24272b", [
+            feature("extrude", profile=[(16, -8), (reach - 6, -9), (reach - 6, 9), (16, 8)], amount=5),
+            feature("cylinder", radius=15, dimensions=(30, 30, 5), at=(reach, 0, 0)),
+            feature("cutout", dimensions=(22, 6, 7), at=(48, 0, -1)),
+            feature("cutout", dimensions=(18, 6, 7), at=(78, 0, -1)),
+            feature("hole", radius=3.5, dimensions=(7, 7, 7), at=(reach, 0, -1)),
+            *[feature("hole", radius=1.6, dimensions=(3.2, 3.2, 7), at=(round(reach + dx, 3), dy, -1))
+              for dx, dy in ((8, 0), (-8, 0), (0, 8), (0, -8))],
+            feature("cylinder", radius=4, dimensions=(8, 8, B - 3), at=(60, 0, -(B + 3) + 6)),
+            feature("sphere", radius=6, at=(60, 0, -(B + 3) + 6)),
+        ], position=(0, 0, plate_top), rotation=(0, 0, heading), printable=False))
+    for index, (x, y) in enumerate(standoffs, 1):
+        parts.append(part(f"standoff-{index}", f"Standoff {index}", "Aluminum", "#3567d4", [
+            feature("cylinder", radius=2.6, dimensions=(5.2, 5.2, deck - plate_top))], position=(x, y, plate_top),
+            printable=False))
     parts.append(part("board", "Flight controller", "PCB", "#1d6b4a", [
-        feature("box", dimensions=(32, 32, 1.6)),
+        feature("box", dimensions=(36, 36, 1.6)),
         feature("box", dimensions=(9, 9, 1.4), at=(0, 0, 1.6)),
-        feature("box", dimensions=(5, 3, 1), at=(-9, 9, 1.6)),
-        feature("box", dimensions=(4, 6, 2.2), at=(10, -8, 1.6)),
-        feature("hole", radius=1.6, dimensions=(3.2, 3.2, 4), at=(12.5, 12.5, -1)),
-        feature("hole", radius=1.6, dimensions=(3.2, 3.2, 4), at=(-12.5, 12.5, -1)),
-        feature("hole", radius=1.6, dimensions=(3.2, 3.2, 4), at=(12.5, -12.5, -1)),
-        feature("hole", radius=1.6, dimensions=(3.2, 3.2, 4), at=(-12.5, -12.5, -1)),
-    ], position=(0, 0, top + 6), printable=False))
-    for index, (x, y) in enumerate(((reach, reach), (-reach, reach), (-reach, -reach), (reach, -reach)), 1):
-        parts.append(part(f"motor-{index}", f"Brushless motor {index}", "Aluminum", "#b8352b", [
-            feature("cylinder", radius=11, dimensions=(22, 22, 4)),
-            feature("cylinder", radius=14, dimensions=(28, 28, 13), at=(0, 0, 4)),
-            feature("cylinder", radius=6, dimensions=(12, 12, 1.5), at=(0, 0, 17)),
-            feature("cylinder", radius=2.5, dimensions=(5, 5, 9), at=(0, 0, 18.5)),
-        ], position=(x, y, top), printable=False))
-    parts.append(part("battery", "4S LiPo battery", "Hardware", "#30363d", [
-        feature("box", dimensions=(74, 35, 26)),
-        feature("fillet", amount=4),
-        feature("box", dimensions=(62, 36, 6), at=(0, 0, 10)),
-    ], position=(0, 0, deck - 27), printable=False))
-    parts.append(part("canopy", "Canopy", "PETG", "#e9eef0", [revolved([
-        (26, 0), (25.2, 7), (22.5, 13.5), (17.5, 19), (10, 22.5), (0, 23.6),
-        (0, 21.8), (9.2, 20.8), (16, 17.6), (20.8, 12.6), (23.4, 6.6), (24.2, 0)])],
-        position=(0, 0, top)))
-    parts.append(part("camera", "FPV camera pod", "Aluminum", "#24292e", [
-        feature("box", dimensions=(18, 19, 18)),
-        feature("cylinder", radius=7, dimensions=(14, 14, 6), at=(0, 0, 18)),
-        feature("cylinder", radius=5, dimensions=(10, 10, 1.2), at=(0, 0, 24)),
-    ], position=(29.5, 0, top + 9), rotation=(0, 90, 0), printable=False))
-    for index, (x, y) in enumerate(((31, 23), (-31, 23), (-31, -23), (31, -23)), 1):
-        screw = hardware("m3-screw", f"screw-{index}", (x, y, top - 7.4), f"Frame screw {index}")
-        parts.append(screw)
+        feature("box", dimensions=(6, 4, 1.2), at=(-10, 10, 1.6)),
+        feature("box", dimensions=(4, 7, 2.4), at=(11, -9, 1.6)),
+        feature("box", dimensions=(8, 3, 2.2), at=(-12, -14, 1.6)),
+        *[feature("cylinder", radius=2.2, dimensions=(4.4, 4.4, 4), at=(x, y, -4))
+          for x in (-15.25, 15.25) for y in (-15.25, 15.25)],
+    ], position=(0, 0, arm_top + 4), printable=False))
+    for index, heading in enumerate((45, 135, 225, 315), 1):
+        x, y = (round(80 * math.copysign(1, math.cos(math.radians(heading))), 3),
+                round(80 * math.copysign(1, math.sin(math.radians(heading))), 3))
+        parts.append(part(f"motor-{index}", f"Brushless motor {index}", "Aluminum", "#1f2328", [
+            feature("cylinder", radius=12, dimensions=(24, 24, 3)),
+            feature("cylinder", radius=14, dimensions=(28, 28, 15), at=(0, 0, 3)),
+            feature("cutout", dimensions=(30, 4, 5), at=(0, 0, 4)),
+            feature("cutout", dimensions=(4, 30, 5), at=(0, 0, 4)),
+            feature("cylinder", radius=8, dimensions=(16, 16, 1.5), at=(0, 0, 18)),
+            feature("cylinder", radius=2.5, dimensions=(5, 5, 9), at=(0, 0, 19.5)),
+        ], position=(x, y, arm_top), printable=False))
+    parts.append(part("top-plate", "Top plate", "Carbon Fiber", "#24272b", [
+        feature("extrude", profile=[(44, 0), (40, 28), (-40, 28), (-44, 0), (-40, -28), (40, -28)], amount=2),
+        *[feature("hole", radius=1.7, dimensions=(3.4, 3.4, 4), at=(x, y, -1)) for x, y in standoffs],
+        feature("cutout", dimensions=(14, 5, 4), at=(0, 22, -1)),
+        feature("cutout", dimensions=(14, 5, 4), at=(0, -22, -1)),
+    ], position=(0, 0, deck), printable=False))
+    for index, (x, y) in enumerate(standoffs, 1):
+        parts.append(hardware("m3-screw", f"screw-{index}", (x, y, deck + 2 - 7.45), f"Plate screw {index}"))
+    parts.append(part("canopy", "Canopy", "PETG", "#3d434a", [
+        feature("extrude", profile=[(30, 0), (20, 18), (-22, 18), (-26, 10), (-26, -10), (-22, -18), (20, -18)],
+                amount=12),
+        feature("extrude", profile=[(22, 0), (14, 12), (-16, 12), (-19, 7), (-19, -7), (-16, -12), (14, -12)],
+                amount=4, at=(0, 0, 12)),
+    ], position=(0, 0, deck + 2)))
+    parts.append(part("battery", "4S LiPo battery", "Hardware", "#2f353b", [
+        feature("box", dimensions=(72, 35, 27)), feature("fillet", amount=3)], position=(-8, 0, B - 28),
+        printable=False))
+    parts.append(part("strap", "Battery strap", "TPU", "#c0392b", [
+        feature("box", dimensions=(14, 39, 30)),
+        feature("cutout", dimensions=(16, 35.4, 27.4), at=(0, 0, 1.8))], position=(-8, 0, B - 30)))
+    parts.append(part("gimbal", "Gimbal bracket", "Aluminum", "#2b3035", [
+        feature("box", dimensions=(26, 38, 3), at=(0, 0, 22)),
+        feature("box", dimensions=(16, 3, 22), at=(0, 17.5, 0)),
+        feature("box", dimensions=(16, 3, 22), at=(0, -17.5, 0)),
+    ], position=(45, 0, B - 25), printable=False))
+    parts.append(part("camera", "FPV camera", "Aluminum", "#1b1e22", [
+        feature("box", dimensions=(18, 26, 20)),
+        feature("cylinder", radius=8.5, dimensions=(17, 17, 7), at=(0, 0, 20)),
+    ], position=(35, 0, B - 14), rotation=(0, 90, 0), printable=False))
+    parts.append(part("lens", "Camera lens", "Resin", "#7fb6e0", [
+        feature("cylinder", radius=6.5, dimensions=(13, 13, 1.6))], position=(62.05, 0, B - 14),
+        rotation=(0, 90, 0), printable=False))
     blade = [(5, -4.5), (22, -8), (44, -7.5), (58, -4.5), (63, -1), (62, 2.5), (52, 4.8), (30, 6.2), (12, 5.4),
              (5, 4)]
-    for index, (x, y) in enumerate(((reach, reach), (-reach, reach), (-reach, -reach), (reach, -reach)), 1):
-        parts.append(part(f"prop-{index}", f"Propeller {index}", "PLA", "#f08a3c", [
+    for index, heading in enumerate((45, 135, 225, 315), 1):
+        x, y = (round(80 * math.copysign(1, math.cos(math.radians(heading))), 3),
+                round(80 * math.copysign(1, math.sin(math.radians(heading))), 3))
+        parts.append(part(f"prop-{index}", f"Propeller {index}", "PLA", "#454b52", [
             feature("cylinder", radius=5.5, dimensions=(11, 11, 6)),
             feature("extrude", profile=blade, amount=1.8, at=(0, 0, 2)),
             feature("extrude", profile=[(-a, -b) for a, b in blade], amount=1.8, at=(0, 0, 2)),
             feature("hole", radius=2.65, dimensions=(5.3, 5.3, 8), at=(0, 0, -1)),
-        ], position=(x, y, top + 20.5), rotation=(0, 0, 35 + 50 * index)))
+        ], position=(x, y, arm_top + 21), rotation=(0, 0, 35 + 50 * index)))
     return ProductSpec(
         name=SHOWCASE["drone"][0], family="custom", description=SHOWCASE["drone"][1],
         requirements=["Use millimeters for all engineering dimensions.",
