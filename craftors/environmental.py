@@ -41,14 +41,14 @@ ALPHA = {1.0: 0.01160, 1.2: 0.01353, 1.4: 0.01484, 1.6: 0.01570, 1.8: 0.01620, 2
 def plate_under_point_load(a, b, t, load, material, process, contact_radius=7.5):
     """Peak stress (MPa) and deflection (mm) of a simply supported plate a×b×t under a central load (N)."""
     a, b = max(a, b), min(a, b)
-    poisson = 0.33 if material in {"Aluminum", "Stainless Steel"} else 0.35
+    poisson = 0.33 if material in {"Aluminum", "Stainless Steel"} else 0.3 if material == "Carbon Fiber" else 0.35
     radius = contact_radius if contact_radius >= 0.5 * t else math.sqrt(1.6 * contact_radius ** 2 + t ** 2) - 0.675 * t
     stress = 3 * load / (2 * math.pi * t ** 2) * ((1 + poisson) * math.log(2 * b / (math.pi * radius))
                                                    + interpolate(a / b, BETA))
     rigidity = MATERIALS[material]["modulus"] * (t / 1000) ** 3 / (12 * (1 - poisson ** 2))
     deflection = interpolate(a / b, ALPHA) * load * (b / 1000) ** 2 / rigidity * 1000
     allowed = MATERIALS[material]["yield_mpa"] * (FDM_STRENGTH if process == "fdm" and material not in {
-        "Aluminum", "Stainless Steel"} else 1.0)
+        "Aluminum", "Stainless Steel", "Carbon Fiber"} else 1.0)
     return stress, deflection, allowed
 
 

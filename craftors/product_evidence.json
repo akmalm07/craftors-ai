@@ -1,0 +1,6173 @@
+{
+ "engine": "cadquery-2.7.0-craftors-9",
+ "generated": "2026-12-09",
+ "method": "Compiled with the production CAD compiler; closed manifold meshes, OCCT solid intersection, verification tests and design rules. Computational evidence only; no physical testing.",
+ "passed": 200,
+ "results": {
+  "battery-box-c2-c1-h30": {
+   "intersection_checks": 4,
+   "mass_g": 43.29,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 43.29,
+   "reasons": [],
+   "seconds": 3.09,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.333,
+     "expected": "<= 2.00",
+     "id": "bd-latch",
+     "kind": "snap_fit_strain",
+     "message": "The 12 mm PETG arm (1.6 mm thick, tip/root 1) deflects 0.8 mm at 1.33 % strain, allowed 2.00 %. Deflection force about 8.0 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "battery-box-c2-c2-h30": {
+   "intersection_checks": 4,
+   "mass_g": 34.88,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 34.88,
+   "reasons": [],
+   "seconds": 3.0,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.333,
+     "expected": "<= 2.00",
+     "id": "bd-latch",
+     "kind": "snap_fit_strain",
+     "message": "The 12 mm PETG arm (1.6 mm thick, tip/root 1) deflects 0.8 mm at 1.33 % strain, allowed 2.00 %. Deflection force about 8.0 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "battery-box-c3-c1-h30": {
+   "intersection_checks": 4,
+   "mass_g": 53.34,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 53.34,
+   "reasons": [],
+   "seconds": 3.06,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.333,
+     "expected": "<= 2.00",
+     "id": "bd-latch",
+     "kind": "snap_fit_strain",
+     "message": "The 12 mm PETG arm (1.6 mm thick, tip/root 1) deflects 0.8 mm at 1.33 % strain, allowed 2.00 %. Deflection force about 8.0 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "battery-box-c4-c1-h30": {
+   "intersection_checks": 4,
+   "mass_g": 63.38,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 63.38,
+   "reasons": [],
+   "seconds": 3.47,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.333,
+     "expected": "<= 2.00",
+     "id": "bd-latch",
+     "kind": "snap_fit_strain",
+     "message": "The 12 mm PETG arm (1.6 mm thick, tip/root 1) deflects 0.8 mm at 1.33 % strain, allowed 2.00 %. Deflection force about 8.0 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "battery-box-c4-c2-h30": {
+   "intersection_checks": 4,
+   "mass_g": 48.9,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 48.9,
+   "reasons": [],
+   "seconds": 3.33,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.333,
+     "expected": "<= 2.00",
+     "id": "bd-latch",
+     "kind": "snap_fit_strain",
+     "message": "The 12 mm PETG arm (1.6 mm thick, tip/root 1) deflects 0.8 mm at 1.33 % strain, allowed 2.00 %. Deflection force about 8.0 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "bike-mount-b22p2": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.8,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "bike-mount-b25p4": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.8,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "bike-mount-b28": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.91,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "bike-mount-b31p8": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.98,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "bike-mount-b35": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 1.0,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cable-station-c3-c4": {
+   "intersection_checks": 0,
+   "mass_g": 11.36,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 8.86,
+   "reasons": [],
+   "seconds": 1.28,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c1-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c2-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c3-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "cable-station-c4-c4": {
+   "intersection_checks": 0,
+   "mass_g": 14.02,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 10.88,
+   "reasons": [],
+   "seconds": 1.64,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c1-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c2-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c3-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c4-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "cable-station-c5-c5": {
+   "intersection_checks": 0,
+   "mass_g": 17.22,
+   "ok": true,
+   "parts": 6,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 13.45,
+   "reasons": [],
+   "seconds": 2.36,
+   "solids": 6,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.128,
+     "expected": "<= 3.20",
+     "id": "c1-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 6.82 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.55 mm at 2.13 % strain, allowed 3.20 %. Deflection force about 12.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.128,
+     "expected": "<= 3.20",
+     "id": "c2-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 6.82 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.55 mm at 2.13 % strain, allowed 3.20 %. Deflection force about 12.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.128,
+     "expected": "<= 3.20",
+     "id": "c3-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 6.82 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.55 mm at 2.13 % strain, allowed 3.20 %. Deflection force about 12.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.128,
+     "expected": "<= 3.20",
+     "id": "c4-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 6.82 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.55 mm at 2.13 % strain, allowed 3.20 %. Deflection force about 12.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.128,
+     "expected": "<= 3.20",
+     "id": "c5-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 6.82 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.55 mm at 2.13 % strain, allowed 3.20 %. Deflection force about 12.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "cable-station-c6-c6": {
+   "intersection_checks": 0,
+   "mass_g": 20.17,
+   "ok": true,
+   "parts": 7,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 15.76,
+   "reasons": [],
+   "seconds": 2.89,
+   "solids": 7,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c1-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c2-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c3-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c4-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c5-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 1.837,
+     "expected": "<= 3.20",
+     "id": "c6-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 7.92 mm PETG arm (1.2 mm thick, tip/root 1) deflects 0.64 mm at 1.84 % strain, allowed 3.20 %. Deflection force about 9.3 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "cable-station-c8-c4": {
+   "intersection_checks": 0,
+   "mass_g": 24.65,
+   "ok": true,
+   "parts": 9,
+   "physical_tests_required": [
+    "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 18.96,
+   "reasons": [],
+   "seconds": 3.19,
+   "solids": 9,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c1-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c2-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c3-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c4-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c5-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c6-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c7-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    },
+    {
+     "actual": 2.281,
+     "expected": "<= 3.20",
+     "id": "c8-clip",
+     "kind": "snap_fit_strain",
+     "message": "The 5.5 mm PETG arm (1 mm thick, tip/root 1) deflects 0.46 mm at 2.28 % strain, allowed 3.20 %. Deflection force about 11.6 N.",
+     "status": "PASS",
+     "unit": "%"
+    }
+   ]
+  },
+  "cable-tray-l120": {
+   "intersection_checks": 0,
+   "mass_g": 54.79,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 54.79,
+   "reasons": [],
+   "seconds": 0.59,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 17.63,
+     "expected": "safety >= 2, deflection <= 0.60 mm",
+     "id": "bp-lip",
+     "kind": "beam_bending",
+     "message": "A 19.6 N tip load on the 12 \u00d7 120 \u00d7 2.4 mm PETG arm gives 2.0 MPa (safety factor 17.6, required 2) and 0.04 mm tip deflection (limit 0.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "cable-tray-l150": {
+   "intersection_checks": 0,
+   "mass_g": 70.26,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 70.26,
+   "reasons": [],
+   "seconds": 0.56,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 22.04,
+     "expected": "safety >= 2, deflection <= 0.60 mm",
+     "id": "bp-lip",
+     "kind": "beam_bending",
+     "message": "A 19.6 N tip load on the 12 \u00d7 150 \u00d7 2.4 mm PETG arm gives 1.6 MPa (safety factor 22.0, required 2) and 0.03 mm tip deflection (limit 0.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "cable-tray-l170": {
+   "intersection_checks": 0,
+   "mass_g": 80.57,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 80.57,
+   "reasons": [],
+   "seconds": 0.61,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 24.98,
+     "expected": "safety >= 2, deflection <= 0.60 mm",
+     "id": "bp-lip",
+     "kind": "beam_bending",
+     "message": "A 19.6 N tip load on the 12 \u00d7 170 \u00d7 2.4 mm PETG arm gives 1.4 MPa (safety factor 25.0, required 2) and 0.03 mm tip deflection (limit 0.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "cable-tray-l190": {
+   "intersection_checks": 0,
+   "mass_g": 90.89,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 90.89,
+   "reasons": [],
+   "seconds": 0.67,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 27.92,
+     "expected": "safety >= 2, deflection <= 0.60 mm",
+     "id": "bp-lip",
+     "kind": "beam_bending",
+     "message": "A 19.6 N tip load on the 12 \u00d7 190 \u00d7 2.4 mm PETG arm gives 1.3 MPa (safety factor 27.9, required 2) and 0.02 mm tip deflection (limit 0.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "cable-tray-l210": {
+   "intersection_checks": 0,
+   "mass_g": 101.2,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 101.2,
+   "reasons": [],
+   "seconds": 0.58,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 30.86,
+     "expected": "safety >= 2, deflection <= 0.60 mm",
+     "id": "bp-lip",
+     "kind": "beam_bending",
+     "message": "A 19.6 N tip load on the 12 \u00d7 210 \u00d7 2.4 mm PETG arm gives 1.2 MPa (safety factor 30.9, required 2) and 0.02 mm tip deflection (limit 0.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "camera-plate-w100-d60": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "camera-plate-w120-d70": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.38,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "camera-plate-w60-d40": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.53,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "camera-plate-w70-d45": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.48,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "camera-plate-w80-d50": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.45,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "card-holder-a72": {
+   "intersection_checks": 0,
+   "mass_g": 85.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 46.64,
+   "reasons": [],
+   "seconds": 0.2,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "card-holder-a76": {
+   "intersection_checks": 0,
+   "mass_g": 85.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 46.31,
+   "reasons": [],
+   "seconds": 0.23,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "card-holder-a80": {
+   "intersection_checks": 0,
+   "mass_g": 85.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 46.06,
+   "reasons": [],
+   "seconds": 0.19,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "card-holder-a84": {
+   "intersection_checks": 0,
+   "mass_g": 85.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 45.88,
+   "reasons": [],
+   "seconds": 0.17,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "card-holder-a88": {
+   "intersection_checks": 0,
+   "mass_g": 85.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 45.76,
+   "reasons": [],
+   "seconds": 0.17,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "charging-dock-w100-a75": {
+   "intersection_checks": 0,
+   "mass_g": 136.77,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 75.56,
+   "reasons": [],
+   "seconds": 0.52,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "charging-dock-w75-a60": {
+   "intersection_checks": 0,
+   "mass_g": 128.28,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 72.2,
+   "reasons": [],
+   "seconds": 0.48,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "charging-dock-w80-a65": {
+   "intersection_checks": 0,
+   "mass_g": 119.61,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 67.22,
+   "reasons": [],
+   "seconds": 0.61,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "charging-dock-w85-a70": {
+   "intersection_checks": 0,
+   "mass_g": 117.71,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 65.88,
+   "reasons": [],
+   "seconds": 0.56,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "charging-dock-w90-a72": {
+   "intersection_checks": 0,
+   "mass_g": 123.4,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 68.75,
+   "reasons": [],
+   "seconds": 0.5,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "coaster-set-d100": {
+   "intersection_checks": 4,
+   "mass_g": 125.81,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 120.86,
+   "reasons": [],
+   "seconds": 0.98,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "coaster-set-d105": {
+   "intersection_checks": 4,
+   "mass_g": 136.54,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 131.34,
+   "reasons": [],
+   "seconds": 1.05,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "coaster-set-d85": {
+   "intersection_checks": 4,
+   "mass_g": 96.2,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 91.98,
+   "reasons": [],
+   "seconds": 1.09,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "coaster-set-d90": {
+   "intersection_checks": 4,
+   "mass_g": 105.66,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 101.19,
+   "reasons": [],
+   "seconds": 1.0,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "coaster-set-d95": {
+   "intersection_checks": 4,
+   "mass_g": 115.52,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 110.81,
+   "reasons": [],
+   "seconds": 1.03,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "controller-box-b2": {
+   "intersection_checks": 7,
+   "mass_g": 38.67,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 38.67,
+   "reasons": [],
+   "seconds": 2.66,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "controller-box-b3": {
+   "intersection_checks": 9,
+   "mass_g": 47.47,
+   "ok": true,
+   "parts": 6,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 47.47,
+   "reasons": [],
+   "seconds": 3.2,
+   "solids": 6,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "controller-box-b4": {
+   "intersection_checks": 11,
+   "mass_g": 56.28,
+   "ok": true,
+   "parts": 7,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 56.28,
+   "reasons": [],
+   "seconds": 3.47,
+   "solids": 7,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "controller-box-b5": {
+   "intersection_checks": 13,
+   "mass_g": 65.09,
+   "ok": true,
+   "parts": 8,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 65.09,
+   "reasons": [],
+   "seconds": 3.75,
+   "solids": 8,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "controller-box-b6": {
+   "intersection_checks": 15,
+   "mass_g": 73.89,
+   "ok": true,
+   "parts": 9,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 73.89,
+   "reasons": [],
+   "seconds": 4.11,
+   "solids": 9,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cord-wrap-l100": {
+   "intersection_checks": 0,
+   "mass_g": 8.2,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 7.91,
+   "reasons": [],
+   "seconds": 0.3,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cord-wrap-l115": {
+   "intersection_checks": 0,
+   "mass_g": 9.5,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 9.11,
+   "reasons": [],
+   "seconds": 0.25,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cord-wrap-l130": {
+   "intersection_checks": 0,
+   "mass_g": 10.81,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 10.31,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cord-wrap-l70": {
+   "intersection_checks": 0,
+   "mass_g": 5.58,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 5.5,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "cord-wrap-l85": {
+   "intersection_checks": 0,
+   "mass_g": 6.89,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 6.7,
+   "reasons": [],
+   "seconds": 0.33,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "desk-hook-d18": {
+   "intersection_checks": 0,
+   "mass_g": 27.36,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 16.77,
+   "reasons": [],
+   "seconds": 0.17,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.8,
+     "expected": "safety >= 2, deflection <= 1.10 mm",
+     "id": "bp-hook-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 22 \u00d7 24 \u00d7 6 mm PETG arm gives 7.5 MPa (safety factor 4.8, required 2) and 0.19 mm tip deflection (limit 1.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "desk-hook-d22": {
+   "intersection_checks": 0,
+   "mass_g": 28.09,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 17.21,
+   "reasons": [],
+   "seconds": 0.14,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.8,
+     "expected": "safety >= 2, deflection <= 1.10 mm",
+     "id": "bp-hook-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 22 \u00d7 24 \u00d7 6 mm PETG arm gives 7.5 MPa (safety factor 4.8, required 2) and 0.19 mm tip deflection (limit 1.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "desk-hook-d25": {
+   "intersection_checks": 0,
+   "mass_g": 28.64,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 17.53,
+   "reasons": [],
+   "seconds": 0.2,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.8,
+     "expected": "safety >= 2, deflection <= 1.10 mm",
+     "id": "bp-hook-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 22 \u00d7 24 \u00d7 6 mm PETG arm gives 7.5 MPa (safety factor 4.8, required 2) and 0.19 mm tip deflection (limit 1.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "desk-hook-d30": {
+   "intersection_checks": 0,
+   "mass_g": 29.55,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 18.08,
+   "reasons": [],
+   "seconds": 0.17,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.8,
+     "expected": "safety >= 2, deflection <= 1.10 mm",
+     "id": "bp-hook-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 22 \u00d7 24 \u00d7 6 mm PETG arm gives 7.5 MPa (safety factor 4.8, required 2) and 0.19 mm tip deflection (limit 1.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "desk-hook-d38": {
+   "intersection_checks": 0,
+   "mass_g": 31.02,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 18.96,
+   "reasons": [],
+   "seconds": 0.17,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.8,
+     "expected": "safety >= 2, deflection <= 1.10 mm",
+     "id": "bp-hook-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 22 \u00d7 24 \u00d7 6 mm PETG arm gives 7.5 MPa (safety factor 4.8, required 2) and 0.19 mm tip deflection (limit 1.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "desk-tray-w100-d70-h25-r2": {
+   "intersection_checks": 0,
+   "mass_g": 40.69,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 40.69,
+   "reasons": [],
+   "seconds": 0.84,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "desk-tray-w130-d90-h30-r3": {
+   "intersection_checks": 0,
+   "mass_g": 71.03,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 71.03,
+   "reasons": [],
+   "seconds": 0.84,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "desk-tray-w160-d100-h35-r3": {
+   "intersection_checks": 0,
+   "mass_g": 99.02,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 99.02,
+   "reasons": [],
+   "seconds": 0.94,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "desk-tray-w190-d120-h40-r4": {
+   "intersection_checks": 0,
+   "mass_g": 147.14,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 147.14,
+   "reasons": [],
+   "seconds": 1.01,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "desk-tray-w210-d140-h45-r5": {
+   "intersection_checks": 0,
+   "mass_g": 201.16,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 201.16,
+   "reasons": [],
+   "seconds": 1.12,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "door-stop-l100-h22": {
+   "intersection_checks": 0,
+   "mass_g": 60.31,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 25.68,
+   "reasons": [],
+   "seconds": 0.25,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "door-stop-l120-h26": {
+   "intersection_checks": 0,
+   "mass_g": 84.02,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 33.62,
+   "reasons": [],
+   "seconds": 0.22,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "door-stop-l140-h30": {
+   "intersection_checks": 0,
+   "mass_g": 111.61,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 42.53,
+   "reasons": [],
+   "seconds": 0.27,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "door-stop-l160-h36": {
+   "intersection_checks": 0,
+   "mass_g": 150.81,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 54.42,
+   "reasons": [],
+   "seconds": 0.3,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "door-stop-l90-h18": {
+   "intersection_checks": 0,
+   "mass_g": 45.54,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 20.88,
+   "reasons": [],
+   "seconds": 0.19,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "drawer-handle-p128": {
+   "intersection_checks": 0,
+   "mass_g": 29.18,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 16.41,
+   "reasons": [],
+   "seconds": 0.33,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.67,
+     "expected": "safety >= 2, deflection <= 3.20 mm",
+     "id": "dp-grip",
+     "kind": "beam_bending",
+     "message": "A 50 N tip load on the 64 \u00d7 10 \u00d7 14 mm PETG arm gives 9.8 MPa (safety factor 3.7, required 2) and 0.91 mm tip deflection (limit 3.20 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "drawer-handle-p160": {
+   "intersection_checks": 0,
+   "mass_g": 34.87,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 19.42,
+   "reasons": [],
+   "seconds": 0.33,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.94,
+     "expected": "safety >= 2, deflection <= 4.00 mm",
+     "id": "dp-grip",
+     "kind": "beam_bending",
+     "message": "A 50 N tip load on the 80 \u00d7 10 \u00d7 14 mm PETG arm gives 12.2 MPa (safety factor 2.9, required 2) and 1.78 mm tip deflection (limit 4.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "drawer-handle-p64": {
+   "intersection_checks": 0,
+   "mass_g": 15.92,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 9.6,
+   "reasons": [],
+   "seconds": 0.31,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 5.4,
+     "expected": "safety >= 2, deflection <= 1.60 mm",
+     "id": "dp-grip",
+     "kind": "beam_bending",
+     "message": "A 50 N tip load on the 32 \u00d7 10 \u00d7 12 mm PETG arm gives 6.7 MPa (safety factor 5.4, required 2) and 0.18 mm tip deflection (limit 1.60 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "drawer-handle-p76": {
+   "intersection_checks": 0,
+   "mass_g": 17.75,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 10.61,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.55,
+     "expected": "safety >= 2, deflection <= 1.90 mm",
+     "id": "dp-grip",
+     "kind": "beam_bending",
+     "message": "A 50 N tip load on the 38 \u00d7 10 \u00d7 12 mm PETG arm gives 7.9 MPa (safety factor 4.5, required 2) and 0.30 mm tip deflection (limit 1.90 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "drawer-handle-p96": {
+   "intersection_checks": 0,
+   "mass_g": 20.8,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 12.29,
+   "reasons": [],
+   "seconds": 0.36,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.6,
+     "expected": "safety >= 2, deflection <= 2.40 mm",
+     "id": "dp-grip",
+     "kind": "beam_bending",
+     "message": "A 50 N tip load on the 48 \u00d7 10 \u00d7 12 mm PETG arm gives 10.0 MPa (safety factor 3.6, required 2) and 0.61 mm tip deflection (limit 2.40 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "enclosure-kit-k1": {
+   "intersection_checks": 3,
+   "mass_g": 42.75,
+   "ok": true,
+   "parts": 8,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Load the printed part to the rated force and check for cracking or contact.",
+    "Log internal temperature with a thermocouple at full load and maximum ambient.",
+    "Press every button and connect a cable through the printed case."
+   ],
+   "printed_g": 40.4,
+   "reasons": [],
+   "seconds": 2.89,
+   "solids": 8,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 41.7,
+     "expected": "service range 0 to 42 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 42 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.49,
+     "expected": "safety >= 2, deflection <= 2.85 mm",
+     "id": "lid-stress",
+     "kind": "static_stress",
+     "message": "A 50 N press on the 76 \u00d7 41 \u00d7 2.8 mm PETG panel gives about 8.0 MPa (safety factor 4.5, required 2) and 0.32 mm deflection (limit 2.85 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 2.8,
+     "expected": ">= 1.2",
+     "id": "enclosure-wall",
+     "kind": "wall_minimum",
+     "message": "Thinnest nominal wall is 2.8 mm.",
+     "status": "PASS",
+     "unit": "mm"
+    },
+    {
+     "actual": 1,
+     "expected": 1,
+     "id": "port-access",
+     "kind": "access_opening",
+     "message": "1 module port(s) are reachable.",
+     "status": "PASS",
+     "unit": "ports"
+    },
+    {
+     "actual": 41.7,
+     "expected": "<= 65",
+     "id": "thermal-rise",
+     "kind": "thermal_rise",
+     "message": "0.10 W inside the sealed enclosure raises the air about 1.7 \u00b0C, to 42 \u00b0C at 40 \u00b0C ambient. Limit 65 \u00b0C (PETG housing).",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 96,
+     "expected": "<= 500",
+     "id": "power-budget",
+     "kind": "power_budget",
+     "message": "Peak load 96 mA is within the 500 mA source.",
+     "status": "PASS",
+     "unit": "mA"
+    }
+   ]
+  },
+  "enclosure-kit-k2": {
+   "intersection_checks": 3,
+   "mass_g": 53.26,
+   "ok": true,
+   "parts": 8,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Load the printed part to the rated force and check for cracking or contact.",
+    "Log internal temperature with a thermocouple at full load and maximum ambient.",
+    "Press every button and connect a cable through the printed case."
+   ],
+   "printed_g": 50.42,
+   "reasons": [],
+   "seconds": 3.36,
+   "solids": 8,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 42.4,
+     "expected": "service range 0 to 42 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 42 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.2,
+     "expected": "safety >= 2, deflection <= 2.85 mm",
+     "id": "lid-stress",
+     "kind": "static_stress",
+     "message": "A 50 N press on the 88 \u00d7 47 \u00d7 2.8 mm PETG panel gives about 8.6 MPa (safety factor 4.2, required 2) and 0.42 mm deflection (limit 2.85 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 2.8,
+     "expected": ">= 1.2",
+     "id": "enclosure-wall",
+     "kind": "wall_minimum",
+     "message": "Thinnest nominal wall is 2.8 mm.",
+     "status": "PASS",
+     "unit": "mm"
+    },
+    {
+     "actual": 1,
+     "expected": 1,
+     "id": "port-access",
+     "kind": "access_opening",
+     "message": "1 module port(s) are reachable.",
+     "status": "PASS",
+     "unit": "ports"
+    },
+    {
+     "actual": 42.4,
+     "expected": "<= 65",
+     "id": "thermal-rise",
+     "kind": "thermal_rise",
+     "message": "0.18 W inside the sealed enclosure raises the air about 2.4 \u00b0C, to 42 \u00b0C at 40 \u00b0C ambient. Limit 65 \u00b0C (PETG housing).",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 125,
+     "expected": "<= 500",
+     "id": "power-budget",
+     "kind": "power_budget",
+     "message": "Peak load 125 mA is within the 500 mA source.",
+     "status": "PASS",
+     "unit": "mA"
+    }
+   ]
+  },
+  "enclosure-kit-k3": {
+   "intersection_checks": 3,
+   "mass_g": 65.83,
+   "ok": true,
+   "parts": 8,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Load the printed part to the rated force and check for cracking or contact.",
+    "Log internal temperature with a thermocouple at full load and maximum ambient.",
+    "Press every button and connect a cable through the printed case."
+   ],
+   "printed_g": 61.4,
+   "reasons": [],
+   "seconds": 3.5,
+   "solids": 8,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 46.2,
+     "expected": "service range 0 to 46 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 46 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.26,
+     "expected": "safety >= 2, deflection <= 2.85 mm",
+     "id": "lid-stress",
+     "kind": "static_stress",
+     "message": "A 50 N press on the 56 \u00d7 68 \u00d7 2.8 mm PETG panel gives about 8.4 MPa (safety factor 4.3, required 2) and 0.49 mm deflection (limit 2.85 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 2.8,
+     "expected": ">= 1.2",
+     "id": "enclosure-wall",
+     "kind": "wall_minimum",
+     "message": "Thinnest nominal wall is 2.8 mm.",
+     "status": "PASS",
+     "unit": "mm"
+    },
+    {
+     "actual": 2,
+     "expected": 2,
+     "id": "port-access",
+     "kind": "access_opening",
+     "message": "2 module port(s) are reachable.",
+     "status": "PASS",
+     "unit": "ports"
+    },
+    {
+     "actual": 46.2,
+     "expected": "<= 65",
+     "id": "thermal-rise",
+     "kind": "thermal_rise",
+     "message": "0.55 W inside the sealed enclosure raises the air about 6.2 \u00b0C, to 46 \u00b0C at 40 \u00b0C ambient. Limit 65 \u00b0C (PETG housing).",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 290,
+     "expected": "<= 500",
+     "id": "power-budget",
+     "kind": "power_budget",
+     "message": "Peak load 290 mA is within the 500 mA source.",
+     "status": "PASS",
+     "unit": "mA"
+    }
+   ]
+  },
+  "enclosure-kit-k4": {
+   "intersection_checks": 4,
+   "mass_g": 120.76,
+   "ok": true,
+   "parts": 9,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Load the printed part to the rated force and check for cracking or contact.",
+    "Log internal temperature with a thermocouple at full load and maximum ambient.",
+    "Press every button and connect a cable through the printed case."
+   ],
+   "printed_g": 111.23,
+   "reasons": [],
+   "seconds": 3.11,
+   "solids": 9,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 45.4,
+     "expected": "service range 0 to 45 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 45 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.68,
+     "expected": "safety >= 2, deflection <= 2.85 mm",
+     "id": "lid-stress",
+     "kind": "static_stress",
+     "message": "A 50 N press on the 138 \u00d7 62 \u00d7 2.8 mm PETG panel gives about 9.8 MPa (safety factor 3.7, required 2) and 0.73 mm deflection (limit 2.85 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 2.8,
+     "expected": ">= 1.2",
+     "id": "enclosure-wall",
+     "kind": "wall_minimum",
+     "message": "Thinnest nominal wall is 2.8 mm.",
+     "status": "PASS",
+     "unit": "mm"
+    },
+    {
+     "actual": 2,
+     "expected": 2,
+     "id": "port-access",
+     "kind": "access_opening",
+     "message": "2 module port(s) are reachable.",
+     "status": "PASS",
+     "unit": "ports"
+    },
+    {
+     "actual": 45.4,
+     "expected": "<= 60",
+     "id": "thermal-rise",
+     "kind": "thermal_rise",
+     "message": "0.90 W inside the sealed enclosure raises the air about 5.4 \u00b0C, to 45 \u00b0C at 40 \u00b0C ambient. Limit 60 \u00b0C (18650 cell in holder).",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 100,
+     "expected": "<= 5000",
+     "id": "power-budget",
+     "kind": "power_budget",
+     "message": "Peak load 100 mA is within the 5000 mA source. Battery runtime about 66.67 h.",
+     "status": "PASS",
+     "unit": "mA"
+    }
+   ]
+  },
+  "enclosure-kit-k5": {
+   "intersection_checks": 4,
+   "mass_g": 67.28,
+   "ok": true,
+   "parts": 9,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Load the printed part to the rated force and check for cracking or contact.",
+    "Log internal temperature with a thermocouple at full load and maximum ambient.",
+    "Press every button and connect a cable through the printed case."
+   ],
+   "printed_g": 63.01,
+   "reasons": [],
+   "seconds": 3.62,
+   "solids": 9,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 42.5,
+     "expected": "service range 0 to 42 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 42 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.95,
+     "expected": "safety >= 2, deflection <= 2.85 mm",
+     "id": "lid-stress",
+     "kind": "static_stress",
+     "message": "A 50 N press on the 82 \u00d7 63 \u00d7 2.8 mm PETG panel gives about 9.1 MPa (safety factor 4.0, required 2) and 0.65 mm deflection (limit 2.85 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 2.8,
+     "expected": ">= 1.2",
+     "id": "enclosure-wall",
+     "kind": "wall_minimum",
+     "message": "Thinnest nominal wall is 2.8 mm.",
+     "status": "PASS",
+     "unit": "mm"
+    },
+    {
+     "actual": 1,
+     "expected": 1,
+     "id": "port-access",
+     "kind": "access_opening",
+     "message": "1 module port(s) are reachable.",
+     "status": "PASS",
+     "unit": "ports"
+    },
+    {
+     "actual": 42.5,
+     "expected": "<= 65",
+     "id": "thermal-rise",
+     "kind": "thermal_rise",
+     "message": "0.23 W inside the sealed enclosure raises the air about 2.5 \u00b0C, to 42 \u00b0C at 40 \u00b0C ambient. Limit 65 \u00b0C (PETG housing).",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 231,
+     "expected": "<= 500",
+     "id": "power-budget",
+     "kind": "power_budget",
+     "message": "Peak load 231 mA is within the 500 mA source.",
+     "status": "PASS",
+     "unit": "mA"
+    }
+   ]
+  },
+  "fan-guard-f120": {
+   "intersection_checks": 0,
+   "mass_g": 19.0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 19.0,
+   "reasons": [],
+   "seconds": 0.95,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "fan-guard-f40": {
+   "intersection_checks": 0,
+   "mass_g": 3.57,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 3.57,
+   "reasons": [],
+   "seconds": 1.03,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "fan-guard-f60": {
+   "intersection_checks": 0,
+   "mass_g": 6.34,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 6.34,
+   "reasons": [],
+   "seconds": 1.11,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "fan-guard-f80": {
+   "intersection_checks": 0,
+   "mass_g": 9.81,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 9.81,
+   "reasons": [],
+   "seconds": 0.86,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "fan-guard-f92": {
+   "intersection_checks": 0,
+   "mass_g": 12.27,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 12.27,
+   "reasons": [],
+   "seconds": 0.86,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "headphone-stand-h180": {
+   "intersection_checks": 1,
+   "mass_g": 296.23,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 121.64,
+   "reasons": [],
+   "seconds": 0.84,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "headphone-stand-h195": {
+   "intersection_checks": 1,
+   "mass_g": 307.67,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 125.5,
+   "reasons": [],
+   "seconds": 0.8,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "headphone-stand-h210": {
+   "intersection_checks": 1,
+   "mass_g": 319.11,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 129.36,
+   "reasons": [],
+   "seconds": 0.8,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "headphone-stand-h225": {
+   "intersection_checks": 1,
+   "mass_g": 330.56,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 133.21,
+   "reasons": [],
+   "seconds": 0.78,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "headphone-stand-h240": {
+   "intersection_checks": 1,
+   "mass_g": 342.0,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 137.07,
+   "reasons": [],
+   "seconds": 1.03,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hinged-box-w100-d70-h40": {
+   "intersection_checks": 2,
+   "mass_g": 74.97,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 74.97,
+   "reasons": [],
+   "seconds": 2.2,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hinged-box-w120-d90-h50": {
+   "intersection_checks": 2,
+   "mass_g": 114.44,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 114.44,
+   "reasons": [],
+   "seconds": 2.02,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hinged-box-w150-d100-h60": {
+   "intersection_checks": 2,
+   "mass_g": 160.17,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 160.17,
+   "reasons": [],
+   "seconds": 2.44,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hinged-box-w180-d120-h70": {
+   "intersection_checks": 2,
+   "mass_g": 226.78,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 226.78,
+   "reasons": [],
+   "seconds": 2.2,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hinged-box-w80-d60-h30": {
+   "intersection_checks": 2,
+   "mass_g": 49.93,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 49.93,
+   "reasons": [],
+   "seconds": 2.05,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hose-adapter-i25-o32": {
+   "intersection_checks": 0,
+   "mass_g": 22.16,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 22.16,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hose-adapter-i32-o35": {
+   "intersection_checks": 0,
+   "mass_g": 25.74,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 25.74,
+   "reasons": [],
+   "seconds": 0.33,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hose-adapter-i35-o40": {
+   "intersection_checks": 0,
+   "mass_g": 28.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 28.62,
+   "reasons": [],
+   "seconds": 0.25,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hose-adapter-i40-o50": {
+   "intersection_checks": 0,
+   "mass_g": 33.99,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 33.99,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "hose-adapter-i50-o58": {
+   "intersection_checks": 0,
+   "mass_g": 40.45,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 40.45,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "junction-box-w110-d80-h50": {
+   "intersection_checks": 1,
+   "mass_g": 110.47,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 108.54,
+   "reasons": [],
+   "seconds": 1.72,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "junction-box-w130-d100-h55": {
+   "intersection_checks": 1,
+   "mass_g": 157.59,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 153.45,
+   "reasons": [],
+   "seconds": 1.55,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "junction-box-w150-d110-h60": {
+   "intersection_checks": 1,
+   "mass_g": 198.81,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 192.81,
+   "reasons": [],
+   "seconds": 1.75,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "junction-box-w170-d130-h70": {
+   "intersection_checks": 1,
+   "mass_g": 268.87,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 259.86,
+   "reasons": [],
+   "seconds": 1.94,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "junction-box-w90-d70-h40": {
+   "intersection_checks": 1,
+   "mass_g": 75.42,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 74.67,
+   "reasons": [],
+   "seconds": 1.74,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "key-rack-h2": {
+   "intersection_checks": 0,
+   "mass_g": 44.4,
+   "ok": true,
+   "parts": 3,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 31.43,
+   "reasons": [],
+   "seconds": 1.16,
+   "solids": 3,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h1-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h2-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "key-rack-h3": {
+   "intersection_checks": 0,
+   "mass_g": 64.26,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 45.35,
+   "reasons": [],
+   "seconds": 1.59,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h1-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h2-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h3-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "key-rack-h4": {
+   "intersection_checks": 0,
+   "mass_g": 84.12,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 59.28,
+   "reasons": [],
+   "seconds": 2.0,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h1-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h2-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h3-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h4-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "key-rack-h5": {
+   "intersection_checks": 0,
+   "mass_g": 103.98,
+   "ok": true,
+   "parts": 6,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 73.2,
+   "reasons": [],
+   "seconds": 2.39,
+   "solids": 6,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h1-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h2-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h3-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h4-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h5-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "key-rack-h6": {
+   "intersection_checks": 0,
+   "mass_g": 123.84,
+   "ok": true,
+   "parts": 7,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 87.13,
+   "reasons": [],
+   "seconds": 2.84,
+   "solids": 7,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h1-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h2-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h3-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h4-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h5-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    },
+    {
+     "actual": 3.91,
+     "expected": "safety >= 2, deflection <= 1.25 mm",
+     "id": "h6-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 25 \u00d7 20 \u00d7 4 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 0.46 mm tip deflection (limit 1.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "laptop-riser-h15-a8": {
+   "intersection_checks": 0,
+   "mass_g": 320.8,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 120.6,
+   "reasons": [],
+   "seconds": 0.22,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "laptop-riser-h20-a10": {
+   "intersection_checks": 0,
+   "mass_g": 408.2,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 148.24,
+   "reasons": [],
+   "seconds": 0.27,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "laptop-riser-h25-a12": {
+   "intersection_checks": 0,
+   "mass_g": 496.08,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 176.02,
+   "reasons": [],
+   "seconds": 0.22,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "laptop-riser-h30-a15": {
+   "intersection_checks": 0,
+   "mass_g": 604.48,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 210.34,
+   "reasons": [],
+   "seconds": 0.22,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "laptop-riser-h35-a18": {
+   "intersection_checks": 0,
+   "mass_g": 714.58,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 245.22,
+   "reasons": [],
+   "seconds": 0.2,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "led-strip-clip-s10": {
+   "intersection_checks": 0,
+   "mass_g": 0.93,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0.93,
+   "reasons": [],
+   "seconds": 0.38,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "led-strip-clip-s11": {
+   "intersection_checks": 0,
+   "mass_g": 0.96,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0.96,
+   "reasons": [],
+   "seconds": 0.42,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "led-strip-clip-s12": {
+   "intersection_checks": 0,
+   "mass_g": 0.99,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0.99,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "led-strip-clip-s8": {
+   "intersection_checks": 0,
+   "mass_g": 0.88,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0.88,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "led-strip-clip-s9": {
+   "intersection_checks": 0,
+   "mass_g": 0.91,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 0.91,
+   "reasons": [],
+   "seconds": 0.38,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "media-holder-s10-u5": {
+   "intersection_checks": 0,
+   "mass_g": 58.4,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 32.12,
+   "reasons": [],
+   "seconds": 1.23,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "media-holder-s12-u6": {
+   "intersection_checks": 0,
+   "mass_g": 66.67,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 37.01,
+   "reasons": [],
+   "seconds": 1.3,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "media-holder-s4-u2": {
+   "intersection_checks": 0,
+   "mass_g": 33.61,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 17.44,
+   "reasons": [],
+   "seconds": 0.97,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "media-holder-s6-u3": {
+   "intersection_checks": 0,
+   "mass_g": 41.88,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 22.33,
+   "reasons": [],
+   "seconds": 1.12,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "media-holder-s8-u4": {
+   "intersection_checks": 0,
+   "mass_g": 50.14,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 27.22,
+   "reasons": [],
+   "seconds": 1.19,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pegboard-hook-r110": {
+   "intersection_checks": 0,
+   "mass_g": 12.51,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 9.01,
+   "reasons": [],
+   "seconds": 0.55,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.85,
+     "expected": "safety >= 2, deflection <= 7.33 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 9.81 N tip load on the 110 \u00d7 8 \u00d7 8 mm PETG arm gives 12.6 MPa (safety factor 2.8, required 2) and 6.07 mm tip deflection (limit 7.33 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "pegboard-hook-r40": {
+   "intersection_checks": 0,
+   "mass_g": 6.02,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 4.83,
+   "reasons": [],
+   "seconds": 0.75,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.4,
+     "expected": "safety >= 2, deflection <= 2.67 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 9.81 N tip load on the 40 \u00d7 8 \u00d7 6 mm PETG arm gives 8.2 MPa (safety factor 4.4, required 2) and 0.69 mm tip deflection (limit 2.67 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "pegboard-hook-r60": {
+   "intersection_checks": 0,
+   "mass_g": 7.24,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 5.75,
+   "reasons": [],
+   "seconds": 0.89,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.94,
+     "expected": "safety >= 2, deflection <= 4.00 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 9.81 N tip load on the 60 \u00d7 8 \u00d7 6 mm PETG arm gives 12.3 MPa (safety factor 2.9, required 2) and 2.34 mm tip deflection (limit 4.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "pegboard-hook-r75": {
+   "intersection_checks": 0,
+   "mass_g": 9.67,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 7.08,
+   "reasons": [],
+   "seconds": 0.41,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 4.18,
+     "expected": "safety >= 2, deflection <= 5.00 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 9.81 N tip load on the 75 \u00d7 8 \u00d7 8 mm PETG arm gives 8.6 MPa (safety factor 4.2, required 2) and 1.92 mm tip deflection (limit 5.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "pegboard-hook-r90": {
+   "intersection_checks": 0,
+   "mass_g": 10.89,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 7.91,
+   "reasons": [],
+   "seconds": 0.42,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.48,
+     "expected": "safety >= 2, deflection <= 6.00 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 9.81 N tip load on the 90 \u00d7 8 \u00d7 8 mm PETG arm gives 10.3 MPa (safety factor 3.5, required 2) and 3.33 mm tip deflection (limit 6.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "pencil-cup-d100-h120": {
+   "intersection_checks": 0,
+   "mass_g": 114.82,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 114.82,
+   "reasons": [],
+   "seconds": 0.23,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pencil-cup-d60-h80": {
+   "intersection_checks": 0,
+   "mass_g": 44.51,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 44.51,
+   "reasons": [],
+   "seconds": 0.28,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pencil-cup-d70-h95": {
+   "intersection_checks": 0,
+   "mass_g": 61.7,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 61.7,
+   "reasons": [],
+   "seconds": 0.28,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pencil-cup-d80-h100": {
+   "intersection_checks": 0,
+   "mass_g": 75.62,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 75.62,
+   "reasons": [],
+   "seconds": 0.27,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pencil-cup-d90-h110": {
+   "intersection_checks": 0,
+   "mass_g": 94.21,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 94.21,
+   "reasons": [],
+   "seconds": 0.25,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "phone-stand-w100-a80": {
+   "intersection_checks": 0,
+   "mass_g": 141.48,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 76.39,
+   "reasons": [],
+   "seconds": 0.44,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "phone-stand-w70-a60": {
+   "intersection_checks": 0,
+   "mass_g": 125.12,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 69.38,
+   "reasons": [],
+   "seconds": 0.42,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "phone-stand-w80-a65": {
+   "intersection_checks": 0,
+   "mass_g": 124.12,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 68.38,
+   "reasons": [],
+   "seconds": 0.44,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "phone-stand-w80-a70": {
+   "intersection_checks": 0,
+   "mass_g": 115.63,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 63.45,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "phone-stand-w90-a75": {
+   "intersection_checks": 0,
+   "mass_g": 128.05,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 69.64,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pi-case-b1-f1": {
+   "intersection_checks": 1,
+   "mass_g": 69.91,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 69.91,
+   "reasons": [],
+   "seconds": 2.64,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pi-case-b1-f30": {
+   "intersection_checks": 1,
+   "mass_g": 69.65,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 69.65,
+   "reasons": [],
+   "seconds": 2.86,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pi-case-b1-f40": {
+   "intersection_checks": 1,
+   "mass_g": 68.37,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 68.37,
+   "reasons": [],
+   "seconds": 2.91,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pi-case-b2-f1": {
+   "intersection_checks": 1,
+   "mass_g": 35.73,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 35.73,
+   "reasons": [],
+   "seconds": 2.08,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "pi-case-b2-f30": {
+   "intersection_checks": 1,
+   "mass_g": 35.46,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 35.46,
+   "reasons": [],
+   "seconds": 2.0,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "plant-pot-d100-h90": {
+   "intersection_checks": 1,
+   "mass_g": 110.38,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 110.38,
+   "reasons": [],
+   "seconds": 1.14,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "plant-pot-d120-h110": {
+   "intersection_checks": 1,
+   "mass_g": 156.98,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 156.98,
+   "reasons": [],
+   "seconds": 1.16,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "plant-pot-d140-h125": {
+   "intersection_checks": 1,
+   "mass_g": 207.11,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 207.11,
+   "reasons": [],
+   "seconds": 1.03,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "plant-pot-d160-h140": {
+   "intersection_checks": 1,
+   "mass_g": 264.17,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 264.17,
+   "reasons": [],
+   "seconds": 0.97,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "plant-pot-d80-h70": {
+   "intersection_checks": 1,
+   "mass_g": 72.11,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 72.11,
+   "reasons": [],
+   "seconds": 1.08,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "power-bank-c1-p1": {
+   "intersection_checks": 3,
+   "mass_g": 35.61,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 35.61,
+   "reasons": [],
+   "seconds": 2.83,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "power-bank-c1-p2": {
+   "intersection_checks": 3,
+   "mass_g": 35.61,
+   "ok": true,
+   "parts": 4,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 35.61,
+   "reasons": [],
+   "seconds": 2.66,
+   "solids": 4,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "power-bank-c2-p1": {
+   "intersection_checks": 4,
+   "mass_g": 49.47,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 49.47,
+   "reasons": [],
+   "seconds": 2.88,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "power-bank-c2-p2": {
+   "intersection_checks": 4,
+   "mass_g": 49.48,
+   "ok": true,
+   "parts": 5,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 49.48,
+   "reasons": [],
+   "seconds": 3.0,
+   "solids": 5,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "power-bank-c3-p1": {
+   "intersection_checks": 5,
+   "mass_g": 63.33,
+   "ok": true,
+   "parts": 6,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 63.33,
+   "reasons": [],
+   "seconds": 3.27,
+   "solids": 6,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "router-shelf-w130-d90": {
+   "intersection_checks": 0,
+   "mass_g": 115.99,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 75.5,
+   "reasons": [],
+   "seconds": 0.59,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 10.2,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 14.7 N tip load on the 90 \u00d7 90 \u00d7 5 mm PETG arm gives 3.5 MPa (safety factor 10.2, required 2) and 1.81 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "router-shelf-w150-d100": {
+   "intersection_checks": 0,
+   "mass_g": 141.14,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 91.52,
+   "reasons": [],
+   "seconds": 0.86,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 11.22,
+     "expected": "safety >= 2, deflection <= 2.50 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 14.7 N tip load on the 100 \u00d7 110 \u00d7 5 mm PETG arm gives 3.2 MPa (safety factor 11.2, required 2) and 2.04 mm tip deflection (limit 2.50 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "router-shelf-w170-d110": {
+   "intersection_checks": 0,
+   "mass_g": 168.82,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 109.03,
+   "reasons": [],
+   "seconds": 0.88,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 12.06,
+     "expected": "safety >= 2, deflection <= 2.75 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 14.7 N tip load on the 110 \u00d7 130 \u00d7 5 mm PETG arm gives 3.0 MPa (safety factor 12.1, required 2) and 2.29 mm tip deflection (limit 2.75 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "router-shelf-w180-d130": {
+   "intersection_checks": 0,
+   "mass_g": 275.26,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 147.31,
+   "reasons": [],
+   "seconds": 0.91,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 21.54,
+     "expected": "safety >= 2, deflection <= 3.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 14.7 N tip load on the 130 \u00d7 140 \u00d7 7 mm PETG arm gives 1.7 MPa (safety factor 21.5, required 2) and 1.28 mm tip deflection (limit 3.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "router-shelf-w200-d150": {
+   "intersection_checks": 0,
+   "mass_g": 339.45,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 179.81,
+   "reasons": [],
+   "seconds": 0.78,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 21.33,
+     "expected": "safety >= 2, deflection <= 3.75 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 14.7 N tip load on the 150 \u00d7 160 \u00d7 7 mm PETG arm gives 1.7 MPa (safety factor 21.3, required 2) and 1.72 mm tip deflection (limit 3.75 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "sensor-node-w100-d80-h45": {
+   "intersection_checks": 1,
+   "mass_g": 94.63,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 94.63,
+   "reasons": [],
+   "seconds": 1.72,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range -20 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for -20 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "sensor-node-w120-d90-h50": {
+   "intersection_checks": 1,
+   "mass_g": 125.67,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 125.67,
+   "reasons": [],
+   "seconds": 1.75,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range -20 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for -20 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "sensor-node-w140-d100-h55": {
+   "intersection_checks": 1,
+   "mass_g": 160.94,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 160.94,
+   "reasons": [],
+   "seconds": 1.61,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range -20 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for -20 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "sensor-node-w160-d110-h60": {
+   "intersection_checks": 1,
+   "mass_g": 200.45,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 200.45,
+   "reasons": [],
+   "seconds": 1.58,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range -20 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for -20 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "sensor-node-w80-d70-h40": {
+   "intersection_checks": 1,
+   "mass_g": 67.85,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 67.85,
+   "reasons": [],
+   "seconds": 1.89,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range -20 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for -20 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "shelf-bracket-a100-l5": {
+   "intersection_checks": 0,
+   "mass_g": 56.05,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 25.63,
+   "reasons": [],
+   "seconds": 0.36,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.82,
+     "expected": "safety >= 2, deflection <= 2.50 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 100 \u00d7 20 \u00d7 12.5 mm PETG arm gives 9.4 MPa (safety factor 3.8, required 2) and 2.39 mm tip deflection (limit 2.50 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "shelf-bracket-a120-l6": {
+   "intersection_checks": 0,
+   "mass_g": 77.69,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 33.8,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.82,
+     "expected": "safety >= 2, deflection <= 3.00 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 58.86 N tip load on the 120 \u00d7 20 \u00d7 15 mm PETG arm gives 9.4 MPa (safety factor 3.8, required 2) and 2.87 mm tip deflection (limit 3.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "shelf-bracket-a150-l8": {
+   "intersection_checks": 0,
+   "mass_g": 117.52,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 48.25,
+   "reasons": [],
+   "seconds": 0.44,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.68,
+     "expected": "safety >= 2, deflection <= 3.75 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 78.48 N tip load on the 150 \u00d7 20 \u00d7 19 mm PETG arm gives 9.8 MPa (safety factor 3.7, required 2) and 3.68 mm tip deflection (limit 3.75 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "shelf-bracket-a180-l8": {
+   "intersection_checks": 0,
+   "mass_g": 159.01,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 63.13,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.93,
+     "expected": "safety >= 2, deflection <= 4.50 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 78.48 N tip load on the 180 \u00d7 20 \u00d7 21.5 mm PETG arm gives 9.2 MPa (safety factor 3.9, required 2) and 4.39 mm tip deflection (limit 4.50 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "shelf-bracket-a200-l10": {
+   "intersection_checks": 0,
+   "mass_g": 198.8,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 76.71,
+   "reasons": [],
+   "seconds": 0.36,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 3.82,
+     "expected": "safety >= 2, deflection <= 5.00 mm",
+     "id": "bp-arm",
+     "kind": "beam_bending",
+     "message": "A 98.1 N tip load on the 200 \u00d7 20 \u00d7 25 mm PETG arm gives 9.4 MPa (safety factor 3.8, required 2) and 4.78 mm tip deflection (limit 5.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "soap-dish-w100-d70": {
+   "intersection_checks": 0,
+   "mass_g": 27.48,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 27.48,
+   "reasons": [],
+   "seconds": 1.55,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "soap-dish-w110-d75": {
+   "intersection_checks": 0,
+   "mass_g": 31.41,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 31.41,
+   "reasons": [],
+   "seconds": 1.64,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "soap-dish-w120-d85": {
+   "intersection_checks": 0,
+   "mass_g": 36.58,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 36.58,
+   "reasons": [],
+   "seconds": 1.84,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "soap-dish-w130-d90": {
+   "intersection_checks": 0,
+   "mass_g": 41.0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 41.0,
+   "reasons": [],
+   "seconds": 1.89,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "soap-dish-w90-d65": {
+   "intersection_checks": 0,
+   "mass_g": 23.77,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 23.77,
+   "reasons": [],
+   "seconds": 1.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "spool-holder-s45": {
+   "intersection_checks": 1,
+   "mass_g": 100.85,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 48.65,
+   "reasons": [],
+   "seconds": 0.45,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 13.18,
+     "expected": "safety >= 2, deflection <= 1.30 mm",
+     "id": "bp-axle",
+     "kind": "beam_bending",
+     "message": "A 11.8 N tip load on the 65 \u00d7 11.9 \u00d7 11.9 mm PETG arm gives 2.7 MPa (safety factor 13.2, required 2) and 0.31 mm tip deflection (limit 1.30 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "spool-holder-s55": {
+   "intersection_checks": 1,
+   "mass_g": 102.81,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 49.58,
+   "reasons": [],
+   "seconds": 0.53,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 11.42,
+     "expected": "safety >= 2, deflection <= 1.50 mm",
+     "id": "bp-axle",
+     "kind": "beam_bending",
+     "message": "A 11.8 N tip load on the 75 \u00d7 11.9 \u00d7 11.9 mm PETG arm gives 3.2 MPa (safety factor 11.4, required 2) and 0.47 mm tip deflection (limit 1.50 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "spool-holder-s65": {
+   "intersection_checks": 1,
+   "mass_g": 104.76,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 50.5,
+   "reasons": [],
+   "seconds": 0.48,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 10.08,
+     "expected": "safety >= 2, deflection <= 1.70 mm",
+     "id": "bp-axle",
+     "kind": "beam_bending",
+     "message": "A 11.8 N tip load on the 85 \u00d7 11.9 \u00d7 11.9 mm PETG arm gives 3.6 MPa (safety factor 10.1, required 2) and 0.69 mm tip deflection (limit 1.70 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "spool-holder-s75": {
+   "intersection_checks": 1,
+   "mass_g": 106.71,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 51.43,
+   "reasons": [],
+   "seconds": 0.47,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 9.02,
+     "expected": "safety >= 2, deflection <= 1.90 mm",
+     "id": "bp-axle",
+     "kind": "beam_bending",
+     "message": "A 11.8 N tip load on the 95 \u00d7 11.9 \u00d7 11.9 mm PETG arm gives 4.0 MPa (safety factor 9.0, required 2) and 0.96 mm tip deflection (limit 1.90 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "spool-holder-s85": {
+   "intersection_checks": 1,
+   "mass_g": 108.66,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 52.36,
+   "reasons": [],
+   "seconds": 0.45,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 8.16,
+     "expected": "safety >= 2, deflection <= 2.10 mm",
+     "id": "bp-axle",
+     "kind": "beam_bending",
+     "message": "A 11.8 N tip load on the 105 \u00d7 11.9 \u00d7 11.9 mm PETG arm gives 4.4 MPa (safety factor 8.2, required 2) and 1.30 mm tip deflection (limit 2.10 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "stacking-bin-w120-d80-h60": {
+   "intersection_checks": 0,
+   "mass_g": 81.79,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 81.79,
+   "reasons": [],
+   "seconds": 0.45,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "stacking-bin-w150-d100-h80": {
+   "intersection_checks": 0,
+   "mass_g": 134.58,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 134.58,
+   "reasons": [],
+   "seconds": 0.41,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "stacking-bin-w180-d120-h100": {
+   "intersection_checks": 0,
+   "mass_g": 200.38,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 200.38,
+   "reasons": [],
+   "seconds": 0.41,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "stacking-bin-w60-d60-h40": {
+   "intersection_checks": 0,
+   "mass_g": 30.45,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 30.45,
+   "reasons": [],
+   "seconds": 0.45,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "stacking-bin-w90-d60-h50": {
+   "intersection_checks": 0,
+   "mass_g": 47.8,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 47.8,
+   "reasons": [],
+   "seconds": 0.53,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tablet-stand-a60-w120": {
+   "intersection_checks": 0,
+   "mass_g": 132.39,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 69.35,
+   "reasons": [],
+   "seconds": 0.36,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tablet-stand-a65-w140": {
+   "intersection_checks": 0,
+   "mass_g": 139.01,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 74.88,
+   "reasons": [],
+   "seconds": 0.42,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tablet-stand-a70-w150": {
+   "intersection_checks": 0,
+   "mass_g": 139.84,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 76.81,
+   "reasons": [],
+   "seconds": 0.33,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tablet-stand-a75-w170": {
+   "intersection_checks": 0,
+   "mass_g": 147.26,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 82.64,
+   "reasons": [],
+   "seconds": 0.36,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tablet-stand-a80-w190": {
+   "intersection_checks": 0,
+   "mass_g": 154.92,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 88.56,
+   "reasons": [],
+   "seconds": 0.34,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "tool-rack-s10-h12": {
+   "intersection_checks": 0,
+   "mass_g": 182.96,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 102.59,
+   "reasons": [],
+   "seconds": 0.83,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 62.63,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 29.43 N tip load on the 45 \u00d7 216 \u00d7 8 mm PETG arm gives 0.6 MPa (safety factor 62.6, required 2) and 0.05 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "tool-rack-s5-h10": {
+   "intersection_checks": 0,
+   "mass_g": 91.28,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 51.72,
+   "reasons": [],
+   "seconds": 0.59,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 30.74,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 29.43 N tip load on the 45 \u00d7 106 \u00d7 8 mm PETG arm gives 1.2 MPa (safety factor 30.7, required 2) and 0.09 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "tool-rack-s6-h12": {
+   "intersection_checks": 0,
+   "mass_g": 115.43,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 65.3,
+   "reasons": [],
+   "seconds": 0.58,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 39.43,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 29.43 N tip load on the 45 \u00d7 136 \u00d7 8 mm PETG arm gives 0.9 MPa (safety factor 39.4, required 2) and 0.07 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "tool-rack-s8-h10": {
+   "intersection_checks": 0,
+   "mass_g": 137.58,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 77.12,
+   "reasons": [],
+   "seconds": 0.78,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 46.39,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 29.43 N tip load on the 45 \u00d7 160 \u00d7 8 mm PETG arm gives 0.8 MPa (safety factor 46.4, required 2) and 0.06 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "tool-rack-s8-h14": {
+   "intersection_checks": 0,
+   "mass_g": 160.31,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 90.54,
+   "reasons": [],
+   "seconds": 0.72,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 55.67,
+     "expected": "safety >= 2, deflection <= 2.25 mm",
+     "id": "bp-shelf",
+     "kind": "beam_bending",
+     "message": "A 29.43 N tip load on the 45 \u00d7 192 \u00d7 8 mm PETG arm gives 0.6 MPa (safety factor 55.7, required 2) and 0.05 mm tip deflection (limit 2.25 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "toothbrush-holder-s2": {
+   "intersection_checks": 1,
+   "mass_g": 45.5,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 45.5,
+   "reasons": [],
+   "seconds": 1.23,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "toothbrush-holder-s3": {
+   "intersection_checks": 1,
+   "mass_g": 59.75,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 59.75,
+   "reasons": [],
+   "seconds": 1.25,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "toothbrush-holder-s4": {
+   "intersection_checks": 1,
+   "mass_g": 74.0,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 74.0,
+   "reasons": [],
+   "seconds": 1.27,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "toothbrush-holder-s5": {
+   "intersection_checks": 1,
+   "mass_g": 88.24,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 88.24,
+   "reasons": [],
+   "seconds": 1.44,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "toothbrush-holder-s6": {
+   "intersection_checks": 1,
+   "mass_g": 102.48,
+   "ok": true,
+   "parts": 2,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures."
+   ],
+   "printed_g": 102.48,
+   "reasons": [],
+   "seconds": 1.3,
+   "solids": 2,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    }
+   ]
+  },
+  "wall-hook-l10": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.47,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.21,
+     "expected": "safety >= 2, deflection <= 2.00 mm",
+     "id": "wh-arm",
+     "kind": "beam_bending",
+     "message": "A 98.1 N tip load on the 40 \u00d7 20 \u00d7 8.5 mm PA12 arm gives 16.3 MPa (safety factor 2.2, required 2) and 1.20 mm tip deflection (limit 2.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "wall-hook-l15": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.47,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.25,
+     "expected": "safety >= 2, deflection <= 2.00 mm",
+     "id": "wh-arm",
+     "kind": "beam_bending",
+     "message": "A 147.15 N tip load on the 40 \u00d7 20 \u00d7 10.5 mm PA12 arm gives 16.0 MPa (safety factor 2.2, required 2) and 0.96 mm tip deflection (limit 2.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "wall-hook-l2": {
+   "intersection_checks": 0,
+   "mass_g": 13.77,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 10.29,
+   "reasons": [],
+   "seconds": 0.39,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.45,
+     "expected": "safety >= 2, deflection <= 2.00 mm",
+     "id": "wh-arm",
+     "kind": "beam_bending",
+     "message": "A 19.62 N tip load on the 40 \u00d7 20 \u00d7 4 mm PETG arm gives 14.7 MPa (safety factor 2.4, required 2) and 1.87 mm tip deflection (limit 2.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "wall-hook-l20": {
+   "intersection_checks": 0,
+   "mass_g": 0,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 0,
+   "reasons": [],
+   "seconds": 0.41,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.2,
+     "expected": "safety >= 2, deflection <= 2.00 mm",
+     "id": "wh-arm",
+     "kind": "beam_bending",
+     "message": "A 196.2 N tip load on the 40 \u00d7 20 \u00d7 12 mm PA12 arm gives 16.3 MPa (safety factor 2.2, required 2) and 0.85 mm tip deflection (limit 2.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  },
+  "wall-hook-l5": {
+   "intersection_checks": 0,
+   "mass_g": 16.04,
+   "ok": true,
+   "parts": 1,
+   "physical_tests_required": [
+    "Cycle a sample between the minimum and maximum service temperatures.",
+    "Hang the rated load on a printed sample for 24 h and measure creep and cracking."
+   ],
+   "printed_g": 10.94,
+   "reasons": [],
+   "seconds": 0.42,
+   "solids": 1,
+   "status": "PARTIALLY_VERIFIED",
+   "tests": [
+    {
+     "actual": 40.0,
+     "expected": "service range 0 to 40 \u00b0C",
+     "id": "temperature-rating",
+     "kind": "temperature_rating",
+     "message": "Materials are rated for 0 to 40 \u00b0C service.",
+     "status": "PASS",
+     "unit": "\u00b0C"
+    },
+    {
+     "actual": 2.2,
+     "expected": "safety >= 2, deflection <= 2.00 mm",
+     "id": "wh-arm",
+     "kind": "beam_bending",
+     "message": "A 49.05 N tip load on the 40 \u00d7 20 \u00d7 6 mm PETG arm gives 16.3 MPa (safety factor 2.2, required 2) and 1.38 mm tip deflection (limit 2.00 mm).",
+     "status": "PASS",
+     "unit": "\u00d7"
+    }
+   ]
+  }
+ },
+ "total": 200
+}

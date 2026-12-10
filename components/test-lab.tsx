@@ -70,7 +70,7 @@ function Part({url,color,position,rotation,tint,glow,opacity}:{url:string;color:
 
 function Floor({z,size}:{z:number;size:number}) {
   return <mesh position={[0,0,z]} receiveShadow><boxGeometry args={[size,size,2]}/>
-    <meshStandardMaterial color="#2b3b40" roughness={.9}/></mesh>;
+    <meshStandardMaterial color="#c9d1d8" roughness={.9}/></mesh>;
 }
 
 /** Free fall from the test height onto a corner, with a damped bounce. Time is slowed 3× for visibility. */
@@ -111,7 +111,7 @@ function DropScene({project,revision,bounds,result,running}:SceneProps) {
   });
   return <>
     <Floor z={-bounds.size.z*0.6-1} size={span*6}/>
-    <Line points={[[span*1.6,0,-bounds.size.z*0.6],[span*1.6,0,height]]} color="#8cebdc" lineWidth={1.5} dashed/>
+    <Line points={[[span*1.6,0,-bounds.size.z*0.6],[span*1.6,0,height]]} color="#1f4fd1" lineWidth={1.5} dashed/>
     <Html position={[span*1.6,0,height]} center className="lab-label">{(real/1000).toFixed(2)} m drop{height<real?" (height shortened)":""}</Html>
     <group ref={group}><group position={[-bounds.center.x,-bounds.center.y,-bounds.center.z]}>
       <Assembly project={project} revision={revision}/></group></group>
@@ -310,7 +310,7 @@ export function TestLab({project,revision,onClose}:{project:string;revision:Revi
       </div></header>
     <div className="test-lab-stage" data-testid="test-lab-stage" data-kind={kind}>
       {active.result?<Canvas key={`${kind}-${run}`} camera={{position:camera,up:[0,0,1],fov:40,near:1,far:200000}}>
-        <color attach="background" args={["#10181b"]}/>
+        <color attach="background" args={["#e3e8ec"]}/>
         <hemisphereLight args={["#e8f6f8","#1d2a2e",1.2]}/>
         <directionalLight position={[300,-200,900]} intensity={2.4}/>
         <Suspense fallback={<Html center className="lab-label">Loading parts</Html>}>

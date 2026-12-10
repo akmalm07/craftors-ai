@@ -258,6 +258,12 @@ async def research(state):
     context = {**state["context"], "engineering_plan": plan.model_dump(mode="json"), "retrieved_sources": sources}
     if matches:
         context["library_matches"] = matches
+    from .modules import search as module_search
+    modules = module_search(req.prompt, limit=6) if req.prompt else []
+    if modules:
+        context["module_matches"] = [{k: row[k] for k in ("id", "title", "summary", "host_wall_min_mm", "envelope_mm",
+                                                          "cuts_host", "verified")} for row in modules]
+        tools.append({"tool": "search_module_library", "result": {"matches": [row["id"] for row in modules]}})
     return {"sources": sources, "tool_records": tools, "context": context, "usage": usage, "library": matches}
 
 

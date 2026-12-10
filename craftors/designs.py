@@ -286,6 +286,13 @@ def edit(spec, operations):
                 product.gasket = True
         elif tool == "use_library_design":
             raise ValueError("Library designs are resolved by the engineering pipeline before editing.")
+        elif tool == "add_module":
+            from .modules import place
+            if not op.module_id:
+                raise ValueError("Supply module_id from the module library.")
+            if op.position is None:
+                raise ValueError("Supply the module position in millimeters.")
+            product, _ = place(product, op.module_id, op.component_id, op.position, op.rotation or (0, 0, 0))
         elif tool == "create_project_specification":
             if not op.family:
                 raise ValueError("Choose a design family.")
@@ -307,6 +314,11 @@ def edit(spec, operations):
                     raise ValueError(f"This design has no '{key}' parameter.")
                 parameters[key].value = value
             fit_stand(product, explicit=set(op.parameters))
+            if product.blueprint and set(op.parameters) & set(product.blueprint.values):
+                # Library products are generators: a changed value rebuilds their parts and modules.
+                from .blueprints import regenerate
+                product = regenerate(product, {key: value for key, value in op.parameters.items()
+                                               if key in product.blueprint.values})
         elif tool == "assign_material":
             if not op.material or (op.component_id and not affected):
                 raise ValueError("Choose a valid material and component.")
@@ -406,6 +418,44 @@ def edit(spec, operations):
     return ProductSpec.model_validate(product.model_dump()), results
 
 
+# Words too general to mean "add a module" on their own ("add a battery" places the battery itself).
+GENERIC_MODULE_WORDS = {"battery", "mount", "load", "holder", "lid", "door", "wall", "board", "exit", "entry", "cable",
+                        "screw", "switch", "led", "aa", "aaa", "18650", "push", "drop", "pocket", "tpu", "management",
+                        "wire", "sealed", "waterproof", "ip65", "cooling", "airflow", "fastener", "mounting", "hang",
+                        "closure", "grip", "harness", "indicator", "rod", "connector", "protection", "load"}
+
+
+def module_words():
+    """Distinctive module vocabulary from the catalog: kind names and their keywords."""
+    from .modules import KINDS
+    words = {"post", "posts", "cradle", "cutout", "opening", "slot", "pull", "bracket", "feet", "standoffs"}
+    for kind, entry in KINDS.items():
+        words |= {kind.replace("-", " ")} | {word.casefold() for word in entry[2]}
+    return sorted(words - GENERIC_MODULE_WORDS, key=len, reverse=True)
+
+
+def mentions_module(query):
+    text = re.sub(r"[-_]", " ", query)
+    return any(re.search(rf"\b{re.escape(word.replace('-', ' '))}\b", text) for word in module_words())
+
+
+def module_request(spec, query):
+    """A deterministic add_module for 'add a <module>' on an existing design: the top match on the host floor."""
+    if not spec.graph.components or not re.search(r"\badd\b", query) or not mentions_module(query):
+        return None
+    from .geometry import placement
+    from .modules import search
+    host = next((part for part in spec.graph.components if part.shape in {"base", "custom", "tray", "stand"}
+                 and part.printable), None)
+    matches = [row for row in search(query, limit=5) if row["verified"]]
+    if not host or not matches:
+        return None
+    match = matches[0]
+    x, y, z = placement(spec, host)
+    return Operation(tool="add_module", module_id=match["id"], component_id=host.id if match["cuts_host"] else None,
+                     position=(x, y, z), rotation=(0, 0, 0))
+
+
 def local_plan(spec, prompt):
     query = prompt.casefold()
     operations = []
@@ -466,7 +516,10 @@ def local_plan(spec, prompt):
         if old:
             operations += [Operation(tool="delete_component", component_id=old.id),
                            Operation(tool="place_hardware_component", catalog_id="compact-battery", position=old.position)]
-    if spec.graph.components and re.search(r"\badd\b", query):
+    module = module_request(spec, query)
+    if module:
+        operations.append(module)
+    elif spec.graph.components and re.search(r"\badd\b", query):
         for key, position in [("battery", (24, 0, 5)), ("sensor", (-23, 0, 5))]:
             if key in query:
                 operations.append(Operation(tool="place_hardware_component", catalog_id=key, position=position))

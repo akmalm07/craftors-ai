@@ -64,6 +64,10 @@ def test_release_lifecycle_from_draft_to_supplier_package(client):
     assert not failing, [row for row in release["tests"] if row["status"] == "FAIL"]
     assert {key for key, value in status.items() if value == "PENDING"} == {"P6", "N4", "X4"}
     assert len(status) == 47
+    confidence = release["confidence"]
+    assert confidence["level"] == "Moderate" and not confidence["blockers"], confidence
+    assert {row["key"]: row["status"] for row in confidence["areas"]}["physical"] == "PENDING"
+    assert 50 <= confidence["score"] < 85
     paths = {row["path"] for row in release["documents"]}
     assert {"bom/bom.csv", "bom/bom.pdf", "work-order/work-order.pdf"} <= paths
     assert any(path.endswith(".dxf") for path in paths) and any(path.startswith("purchase-orders/") for path in paths)
@@ -87,6 +91,10 @@ def test_release_lifecycle_from_draft_to_supplier_package(client):
     assert client.get(f"/api/production/{release['id']}/package/printfarm").status_code == 409
     release = client.post(f"/api/production/{release['id']}/release", json={"approver": "Jordan Lee"}).json()
     assert release["status"] == "released"
+    assert release["confidence"]["level"] == "High", release["confidence"]
+    report = client.get(f"/api/production/{release['id']}/files/release/confidence.json").json()
+    assert report["level"] == "High" and report["areas"]
+    assert client.get(f"/api/production/{release['id']}/files/release/confidence.pdf").content[:4] == b"%PDF"
     status = statuses(release)
     assert status["P6"] == "PASS" and status["X4"] == "PASS" and status["N4"] == "PENDING"
     order = client.get(f"/api/production/{release['id']}/files/{po}").json()
@@ -97,6 +105,7 @@ def test_release_lifecycle_from_draft_to_supplier_package(client):
     release = client.post(f"/api/production/{release['id']}/signatures",
                           json=nda_signature(release, "printfarm")).json()
     assert release["documents"] == documents
+    assert release["confidence"]["level"] == "High"  # One supplier NDA is still unsigned.
     package = client.get(f"/api/production/{release['id']}/package/printfarm")
     assert package.status_code == 200
     names = ZipFile(BytesIO(package.content)).namelist()

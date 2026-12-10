@@ -63,3 +63,17 @@ Live OpenAI verification ran through the browser in AI provider mode. GPT-4.1 mi
 - The pgvector test runs when `CRAFTORS_TEST_POSTGRES` points to a pgvector database, for example `docker run -p 55432:5432 -e POSTGRES_USER=craftors -e POSTGRES_PASSWORD=local-test -e POSTGRES_DB=craftors pgvector/pgvector:pg17`.
 - `tests/test_eval.py` runs the offline evaluation with regression thresholds.
 - Playwright adds a fitted electronics enclosure test and a library search-and-reuse test.
+
+## Library, modules and confidence
+
+```
+python -m craftors.library_seed modules --jobs 10     # compile and verify all 500 modules -> craftors/module_evidence.json
+python -m craftors.library_seed products --jobs 10    # compile and verify all 200 products -> craftors/product_evidence.json
+python -m craftors.library_seed publish               # publish verified products as public library projects (also runs in seed)
+python -m craftors.library_seed reindex               # rebuild library search documents after keyword changes
+python scripts/benchmark_queries.py                   # 100 real queries against a running API and the local planner
+pytest tests/test_modules.py tests/test_library.py tests/test_library_api.py tests/test_production.py
+npx playwright test -g "Library|Production"
+```
+
+Set `CRAFTORS_SEED_LIBRARY=0` to skip library publishing at startup. The first publish compiles 200 products, which takes about 5 minutes.

@@ -20,6 +20,9 @@ MATERIALS = {
     "PA12": {"density": 1.01, "modulus": 1.7e9, "strain": 0.04, "yield_mpa": 45, "service_c": 95, "min_c": -40, "uv": "moderate"},
     "Resin": {"density": 1.18, "modulus": 2.5e9, "strain": 0.015, "yield_mpa": 45, "service_c": 50, "min_c": 0, "uv": "poor"},
     "Aluminum": {"density": 2.70, "modulus": 69e9, "strain": 0.002, "yield_mpa": 240, "service_c": 150, "min_c": -80, "uv": "good"},
+    # Quasi-isotropic woven carbon/epoxy plate, in-plane values. Strength is a conservative design allowable well
+    # below laminate ultimate; out-of-plane loads, drilled edges and impact need their own checks.
+    "Carbon Fiber": {"density": 1.55, "modulus": 50e9, "strain": 0.008, "yield_mpa": 350, "service_c": 120, "min_c": -50, "uv": "moderate"},
     "Stainless Steel": {"density": 8.0, "modulus": 193e9, "strain": 0.001, "yield_mpa": 205, "service_c": 400, "min_c": -100, "uv": "good"},
 }
 DROP_HEIGHT_MM = 1220  # 4 ft, a common transit drop height in MIL-STD-810 style procedures.
@@ -32,7 +35,9 @@ PHYSICAL_KINDS = {"drop_energy": "Drop-test production samples from the rated he
                   "thermal_rise": "Log internal temperature with a thermocouple at full load and maximum ambient.",
                   "temperature_rating": "Cycle a sample between the minimum and maximum service temperatures.",
                   "vibration_resonance": "Sine-sweep the assembly on a shaker table across the service range.",
-                  "uv_resistance": "Expose a sample in a xenon-arc chamber (ISO 4892-2) or outdoors."}
+                  "uv_resistance": "Expose a sample in a xenon-arc chamber (ISO 4892-2) or outdoors.",
+                  "snap_fit_strain": "Assemble and release each snap joint 20 times and check for whitening or cracks.",
+                  "beam_bending": "Hang the rated load on a printed sample for 24 h and measure creep and cracking."}
 
 
 def test(id, kind, title, rationale, **values):
@@ -67,6 +72,9 @@ def default_tests(spec):
                  "Thin flexible walls tear and print poorly.", minimum=1.0, component_id=case.id),
         ]
     rows += environmental_defaults(spec, case.id if case else None)
+    from .modules import module_tests
+    from .blueprints import blueprint_tests
+    rows += module_tests(spec) + blueprint_tests(spec)
     return rows
 
 

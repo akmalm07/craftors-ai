@@ -264,7 +264,8 @@ def list_catalog():
 @app.get("/api/projects")
 def list_projects(request: Request, db: Db):
     user = current(request, db, False)
-    filters = Project.example_key.is_not(None)
+    # Library products are found through library search, not listed with the featured examples.
+    filters = Project.example_key.is_not(None) & Project.example_key.not_like("lib:%")
     if user:
         filters = or_(filters, Project.owner_id == user.id)
     return [project_data(p) for p in db.scalars(select(Project).where(filters).order_by(Project.updated_at.desc()))]
@@ -450,7 +451,8 @@ def library_search(request: Request, db: Db, q: Annotated[str, Query(max_length=
         "hardware": hit["document"].get("hardware"), "materials": hit["document"].get("materials"),
         "device": hit["document"].get("device"), "verification": hit["document"].get("verification"),
         "source": hit["document"].get("source"),
-        "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g")} for hit in hits]
+        "printed_material_g": hit["document"].get("manufacturing", {}).get("printed_material_g"),
+        "blueprint": (hit["document"].get("blueprint") or {}).get("key")} for hit in hits]
 
 
 @app.get("/api/library/documents/{revision_id}")
@@ -464,6 +466,61 @@ def library_document(revision_id: str, request: Request, db: Db):
     if not row:
         raise HTTPException(404, "Library design not found.")
     return row.document
+
+
+@app.get("/api/library/compare")
+def library_compare(request: Request, db: Db, a: Annotated[str, Query(max_length=64)],
+                    b: Annotated[str, Query(max_length=64)]):
+    """Two accessible library designs side by side: size, parts, materials, cost, checks and evidence."""
+    from .db import DesignDocument
+    from .library import accessible
+    user = current(request, db, False)
+    rows = {row.revision_id: row for row in db.scalars(select(DesignDocument).where(
+        DesignDocument.revision_id.in_([a, b]), accessible(user.id if user else None)))}
+    if a == b or a not in rows or b not in rows:
+        raise HTTPException(404, "Choose two different library designs.")
+
+    def facts(row):
+        document, revision = row.document, db.get(Revision, row.revision_id)
+        bounds = [entry.get("world_bounds") for entry in (revision.manifest or {}).get("components", [])
+                  if entry.get("world_bounds")]
+        size = ([round(max(b[1][i] for b in bounds) - min(b[0][i] for b in bounds), 1) for i in range(3)]
+                if bounds else None)
+        tests = document.get("evidence", {}).get("tests", [])
+        return {"revision_id": row.revision_id, "project_id": row.project_id, "title": row.title,
+                "family": document.get("family"), "verified": row.verified, "size_mm": size,
+                "parts": len(document.get("components", [])),
+                "printed_parts": sum(1 for part in document.get("components", []) if part.get("shape") != "hardware"),
+                "materials": document.get("materials"), "hardware": document.get("hardware"),
+                "modules": document.get("modules", []), "parameters": document.get("parameters"),
+                "printed_material_g": document.get("manufacturing", {}).get("printed_material_g"),
+                "estimated_material_cost_usd": document.get("manufacturing", {}).get("estimated_material_cost_usd"),
+                "tests_passed": sum(1 for test in tests if test.get("status") == "PASS"), "tests": len(tests),
+                "collisions": document.get("evidence", {}).get("collisions"),
+                "physical_tests_required": document.get("physical_tests_required", []),
+                "environment": document.get("environment"), "source": document.get("source")}
+
+    left, right = facts(rows[a]), facts(rows[b])
+    keys = ("size_mm", "parts", "materials", "printed_material_g", "estimated_material_cost_usd", "tests_passed",
+            "collisions", "modules")
+    return {"a": left, "b": right, "differences": [key for key in keys if left.get(key) != right.get(key)]}
+
+
+@app.get("/api/modules")
+def module_search(q: Annotated[str, Query(max_length=300)] = "", kind: Annotated[str | None, Query(max_length=40)] = None,
+                  limit: Annotated[int, Query(ge=1, le=50)] = 12):
+    """Search the verified engineering module catalog. Public data: generic, parametric features."""
+    from .modules import search
+    return search(q, limit=limit, kind=kind)
+
+
+@app.get("/api/modules/{module_id}")
+def module_detail(module_id: str):
+    from .modules import catalog, summary
+    entry = catalog().get(module_id)
+    if not entry:
+        raise HTTPException(404, "Module not found.")
+    return summary(entry) | {"values": entry["values"], "keywords": entry["keywords"]}
 
 
 @app.post("/api/library/reindex")
@@ -844,7 +901,23 @@ def release_data(release):
             "status": release.status, "created_at": release.created_at.isoformat(), "inputs": release.inputs,
             "documents": release.documents, "tests": tests, "counts": counts,
             "physical_required": release.tests.get("physical_required", []) if isinstance(release.tests, dict) else [],
-            "physical": release.physical, "approval": release.approval, "signatures": signatures}
+            "physical": release.physical, "approval": release.approval, "signatures": signatures,
+            "confidence": live_confidence(release, tests)}
+
+
+def live_confidence(release, tests):
+    """Confidence recomputed with the current NDA signatures, which change without regenerating documents."""
+    from .confidence import assess
+    stored = release.tests.get("confidence") if isinstance(release.tests, dict) else None
+    if not stored:
+        return None
+    with Session() as db:
+        revision = db.get(Revision, release.revision_id)
+        if not revision:
+            return stored
+        return assess(revision.design, revision.manifest, tests, release.tests.get("physical_required", []),
+                      {row["id"]: row for row in release.physical or []},
+                      release.approval, release.inputs.get("purpose", "production"), release.status == "released")
 
 
 async def generate_release(db, release, released=False, approval=None, physical=None):
@@ -864,7 +937,8 @@ async def generate_release(db, release, released=False, approval=None, physical=
     finally:
         work.cleanup()
     return {"documents": result["documents"], "tests": {
-        "tests": result["tests"], "physical_required": result["physical_required"], "generation": generation}}
+        "tests": result["tests"], "physical_required": result["physical_required"], "generation": generation,
+        "confidence": result.get("confidence")}}
 
 
 @app.post("/api/projects/{key}/revisions/{revision}/production", status_code=201)

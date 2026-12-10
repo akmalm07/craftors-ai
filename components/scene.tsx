@@ -4,9 +4,11 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber"
 import { AdaptiveDpr, GizmoHelper, GizmoViewport, Html, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls, useGLTF } from "@react-three/drei";
 import { Component, type ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { Color, Group, MathUtils, Mesh, MeshStandardMaterial, Plane, Spherical, Vector3 } from "three";
+import { Group, MathUtils, Mesh, type MeshPhysicalMaterial, Plane, Spherical, Vector3 } from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { asset, type MotionPose, type PreviewPart, type Revision, type Vector } from "@/lib/api";
+import { disposeFinish, type Finish, finishFor, finishMaterial, projectUV } from "@/lib/finish";
+import { StudioEnvironment } from "@/components/studio";
 
 type SceneProps = {
   project:string;revision:Revision|null;draftParts?:PreviewPart[];draftKey?:string;onDraftReady?:(url:string)=>void;
@@ -21,7 +23,7 @@ const degrees=(values:Vector)=>values.map(MathUtils.degToRad) as Vector;
 const zero:Vector=[0,0,0];
 const modelUsers=new Map<string,number>();
 
-function CachedMesh({url,color,selected,wire,section,onClick,onReady}:{url:string;color:string;selected:boolean;wire:boolean;
+function CachedMesh({url,color,finish,selected,wire,section,onClick,onReady}:{url:string;color:string;finish:Finish;selected:boolean;wire:boolean;
   section:boolean;onClick:(event:ThreeEvent<MouseEvent>)=>void;onReady?:(url:string)=>void}) {
   const {scene}=useGLTF(url);
   useEffect(()=>{onReady?.(url);},[onReady,url]);
@@ -46,19 +48,17 @@ function CachedMesh({url,color,selected,wire,section,onClick,onReady}:{url:strin
   const clipping=useMemo(()=>new Plane(new Vector3(0,0,-1),0),[]);
   const variant=useMemo(()=>{
     const clone=scene.clone(true);
-    const materials:MeshStandardMaterial[]=[];
+    const materials:MeshPhysicalMaterial[]=[];
     clone.traverse(object=>{
       if (!(object instanceof Mesh)) return;
-      const base=new Color(color);
-      const material=new MeshStandardMaterial({color:base,roughness:0.42,metalness:0.12,
-        ...(selected?{emissive:base,emissiveIntensity:0.22}:{}),
-        wireframe:wire,clippingPlanes:section?[clipping]:[]});
+      projectUV(object.geometry);
+      const material=finishMaterial({finish,color,emissive:selected?.22:0,wireframe:wire,clipping:section?[clipping]:[]});
       object.material=material;
       materials.push(material);
     });
     return {clone,materials};
-  },[scene,color,selected,wire,section,clipping]);
-  useEffect(()=>()=>variant.materials.forEach(material=>material.dispose()),[variant]);
+  },[scene,color,finish,selected,wire,section,clipping]);
+  useEffect(()=>()=>variant.materials.forEach(disposeFinish),[variant]);
   return <primitive object={variant.clone} scale={1000} rotation-x={Math.PI/2} onClick={onClick}/>;
 }
 
@@ -80,6 +80,8 @@ function VisualPart({part:incoming,props,index,scale}:{part:PreviewPart;props:Sc
   const isLayer=id==="lid";
   const isBase=id==="base";
   const url=part.draftUrl??asset(props.project,props.revision?.id??"",part.id,"glb");
+  const material=props.revision?.design.graph.components.find(c=>c.id===id)?.material;
+  const finish=finishFor(material,part.name,id);
   const target=useMemo(()=>{
     if(printPart) return new Vector3(0,0,0);
     const [x,y,z]=part.position;
@@ -118,7 +120,7 @@ function VisualPart({part:incoming,props,index,scale}:{part:PreviewPart;props:Sc
   },[part.draftUrl,reduced,invalidate]);
   const rotation=degrees(printPart ? orientation||zero : part.rotation.map((value,i)=>value+(preview?.rotation[i]??0)) as Vector);
   const geometry=<group key={url} ref={revealDraft}>
-    <CachedMesh url={url} color={color} onReady={part.draftUrl?props.onDraftReady:undefined}
+    <CachedMesh url={url} color={color} finish={finish} onReady={part.draftUrl?props.onDraftReady:undefined}
       selected={isSelected&&!hero} wire={!!wire} section={!!section}
       onClick={event=>{
         event.stopPropagation();
@@ -178,9 +180,9 @@ function Plate({bed}:{bed:Vector}) {
   const [w,d]=bed;
   return <group position={[0,-.25,0]}>
     <mesh rotation-x={-Math.PI/2}>
-      <planeGeometry args={[w,d]}/><meshStandardMaterial color="#23383e" transparent opacity={.78}/>
+      <planeGeometry args={[w,d]}/><meshStandardMaterial color="#d8dee3" transparent opacity={.85}/>
     </mesh>
-    <gridHelper args={[Math.max(w,d),Math.max(6,Math.round(Math.max(w,d)/10)),"#719097","#3b525a"]}
+    <gridHelper args={[Math.max(w,d),Math.max(6,Math.round(Math.max(w,d)/10)),"#8d9aa6","#c3cbd2"]}
       scale={[w/Math.max(w,d),1,d/Math.max(w,d)]} position-y={.1}/>
   </group>;
 }
@@ -252,12 +254,11 @@ export default function Scene(props:SceneProps) {
       {orthographic?<FittedOrthographic span={span} exploded={!!exploded}/>:
         <PerspectiveCamera makeDefault position={[span,span,span]} fov={hero?38:39} near={.1} far={20000}/>}
       <AdaptiveDpr/>
-      <ambientLight intensity={.52} color="#edf7f6"/>
-      <hemisphereLight args={["#f3f9fa","#243439",1.28]}/>
-      <directionalLight position={[-95,180,125]} intensity={3.25} color="#f4fbfc"/>
-      <directionalLight position={[135,35,-70]} intensity={1.8} color="#d0e8e5"/>
-      <directionalLight position={[35,12,150]} intensity={.58} color="#c4d6db"/>
-      {!printPart && grid && <gridHelper args={[span*5,44,"#546c73","#2a3b42"]} position-y={exploded?-span*.102:-.25}/>}
+      <StudioEnvironment intensity={.9}/>
+      <hemisphereLight args={["#f3f6f7","#1d2426",.6]}/>
+      <directionalLight position={[-95,180,125]} intensity={2.4} color="#fff7ee"/>
+      <directionalLight position={[135,35,-70]} intensity={1.1} color="#dbe9ff"/>
+      {!printPart && grid && <gridHelper args={[span*5,44,"#a9b4bf","#cfd6dc"]} position-y={exploded?-span*.102:-.25}/>}
       {printPart && bed && <Plate bed={bed}/>}
       <Suspense fallback={<Html center><span className="scene-loader">Loading CAD geometry</span></Html>}>
         <group position-y={printHeight} rotation-x={-Math.PI/2}>
