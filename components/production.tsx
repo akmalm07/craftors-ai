@@ -2,7 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, CircleDashed, CircleX, Download, FileText, Lock, ShieldCheck } from "lucide-react";
-import { api, json, type ProductionRelease, type Revision } from "@/lib/api";
+import { api, json, type Confidence, type ProductionRelease, type Revision } from "@/lib/api";
+
+/** How much evidence stands behind this release, area by area. */
+function ConfidencePanel({report,release}:{report:Confidence;release:string}) {
+  return <section className={`confidence confidence-${report.level.toLowerCase().replace(" ","-")}`} data-testid="release-confidence"
+    aria-label="Release confidence">
+    <header><ShieldCheck size={16}/><strong>Confidence: {report.level}</strong><span>{report.score} / 100</span>
+      <a href={`/api/production/${release}/files/release/confidence.pdf`} target="_blank" rel="noreferrer">Report PDF</a></header>
+    <p>{report.summary}</p>
+    <ul className="confidence-areas">{report.areas.map(area=><li key={area.key} className={area.status.toLowerCase()}>
+      <span className="confidence-bar" aria-hidden="true"><i style={{width:`${Math.round(area.credit*100)}%`}}/></span>
+      <b>{area.title}</b><small>{area.points} of {area.weight}</small><p title={area.meaning}>{area.detail}</p></li>)}</ul>
+    {report.blockers.length>0&&<div className="confidence-list blockers"><h5>Blocking</h5>
+      <ul>{report.blockers.map(row=><li key={row}>{row}</li>)}</ul></div>}
+    {report.next_steps.length>0&&<div className="confidence-list"><h5>Before production</h5>
+      <ul>{report.next_steps.map(row=><li key={row}>{row}</li>)}</ul></div>}
+    <small className="confidence-basis">{report.basis}</small>
+  </section>;
+}
 
 const today=()=>new Date().toISOString().slice(0,10);
 const later=(days:number)=>new Date(Date.now()+days*864e5).toISOString().slice(0,10);
@@ -121,6 +139,7 @@ export function Production({project,revision,disabled}:{project:string;revision:
       <header><strong>{firstArticle ? "First-article package" : "Release"} {current.id.slice(0,8)}</strong>
         {!firstArticle&&<span className={`release-status ${current.status}`}>{current.status}</span>}
         <span>{current.counts.PASS} passed · {current.counts.FAIL} failed · {current.counts.PENDING} pending · {current.counts.NOT_APPLICABLE} n/a</span></header>
+      {current.confidence&&<ConfidencePanel report={current.confidence} release={current.id}/>}
       <div className="production-columns">
         <div className="production-tests" data-testid="production-tests">{groups.map(([group,rows])=><details key={group} open={rows.some(row=>row.status==="FAIL")}>
           <summary>{group} <span>{rows.filter(row=>row.status==="PASS").length}/{rows.length}</span></summary>

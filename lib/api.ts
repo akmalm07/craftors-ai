@@ -32,7 +32,11 @@ export type VerificationResult = {id:string;kind:string;title:string;origin:stri
   drop_height_mm?:number;energy_j?:number;load_n?:number;stress_mpa?:number;deflection_mm?:number;ip_code?:string;
   average_ma?:number;runtime_h?:number|null;rise_c?:number;dissipation_w?:number};
 export type ProductionTest = {id:string;group:string;title:string;status:string;message:string;evidence:string};
-export type ProductionRelease = {id:string;project_id:string;revision_id:string;status:"draft"|"released"|"superseded";
+export type ConfidenceArea = {key:string;title:string;weight:number;credit:number;points:number;
+  status:"PASS"|"FAIL"|"PENDING";detail:string;meaning:string;items:string[]};
+export type Confidence = {level:"Not ready"|"Low"|"Moderate"|"High";score:number;summary:string;areas:ConfidenceArea[];
+  blockers:string[];next_steps:string[];basis:string};
+export type ProductionRelease = {confidence?:Confidence|null;id:string;project_id:string;revision_id:string;status:"draft"|"released"|"superseded";
   created_at:string;documents:{path:string;sha256:string;bytes:number;kind:string;supplier:string|null}[];
   tests:ProductionTest[];counts:Record<"PASS"|"FAIL"|"PENDING"|"NOT_APPLICABLE",number>;
   physical_required:{id:string;characteristic:string;method:string;acceptance:string;sample_size:number;destructive:boolean}[];
@@ -48,6 +52,14 @@ export type LibraryHit = {document_id:string;revision_id:string;project_id:strin
   verified:boolean;unit_cost_usd:number|null;score:number;bm25:number;cosine:number;embedding_model:string;
   hardware:string[]|null;materials:string[]|null;device:{id:string;name:string}|null;printed_material_g:number|null;
   source?:{title:string;url:string;license:string;license_url:string;copyright:string;retrieved:string;modified:boolean}|null};
+export type ModuleEntry = {id:string;kind:string;title:string;summary:string;host_wall_min_mm:number;envelope_mm:Vector;
+  parts:string[];cuts_host:boolean;verified:boolean;rules:{rule:string;value:number;limit:string;unit:string;pass:boolean}[];
+  tests:{id:string;kind:string;title:string}[];score?:number};
+export type CompareSide = {revision_id:string;project_id:string;title:string;family:string;verified:boolean;
+  size_mm:Vector|null;parts:number;printed_parts:number;materials:string[]|null;hardware:string[]|null;modules:string[];
+  printed_material_g:number|null;estimated_material_cost_usd:number|null;tests_passed:number;tests:number;
+  collisions:number|null;physical_tests_required:string[]};
+export type LibraryComparison = {a:CompareSide;b:CompareSide;differences:string[]};
 export type Project = {id:string;name:string;description:string;example:string|null;updated_at:string;head_id:string|null};
 export type Detail = Project & {revision:Revision|null;history:Summary[];
   messages:{id:string;role:string;content:string}[];active_job:Job|null;latest_job?:Job|null};

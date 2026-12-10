@@ -759,6 +759,24 @@ class Release:
 
     # Rendering --------------------------------------------------------------------------------------------------
 
+    def confidence(self, tests, physical_required):
+        """Write the release confidence report (JSON and PDF) and return it."""
+        from .confidence import assess
+        report = assess(self.spec.model_dump(mode="json"), self.manifest, tests, physical_required, self.physical,
+                        self.approval, self.inputs.purpose, self.released)
+        self.write_json("release/confidence.json", {**self.header("confidence", "Release confidence"), **report},
+                        "confidence")
+        sections = [("Confidence", [f"{report['level']} ({report['score']:g} of 100). {report['summary']}"])]
+        if report["blockers"]:
+            sections.append(("Blocking problems", [f"- {row}" for row in report["blockers"]]))
+        sections.append(("Evidence", [f"{row['title']}: {row['points']:g} of {row['weight']} points, {row['status']}. "
+                                      f"{row['detail']}" for row in report["areas"]]))
+        if report["next_steps"]:
+            sections.append(("Before production", [f"- {row}" for row in report["next_steps"]]))
+        sections.append(("Basis", [report["basis"]]))
+        self.render_pdf("release/confidence.pdf", "Release confidence", sections, "confidence")
+        return report
+
     def render_pdf(self, relative, title, sections, kind):
         import textwrap
         import matplotlib
@@ -915,9 +933,13 @@ def build_release(request):
     checksums = {path: row["sha256"] for path, row in sorted(release.files.items())}
     (release.output / "checksums.json").write_text(json.dumps(checksums, indent=2), encoding="utf-8")
     tests = run_tests(release)
+    physical_required = [{"id": row["id"], "characteristic": row["characteristic"], "method": row["method"],
+                          "acceptance": row["acceptance"], "sample_size": row["sample_size"],
+                          "destructive": row["destructive"]}
+                         for row in release.documents["work_order"]["inspection_plan"] if not release.first_article]
+    confidence = release.confidence(tests, physical_required)
+    # The confidence report is written after the document tests it summarizes, then joins the checksums.
+    checksums = {path: row["sha256"] for path, row in sorted(release.files.items())}
+    (release.output / "checksums.json").write_text(json.dumps(checksums, indent=2), encoding="utf-8")
     documents = [{"path": path, **row} for path, row in sorted(release.files.items())]
-    return {"documents": documents, "tests": tests,
-            "physical_required": [{"id": row["id"], "characteristic": row["characteristic"],
-                                   "method": row["method"], "acceptance": row["acceptance"],
-                                   "sample_size": row["sample_size"], "destructive": row["destructive"]}
-                                  for row in release.documents["work_order"]["inspection_plan"] if not release.first_article]}
+    return {"documents": documents, "tests": tests, "physical_required": physical_required, "confidence": confidence}

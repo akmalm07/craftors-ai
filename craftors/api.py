@@ -900,7 +900,23 @@ def release_data(release):
             "status": release.status, "created_at": release.created_at.isoformat(), "inputs": release.inputs,
             "documents": release.documents, "tests": tests, "counts": counts,
             "physical_required": release.tests.get("physical_required", []) if isinstance(release.tests, dict) else [],
-            "physical": release.physical, "approval": release.approval, "signatures": signatures}
+            "physical": release.physical, "approval": release.approval, "signatures": signatures,
+            "confidence": live_confidence(release, tests)}
+
+
+def live_confidence(release, tests):
+    """Confidence recomputed with the current NDA signatures, which change without regenerating documents."""
+    from .confidence import assess
+    stored = release.tests.get("confidence") if isinstance(release.tests, dict) else None
+    if not stored:
+        return None
+    with Session() as db:
+        revision = db.get(Revision, release.revision_id)
+        if not revision:
+            return stored
+        return assess(revision.design, revision.manifest, tests, release.tests.get("physical_required", []),
+                      {row["id"]: row for row in release.physical or []},
+                      release.approval, release.inputs.get("purpose", "production"), release.status == "released")
 
 
 async def generate_release(db, release, released=False, approval=None, physical=None):
@@ -920,7 +936,8 @@ async def generate_release(db, release, released=False, approval=None, physical=
     finally:
         work.cleanup()
     return {"documents": result["documents"], "tests": {
-        "tests": result["tests"], "physical_required": result["physical_required"], "generation": generation}}
+        "tests": result["tests"], "physical_required": result["physical_required"], "generation": generation,
+        "confidence": result.get("confidence")}}
 
 
 @app.post("/api/projects/{key}/revisions/{revision}/production", status_code=201)

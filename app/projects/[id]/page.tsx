@@ -16,6 +16,7 @@ import { Hardware } from "@/components/hardware";
 import { PrintWorkspace } from "@/components/print";
 import { EngineeringValidation } from "@/components/engineering-validation";
 import { BuilderCatalog } from "@/components/builder-catalog";
+import { ModulePicker } from "@/components/module-picker";
 import { MotionWorkspace } from "@/components/motion-study";
 import Viewport from "@/components/viewport";
 import { Production } from "@/components/production";
@@ -70,6 +71,7 @@ export default function Workspace() {
   const [selected,setSelected]=useState<string|null>(null);
   const [attached,setAttached]=useState<string[]>([]);
   const [catalogOpen,setCatalogOpen]=useState(false);
+  const [modulesOpen,setModulesOpen]=useState(false);
   const [motionPose,setMotionPose]=useState<MotionPose|null>(null);
   const [testLab,setTestLab]=useState(false);
   const [hidden,setHidden]=useState<string[]>([]);
@@ -347,7 +349,7 @@ export default function Workspace() {
           <button key={name} aria-current={workspaceMode===name?"page":undefined} onClick={()=>changeMode(name)}><Icon size={17}/><span>{name}</span></button>)}
       </nav>
       <div className="workspace-actions">
-        {data.example&&<button className="button" onClick={()=>void copy()} disabled={busy}><Copy size={15}/> Make a copy</button>}
+        {data.example&&<button className="button" onClick={()=>void copy()} disabled={busy}><Copy size={15}/> {data.example?.startsWith("lib:")?"Use this design":"Make a copy"}</button>}
         <button className="button primary verify-button" disabled={disabled||!revision} onClick={()=>{
           if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));void begin([],"",undefined,true);
         }} title={revision?"Run engineering checks for the saved revision":"Build a revision to verify"}><ShieldCheck size={17}/> Verify</button>
@@ -417,6 +419,10 @@ export default function Workspace() {
               {workspaceMode==="Manual"&&<><button className="button full" disabled={disabled&&!catalogOpen} aria-expanded={catalogOpen}
                 onClick={()=>setCatalogOpen(open=>!open)}><CircuitBoard size={14}/> Add hardware</button>
               {catalogOpen&&<BuilderCatalog parts={parts} disabled={disabled} apply={apply}/>}
+              <button className="button full" disabled={(disabled&&!modulesOpen)||!revision} aria-expanded={modulesOpen}
+                onClick={()=>setModulesOpen(open=>!open)}><Layers3 size={14}/> Add module</button>
+              {modulesOpen&&revision&&<ModulePicker parts={parts} disabled={disabled} apply={apply}
+                printable={new Set(revision.design.graph.components.filter(part=>part.printable!==false).map(part=>part.id))}/>}
               <button className="button full" disabled={disabled} onClick={()=>input.current?.click()}><Upload size={14}/> Import CAD</button>
               <input ref={input} type="file" accept=".step,.stp,.stl,.obj" hidden onChange={e=>{
                 const file=e.target.files?.[0];if(file)void filePicked(file);e.target.value="";
