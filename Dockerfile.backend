@@ -12,3 +12,14 @@ COPY alembic.ini .
 RUN useradd --create-home --uid 10001 craftors && mkdir -p /data && chown craftors:craftors /data
 USER craftors
 
+# Optional ESP32 target builds for synthesized products (image grows from 3.8 to 13.9 GB): docker compose build --build-arg
+# CRAFTORS_PLATFORMIO=1. The warm-up builds each firmware variant once, so the toolchain, the pinned libraries and
+# the shared build cache are in the image and jobs need no downloads.
+ARG CRAFTORS_PLATFORMIO=0
+RUN if [ "$CRAFTORS_PLATFORMIO" = "1" ]; then \
+      pip install --no-cache-dir --user platformio==6.2.0 && \
+      python -c "import tempfile, pathlib; from craftors.engineering_types import SystemRequest; from craftors import system; from craftors.firmware_gen import build; \
+[print(build(system.build(SystemRequest(name='Warm-up', blocks=b)), pathlib.Path(tempfile.mkdtemp()))[1][-1]['status']) for b in ( \
+[{'kind':'coin_input','count':5},{'kind':'display'}], [{'kind':'temperature_sensor'},{'kind':'display'}], \
+[{'kind':'soil_moisture_sensor'},{'kind':'water_pump'}], [{'kind':'servo_dispenser'},{'kind':'button'}])]"; \
+    fi

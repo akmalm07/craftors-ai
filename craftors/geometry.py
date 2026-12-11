@@ -607,13 +607,14 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
 def main():
     import sys
     try:
-        # Docker adds process-level limits. A finite wall-clock timeout also applies on Windows.
-        if os.name == "posix":
+        request_path = Path(sys.argv[1])
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+        # Docker adds process-level limits. A finite wall-clock timeout also applies on Windows. A firmware build
+        # runs the PlatformIO toolchain under its own wall-clock timeout, and the toolchain's files exceed 120 MB.
+        if os.name == "posix" and request.get("action") != "build":
             import resource
             resource.setrlimit(resource.RLIMIT_CPU, (90, 95))
             resource.setrlimit(resource.RLIMIT_FSIZE, (120_000_000, 120_000_000))
-        request_path = Path(sys.argv[1])
-        request = json.loads(request_path.read_text(encoding="utf-8"))
         if request.get("action") == "print":
             result = print_part(Path(request["source"]), PrintSettings.model_validate(request["settings"]),
                                 request.get("destination"), request.get("format"))

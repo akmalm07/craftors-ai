@@ -9,6 +9,7 @@ import csv
 from io import BytesIO, StringIO
 import json
 import re
+import time
 from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
@@ -16,7 +17,6 @@ import pytest
 import trimesh
 
 from craftors.api import app
-from tests.test_api import complete
 
 MONEY_BOX = ("I want to create a money box with five slots for five different coin denominations, sensors that detect "
              "inserted coins, and a display showing the total monetary value.")
@@ -31,6 +31,19 @@ def client(initialized):
     with TestClient(app) as session:
         session.post("/api/auth/guest")
         yield session
+
+
+def complete(client, job, limit=900):
+    """Wait for a job. A synthesized product includes a real ESP32 build, so this waits longer than test_api."""
+    key = job.json()["id"]
+    started = time.monotonic()
+    while time.monotonic() - started < limit:
+        row = client.get(f"/api/jobs/{key}").json()
+        if row["status"] in {"completed", "failed", "cancelled", "awaiting_approval"}:
+            assert row["status"] == "completed", row
+            return row
+        time.sleep(0.5)
+    pytest.fail("Job timed out")
 
 
 def build(client, prompt):
@@ -97,6 +110,17 @@ def common(revision, files, kinds):
     # The Windows host may refuse to run a fresh binary (Application Control); that is reported, not hidden.
     assert logic and (logic[0]["status"] == "PASS" or "refused" in logic[0]["message"])
     assert "firmware/src/main.cpp" in files and "firmware/platformio.ini" in files
+    # Target build: a real ESP32 image when PlatformIO is installed; otherwise it must say so, never pass.
+    target = findings(revision, "FW_TARGET_BUILD")
+    from craftors.firmware_gen import platformio
+    if platformio():
+        assert target and target[0]["status"] == "PASS", target
+        image = files["firmware/firmware.bin"]
+        assert image[0] == 0xE9 and len(image) > 100_000  # ESP32 application image magic byte.
+        assert target[0]["actual"] < target[0]["expected"]  # Fits the app flash partition.
+        assert not any(name.startswith("firmware/.pio/") for name in files)
+    else:
+        assert target and target[0]["status"] == "UNKNOWN"
     # 6. BOM, assembly and validation documents.
     assembly = files["manufacturing/assembly-instructions.md"].decode()
     assert len(re.findall(r"^\d+\. ", assembly, re.M)) >= 5

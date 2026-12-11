@@ -14,10 +14,13 @@ Verification that runs here, reported separately and honestly:
                    the stubs declare them. It does not prove the real library headers match.
   FW_TARGET_BUILD  `pio run` for the ESP32 target when PlatformIO is installed; otherwise UNKNOWN.
 """
+import importlib.util
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 from .system import synthesize
 
@@ -436,7 +439,7 @@ struct Adafruit_SSD1306 {
 
 PLATFORMIO = """; ESP32 DevKitC (ESP32-WROOM-32E), Arduino framework.
 [env:esp32dev]
-platform = espressif32
+platform = espressif32 @ 9.0.0
 board = esp32dev
 framework = arduino
 monitor_speed = 115200
@@ -552,13 +555,13 @@ def deps(plan):
     fw = plan["firmware"]
     names = []
     if fw["display"]:
-        names += ["adafruit/Adafruit SSD1306", "adafruit/Adafruit GFX Library"]
+        names += ["adafruit/Adafruit SSD1306 @ 2.5.18", "adafruit/Adafruit GFX Library @ 2.0.0"]
     if fw["temperature"]:
-        names += ["adafruit/Adafruit BME280 Library", "adafruit/Adafruit Unified Sensor"]
+        names += ["adafruit/Adafruit BME280 Library @ 2.3.0", "adafruit/Adafruit Unified Sensor @ 1.1.15"]
     if fw["soil"]:
-        names.append("adafruit/Adafruit seesaw Library")
+        names.append("adafruit/Adafruit seesaw Library @ 1.7.10")
     if fw["servo"]:
-        names.append("madhephaestus/ESP32Servo")
+        names.append("madhephaestus/ESP32Servo @ 6.0.0")
     return "\n".join(f"  {name}" for name in names) or "  ; none"
 
 
@@ -575,8 +578,9 @@ Target: Espressif ESP32-DevKitC (ESP32-WROOM-32E), Arduino framework, PlatformIO
 2. Connect the board over Micro-USB.
 3. Run `pio run -t upload` in this folder, then `pio device monitor` to read the JSON lines at 115200 baud.
 
-Library versions are not pinned here. The first `pio run` resolves them; commit the resulting lock before
-production so later builds use the same versions.
+The platform (espressif32 9.0.0) and library versions are pinned in platformio.ini; these are the versions the
+build server compiled. `firmware.bin`, when present, is that build's application image (flash it at 0x10000, or
+let `pio run -t upload` build and flash everything).
 
 ## Pins (from the engineering specification)
 
@@ -600,6 +604,47 @@ hardware are verified only when `pio run` and the bench tests are run.
 
 def run(args, cwd, timeout=120):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout)
+
+
+def platformio():
+    """The PlatformIO command: its launcher, or the installed Python module (some hosts block the launcher)."""
+    found = shutil.which("pio") or shutil.which("platformio")
+    if found:
+        return [found]
+    if importlib.util.find_spec("platformio"):
+        return [sys.executable, "-m", "platformio"]
+    return None
+
+
+SIZE = re.compile(r"^(RAM|Flash):.*?used (\d+) bytes from (\d+) bytes", re.M)
+
+
+def target_build(pio, folder, log):
+    """Build the ESP32 image. Compiled framework objects are shared through a build cache, so only the first build on
+    a server compiles the Arduino core. The image is kept as firmware.bin; PlatformIO's work folder is removed."""
+    env = {**os.environ, "PLATFORMIO_BUILD_CACHE_DIR": str(Path(os.environ.get(
+        "CRAFTORS_PIO_CACHE", Path.home() / ".platformio" / "craftors-build-cache")))}
+    try:
+        target = subprocess.run([*pio, "run"], cwd=folder, capture_output=True, text=True, errors="replace",
+                                timeout=int(os.environ.get("CRAFTORS_TARGET_BUILD_TIMEOUT", "900")), env=env)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {"code": "FW_TARGET_BUILD", "status": "UNKNOWN", "message": f"PlatformIO did not finish: {error}."}
+    log.append(target.stdout[-20000:] + target.stderr[-5000:])
+    work = folder / ".pio"
+    image = work / "build" / "esp32dev" / "firmware.bin"
+    passed = target.returncode == 0 and image.exists()
+    if passed:
+        shutil.copyfile(image, folder / "firmware.bin")
+    shutil.rmtree(work, ignore_errors=True)
+    usage = {name.lower(): (int(used), int(total)) for name, used, total in SIZE.findall(target.stdout)}
+    detail = "; ".join(f"{name} {used} of {total} bytes ({100 * used / total:.1f}%)"
+                       for name, (used, total) in usage.items())
+    return {"code": "FW_TARGET_BUILD", "status": "PASS" if passed else "FAIL",
+            "message": (f"PlatformIO built the ESP32 image firmware/firmware.bin. {detail}." if passed else
+                        "PlatformIO could not build the ESP32 firmware; see firmware/build.log."),
+            "artifact": "firmware/build.log", "actual": usage.get("flash", (None,))[0],
+            "expected": usage.get("flash", (None, None))[1],
+            "evidence": "pio run for board esp32dev, Arduino framework, with the libraries in platformio.ini."}
 
 
 def compiler():
@@ -699,17 +744,14 @@ def build(spec, folder):
                            "evidence": "Syntax and type check only; the stubs are not the real library headers."})
         except (OSError, subprocess.TimeoutExpired) as error:
             checks.append({"code": "FW_SOURCE_CHECK", "status": "UNKNOWN", "message": f"The compiler did not run: {error}."})
-    pio = shutil.which("pio") or shutil.which("platformio")
-    if pio:
-        target = run([pio, "run"], folder, 600)
-        log.append(target.stdout[-20000:] + target.stderr[-5000:])
-        checks.append({"code": "FW_TARGET_BUILD", "status": "PASS" if target.returncode == 0 else "FAIL",
-                       "message": "PlatformIO built the ESP32 firmware." if target.returncode == 0 else
-                                  "PlatformIO could not build the ESP32 firmware.", "artifact": "firmware/build.log"})
+    pio = platformio()
+    if pio and os.environ.get("CRAFTORS_TARGET_BUILD", "1") != "0":
+        checks.append(target_build(pio, folder, log))
     else:
         checks.append({"code": "FW_TARGET_BUILD", "status": "UNKNOWN",
                        "message": "PlatformIO is not installed on the build server, so the ESP32 binary was not "
-                                  "built. Run `pio run` in the firmware folder.",
+                                  "built. Run `pio run` in the firmware folder." if not pio else
+                                  "The ESP32 target build is turned off on this server (CRAFTORS_TARGET_BUILD=0).",
                        "source_url": "https://docs.platformio.org/en/latest/core/installation/index.html"})
     (folder / "build.log").write_text("\n".join(log)[-80000:], encoding="utf-8")
     import json

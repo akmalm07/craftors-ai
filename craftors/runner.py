@@ -71,6 +71,8 @@ def is_cancelled(job_id):
         return not job or job.status == "cancelled"
 
 
+FIRMWARE_TIMEOUT = int(os.environ.get("CRAFTORS_TARGET_BUILD_TIMEOUT", "900")) + 60
+
 async def bounded(coroutine, timeout, job_id=None, message="The operation timed out. Simplify the design and try again."):
     task = asyncio.create_task(coroutine)
     started = time.monotonic()
@@ -150,7 +152,9 @@ class Hooks:
     async def build(self, spec, artifact_id, job_id):
         directory = revision_dir(artifact_id)
         return await bounded(geometry({"action": "build", "spec": spec.model_dump(mode="json"),
-                                       "output": str(directory)}, directory / ".build"), 110, job_id)
+                                       "output": str(directory)}, directory / ".build"),
+                             # A synthesized product's ESP32 build compiles the Arduino core on a cold cache.
+                             FIRMWARE_TIMEOUT if spec.engineering.system else 110, job_id)
 
 
 def verification_note(report):
