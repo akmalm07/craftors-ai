@@ -15,7 +15,7 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-9"
+ENGINE = "cadquery-2.7.0-craftors-10"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5",
@@ -590,8 +590,10 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
                 continue
             if overlap > .001:
                 collisions.append({"parts": [first_id, second_id], "volume_mm3": round(overlap, 6)})
+    from .openings import cap_checks, floating_parts
     manifest["geometry_evidence"] = {"solid_count": len(assembled_solids), "collisions": collisions,
-                                    "intersection_checks": measured, "unverified_intersections": failed}
+                                    "intersection_checks": measured, "unverified_intersections": failed,
+                                    "floating": floating_parts(spec, solids_by_id), "caps": cap_checks(spec, solids_by_id)}
     if spec.engineering.verification_tests:
         from .fitted import run_tests
         manifest["verification"] = run_tests(spec, solids_by_id, stats_by_id)

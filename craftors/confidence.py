@@ -42,7 +42,10 @@ def assess(design, manifest, tests, physical_required=(), physical=None, approva
                    and (not row["stats"].get("watertight") or row["stats"].get("non_manifold_edges"))]
     collisions = evidence.get("collisions", [])
     geometry_problems = [f"{part} mesh is not closed" for part in open_meshes] + [
-        f"{' and '.join(row['parts'])} intersect ({row['volume_mm3']:g} mm³)" for row in collisions]
+        f"{' and '.join(row['parts'])} intersect ({row['volume_mm3']:g} mm³)" for row in collisions] + [
+        f"{part} does not touch the assembly" for part in evidence.get("floating", [])] + [
+        f"{row['component_id']} does not sit on {row['opening_id']}" for row in evidence.get("caps", [])
+        if row["status"] != "PASS"]
     if evidence.get("unverified_intersections"):
         geometry_problems.append(f"{evidence['unverified_intersections']} part pairs could not be checked for collisions")
     if geometry_problems:

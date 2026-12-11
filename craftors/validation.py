@@ -215,7 +215,7 @@ def requested_constraints(prompt):
     return results
 
 
-def validate(spec, manifest, requirements, builds, sources, requested=()):
+def validate(spec, manifest, requirements, builds, sources, requested=(), prompt=""):
     started = time.monotonic()
     findings = list(requested)
     parts = spec.graph.components
@@ -237,6 +237,21 @@ def validate(spec, manifest, requirements, builds, sources, requested=()):
             f'Solid intersection between {" and ".join(overlap["parts"])}.', component_id=overlap["parts"][0],
             actual=overlap["volume_mm3"], expected=0, unit="mm³", evidence="OCCT Boolean intersection volume.",
             suggested_fixes=["Move the parts or adjust their mating geometry."]))
+    for part_id in evidence.get("floating", []):
+        findings.append(finding("CAD_FLOATING_PART", "FAIL", "mechanical",
+            f"{lookup[part_id].name} does not touch the rest of the assembly.", component_id=part_id,
+            evidence="Not on the ground plane and more than 1.05 mm (OCCT minimum distance) from every supported part.",
+            suggested_fixes=["Seat the part on its host, for a cap use fit_lid with a named opening."]))
+    for row in evidence.get("caps", []):
+        findings.append(finding("CAD_CAP_SEATED", row["status"], "mechanical",
+            f'{lookup[row["component_id"]].name} on {row["opening_id"]}: {row["message"]}',
+            component_id=row["component_id"], actual=row.get("gap_mm"), expected=0, unit="mm",
+            evidence="Bounding box of the compiled cap compared with its named opening."))
+        if coin := row.get("coin"):
+            findings.append(finding("CAD_COIN_SLOT", coin["status"], "mechanical",
+                f'{lookup[row["component_id"]].name} slot passes a US {coin["coin"]}.',
+                component_id=row["component_id"], actual=coin["actual"], expected=coin["expected"], unit="mm",
+                evidence="Slot cut length and width against US Mint nominal diameter and thickness plus margin."))
     for test in manifest.get("verification", []):
         status = test["status"] if test["status"] in {"PASS", "FAIL", "UNKNOWN", "NOT_APPLICABLE"} else "UNKNOWN"
         fixes = (["Revise the design so this verification test passes."] if status == "FAIL" else [])
@@ -352,6 +367,15 @@ def validate(spec, manifest, requirements, builds, sources, requested=()):
     findings.extend(requirement_findings(spec, requirements, parts))
     for issue in spec.engineering.open_issues:
         findings.append(finding("VALIDATOR_UNAVAILABLE", "UNKNOWN", "requirements", issue))
+    from .coverage import coverage
+    for row in coverage(prompt, spec):
+        if row["status"] == "built":
+            continue
+        findings.append(finding("REQUEST_NOT_BUILT" if row["status"] == "not_built" else "REQUEST_PARTIAL",
+            "FAIL" if row["status"] == "not_built" else "UNKNOWN", "requirements",
+            f'{row["function"]}: {row["reason"]}', evidence="The request names this function. Checked against the "
+            "parts and firmware in the design graph.", suggested_fixes=["Add the missing parts or remove the function "
+            "from the request, then review the open issue."]))
     statuses = {entry["status"] for entry in findings}
     status = ("NEEDS_REVISION" if "FAIL" in statuses else "COMPLETE"
               if statuses and statuses <= {"PASS", "NOT_APPLICABLE"} else "PARTIALLY_VERIFIED")

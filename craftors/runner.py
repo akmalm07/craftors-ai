@@ -168,6 +168,15 @@ def verification_note(report):
     return text
 
 
+def assembly_note(report):
+    """Name parts that float or caps that do not sit on their opening, which per-part tests cannot catch."""
+    rows = [row for row in (report or {}).get("findings", [])
+            if row["status"] == "FAIL" and row["code"] in {"CAD_FLOATING_PART", "CAD_CAP_SEATED", "CAD_COIN_SLOT"}]
+    if not rows:
+        return ""
+    return "Assembly problems: " + "; ".join(row["message"].rstrip(".") for row in rows[:6]) + "."
+
+
 def claim():
     with Session.begin() as db:
         job_id = db.scalar(select(Job.id).where(Job.status == "queued").order_by(Job.created_at).limit(1))
@@ -278,10 +287,17 @@ async def run_job(job_id):
                             instruction=instruction, design=result.model_dump(mode="json"), manifest=manifest,
                             provider=name, model=model, usage=usage, operations=[op.model_dump(mode="json") for op in ops])
         # The design answer leads; the verified status and the save confirmation follow it.
-        confirmation = "Revision saved." if manifest.get("exports") else "Engineering revision saved."
+        from .coverage import coverage_note
+        gaps = coverage_note(report)
+        assembly = assembly_note(report)
+        if gaps or assembly:
+            confirmation = "Saved as a partial draft. It does not yet do everything you asked."
+        else:
+            confirmation = "Revision saved." if manifest.get("exports") else "Engineering revision saved."
         summary = verification_note(report)
         finish(job_id, project.id, base_id, revision,
-               " ".join(part for part in (answer, summary, confirmation) if part).strip() if req.prompt else None)
+               " ".join(part for part in (answer, gaps, assembly, summary, confirmation) if part).strip()
+               if req.prompt else None)
         artifact_id = None
         artifacts = [key for key in artifacts if key != revision.artifact_id]
         await asyncio.to_thread(index_published, revision.id)

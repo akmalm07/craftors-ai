@@ -27,6 +27,24 @@ Print preparation uses the same millimeter mesh and a user-selected rotation. Ex
 - Adjacent openings closer than 2 mm are merged so that no thin wall bridge remains. The corner radius of each opening equals its margin, which keeps clearance uniform at feature corners.
 - Executed tests: interference volume (OCCT Boolean), minimum gap and per-feature gap (BRepExtrema), access prisms swept from each lens, button and port, screen-lip probes, installation strain ε = 3tδ/(2h²), corner drop energy (quarter-annulus corner volume × ½Eε²), mass and nominal walls. Material constants in `craftors/verification.py` are nominal ranges for first-order estimates.
 
+## Named openings and fitted caps
+
+`craftors/openings.py` names the open tops of cavities in assembly millimeters, for example `tray.compartment-1` to `-3` on the divided tray (−X to +X). It also names box cuts that open through the top of a custom box shell, which full-span divider boxes can split into separate openings. These names go into the agent's context. `fit_lid` takes an opening ID and builds a cap that:
+
+- rests on the rim, covering the opening
+- reaches onto shared dividers by at most half their thickness less 0.2 mm, so neighbouring caps don't touch
+- locates with a 1.2 mm rectangular lip
+
+The lip's clearance is 0.3 mm plus the fabrication tolerance. It grows to r(1 − 1/√2) + 0.15 mm next to filleted cavity corners. An optional slot can be sized for a US coin (US Mint nominal diameter + 1.5 mm, thickness + 1.0 mm) or given as length × width. Caps are re-derived after every edit, so they follow a resized host. They cannot be moved or have features edited by hand.
+
+Assembly evidence that each part's own checks miss:
+
+- **Floating parts:** a printable part is flagged when it doesn't stand on the assembly's ground plane and isn't linked, through solids within 1.05 mm of each other (OCCT minimum distance), to a part that does. The 1.05 mm allows functional gaps such as hinge pin clearance and clamp gaps.
+- **Cap seating:** each cap's compiled bounding box must cover its opening, with the plate within 0.05 mm of the rim.
+- **Coin slots:** a coin slot must exceed the coin's diameter by 0.5 mm and its thickness by 0.4 mm.
+
+Rotated hosts and other cavity shapes have no named openings yet.
+
 ## Fabrication tolerance
 
 `ProductSpec.fabrication` (schema v4) records the process and the XY tolerance per printed surface. Typical values are FDM 0.15 mm, SLA 0.05 mm and MJF 0.1 mm. The tolerance changes the tests as follows:
