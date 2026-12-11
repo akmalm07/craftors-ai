@@ -2,7 +2,7 @@
 
 The generator writes:
   include/config.h   pins and constants derived from the engineering plan (the only generated file)
-  include/logic.h    the product behavior as pure, hardware-free C++ (coin counting, watering, schedules)
+  include/logic.h    the product behavior as pure, hardware-free C++ (item counting, watering, schedules)
   src/main.cpp       the Arduino application: reads sensors, calls logic.h, drives outputs and the display
   test/test_logic.cpp host tests of logic.h for this product's configuration
   platformio.ini     the ESP32 target and library dependencies
@@ -33,7 +33,7 @@ LOGIC = r"""#pragma once
 
 namespace craftors {
 
-// Accepts one event per channel, ignoring repeats closer than min_gap_ms (contact bounce or a coin wobbling
+// Accepts one event per channel, ignoring repeats closer than min_gap_ms (contact bounce or an item wobbling
 // in the beam). Unsigned subtraction keeps the comparison correct when millis() wraps.
 struct PulseFilter {
   uint32_t min_gap_ms = 80;
@@ -47,30 +47,42 @@ struct PulseFilter {
   }
 };
 
+// Counts items per slot. Each slot has a value in the smallest unit of the product's value display (0 when the
+// product counts without a value).
 template <int N>
-struct CoinCounter {
-  uint32_t cents[N];
+struct ItemCounter {
+  uint32_t values[N];
   uint32_t counts[N];
   PulseFilter filters[N];
-  void init(const uint32_t* values, uint32_t min_gap_ms) {
-    for (int i = 0; i < N; ++i) { cents[i] = values[i]; counts[i] = 0; filters[i].min_gap_ms = min_gap_ms; }
+  void init(const uint32_t* slot_values, uint32_t min_gap_ms) {
+    for (int i = 0; i < N; ++i) { values[i] = slot_values[i]; counts[i] = 0; filters[i].min_gap_ms = min_gap_ms; }
   }
-  // Called once per beam break. Returns true when the event counts as a coin.
+  // Called once per beam break. Returns true when the event counts as an item.
   bool beam_broken(int slot, uint32_t now_ms) {
     if (slot < 0 || slot >= N || !filters[slot].accept(now_ms)) return false;
     counts[slot] += 1;
     return true;
   }
-  uint64_t total_cents() const {
+  uint64_t total_value() const {
     uint64_t total = 0;
-    for (int i = 0; i < N; ++i) total += (uint64_t)cents[i] * counts[i];
+    for (int i = 0; i < N; ++i) total += (uint64_t)values[i] * counts[i];
+    return total;
+  }
+  uint64_t total_items() const {
+    uint64_t total = 0;
+    for (int i = 0; i < N; ++i) total += counts[i];
     return total;
   }
   void reset() { for (int i = 0; i < N; ++i) counts[i] = 0; }
 };
 
-inline int format_money(uint64_t cents, char* out, int size) {
-  return snprintf(out, size, "$%llu.%02u", (unsigned long long)(cents / 100), (unsigned)(cents % 100));
+// Formats a value held in its smallest unit: decimals 2 and prefix "$" print 1234 as $12.34.
+inline int format_value(uint64_t value, int decimals, const char* prefix, char* out, int size) {
+  if (decimals <= 0) return snprintf(out, size, "%s%llu", prefix, (unsigned long long)value);
+  uint64_t scale = 1;
+  for (int i = 0; i < decimals; ++i) scale *= 10;
+  return snprintf(out, size, "%s%llu.%0*llu", prefix, (unsigned long long)(value / scale), decimals,
+                  (unsigned long long)(value % scale));
 }
 
 // Water when the reading falls below dry, for at most max_run_ms, then wait min_gap_ms so the water can soak in.
@@ -167,8 +179,8 @@ bool gate_open = false;
 Preferences storage;
 bool redraw = true;
 
-#if COIN_COUNT > 0
-craftors::CoinCounter<COIN_COUNT> coins;
+#if ITEM_COUNT > 0
+craftors::ItemCounter<ITEM_COUNT> items;
 volatile uint32_t pending[6];
 volatile uint32_t pending_ms[6];
 
@@ -180,18 +192,28 @@ typedef void (*Handler)();
 Handler handlers[6] = {on_beam_0, on_beam_1, on_beam_2, on_beam_3, on_beam_4, on_beam_5};
 
 void save_counts() {
-  for (int i = 0; i < COIN_COUNT; ++i) {
+  for (int i = 0; i < ITEM_COUNT; ++i) {
     char key[8];
     snprintf(key, sizeof key, "c%d", i);
-    storage.putUInt(key, coins.counts[i]);
+    storage.putUInt(key, items.counts[i]);
   }
 }
 
+// The headline figure: the total value when slots have values, otherwise the number of items.
+void headline(char* out, int size) {
+#if HAS_VALUE
+  craftors::format_value(items.total_value(), VALUE_DECIMALS, VALUE_PREFIX, out, size);
+#else
+  snprintf(out, size, "%llu", (unsigned long long)items.total_items());
+#endif
+}
+
 void report_total(int slot) {
-  char money[24];
-  craftors::format_money(coins.total_cents(), money, sizeof money);
-  Serial.printf("{\"slot\":%d,\"coin\":\"%s\",\"total_cents\":%llu,\"total\":\"%s\"}\n", slot + 1,
-                slot >= 0 ? COIN_NAMES[slot] : "", (unsigned long long)coins.total_cents(), money);
+  char total[24];
+  headline(total, sizeof total);
+  Serial.printf("{\"slot\":%d,\"item\":\"%s\",\"items\":%llu,\"value\":%llu,\"total\":\"%s\"}\n", slot + 1,
+                slot >= 0 ? ITEM_NAMES[slot] : "", (unsigned long long)items.total_items(),
+                (unsigned long long)items.total_value(), total);
 }
 #endif
 
@@ -207,18 +229,18 @@ void draw() {
   screen.setTextSize(1);
   screen.setCursor(0, 0);
   screen.println(PRODUCT_TITLE);
-#if COIN_COUNT > 0
-  char money[24];
-  craftors::format_money(coins.total_cents(), money, sizeof money);
+#if ITEM_COUNT > 0
+  char total[24];
+  headline(total, sizeof total);
   screen.setTextSize(2);
   screen.setCursor(0, 16);
-  screen.println(money);
+  screen.println(total);
   screen.setTextSize(1);
-  for (int i = 0; i < COIN_COUNT; ++i) {
+  for (int i = 0; i < ITEM_COUNT; ++i) {
     screen.setCursor((i % 3) * 43, 40 + (i / 3) * 12);
-    screen.print(COIN_SHORT[i]);
+    screen.print(ITEM_SHORT[i]);
     screen.print(":");
-    screen.print((unsigned long)coins.counts[i]);
+    screen.print((unsigned long)items.counts[i]);
   }
 #endif
 #if HAS_TEMPERATURE
@@ -255,15 +277,15 @@ void setup() {
 #if HAS_DISPLAY
   if (!screen.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) Serial.println("{\"error\":\"display not found\"}");
 #endif
-#if COIN_COUNT > 0
-  coins.init(COIN_CENTS, COIN_MIN_GAP_MS);
-  for (int i = 0; i < COIN_COUNT; ++i) {
+#if ITEM_COUNT > 0
+  items.init(ITEM_VALUES, ITEM_MIN_GAP_MS);
+  for (int i = 0; i < ITEM_COUNT; ++i) {
     char key[8];
     snprintf(key, sizeof key, "c%d", i);
-    coins.counts[i] = storage.getUInt(key, 0);
+    items.counts[i] = storage.getUInt(key, 0);
     pending[i] = 0;
-    pinMode(COIN_PINS[i], INPUT_PULLUP);  // Open-collector receiver: the pull-up makes an intact beam read HIGH.
-    attachInterrupt(digitalPinToInterrupt(COIN_PINS[i]), handlers[i], BEAM_BROKEN_EDGE);
+    pinMode(ITEM_PINS[i], INPUT_PULLUP);  // Open-collector receiver: the pull-up makes an intact beam read HIGH.
+    attachInterrupt(digitalPinToInterrupt(ITEM_PINS[i]), handlers[i], BEAM_BROKEN_EDGE);
   }
 #endif
 #if HAS_TEMPERATURE
@@ -298,9 +320,9 @@ void setup() {
 }
 
 void handle_command(const char* line) {
-#if COIN_COUNT > 0
+#if ITEM_COUNT > 0
   if (strcmp(line, "reset") == 0) {
-    coins.reset();
+    items.reset();
     save_counts();
     report_total(-1);
     redraw = true;
@@ -315,14 +337,14 @@ void handle_command(const char* line) {
 
 void loop() {
   uint32_t now = millis();
-#if COIN_COUNT > 0
-  for (int i = 0; i < COIN_COUNT; ++i) {
+#if ITEM_COUNT > 0
+  for (int i = 0; i < ITEM_COUNT; ++i) {
     noInterrupts();
     uint32_t events = pending[i];
     uint32_t at = pending_ms[i];
     pending[i] = 0;
     interrupts();
-    if (events && coins.beam_broken(i, at)) {
+    if (events && items.beam_broken(i, at)) {
       save_counts();
       report_total(i);
       redraw = true;
@@ -449,28 +471,36 @@ lib_deps =
 """
 
 
+def c_string(text):
+    """A C string literal for text from the specification (names are validated to a safe character set)."""
+    return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def number(pin):
     return int(GPIO.fullmatch(pin)[1])
 
 
 def config(plan):
     fw = plan["firmware"]
-    coins = fw["coins"]
+    items = fw["items"]
     lines = ["#pragma once", "// Generated from the engineering specification. Do not edit: change the specification.",
              "#include <stdint.h>", '#define PRODUCT_TITLE "' + re.sub(r'[^A-Za-z0-9 .,:()-]', '', plan["name"])[:21] + '"',
              f"#define I2C_SDA {number('gpio21')}", f"#define I2C_SCL {number('gpio22')}",
              f"#define HAS_DISPLAY {int(fw['display'])}", "#define OLED_ADDRESS 0x3C",
-             f"#define COIN_COUNT {len(coins)}"]
-    if coins:
-        short = {"penny": "1c", "nickel": "5c", "dime": "10c", "quarter": "25c", "half_dollar": "50c", "dollar": "$1"}
+             f"#define ITEM_COUNT {len(items)}"]
+    if items:
+        value = fw["value_format"] or {"prefix": "", "decimals": 0}
         lines += [
             "// Adafruit 2167 receiver output is LOW while the beam is broken (open collector with pull-up).",
             "#define BEAM_BROKEN_EDGE FALLING",
-            "#define COIN_MIN_GAP_MS 80",
-            f"static const uint8_t COIN_PINS[COIN_COUNT] = {{{', '.join(str(number(c['pin'])) for c in coins)}}};",
-            f"static const uint32_t COIN_CENTS[COIN_COUNT] = {{{', '.join(str(c['cents']) for c in coins)}}};",
-            "static const char* const COIN_NAMES[COIN_COUNT] = {" + ", ".join(f'"{c["name"]}"' for c in coins) + "};",
-            "static const char* const COIN_SHORT[COIN_COUNT] = {" + ", ".join(f'"{short[c["name"]]}"' for c in coins) + "};",
+            "#define ITEM_MIN_GAP_MS 80",
+            f"#define HAS_VALUE {int(any(item['value'] for item in items))}",
+            f"#define VALUE_PREFIX {c_string(value['prefix'])}",
+            f"#define VALUE_DECIMALS {value['decimals']}",
+            f"static const uint8_t ITEM_PINS[ITEM_COUNT] = {{{', '.join(str(number(i['pin'])) for i in items)}}};",
+            f"static const uint32_t ITEM_VALUES[ITEM_COUNT] = {{{', '.join(str(i['value']) for i in items)}}};",
+            "static const char* const ITEM_NAMES[ITEM_COUNT] = {" + ", ".join(c_string(i["name"]) for i in items) + "};",
+            "static const char* const ITEM_SHORT[ITEM_COUNT] = {" + ", ".join(c_string(i["name"][:4]) for i in items) + "};",
         ]
     temperature = fw["temperature"]
     lines.append(f"#define HAS_TEMPERATURE {int(bool(temperature))}")
@@ -509,24 +539,27 @@ def tests(plan):
             "using namespace craftors;", "static int checks = 0;", "#define CHECK(x) do { assert(x); ++checks; } while (0)",
             "int main() {",
             "  char text[24];",
-            "  format_money(0, text, sizeof text); CHECK(strcmp(text, \"$0.00\") == 0);",
-            "  format_money(1234, text, sizeof text); CHECK(strcmp(text, \"$12.34\") == 0);",
-            "  format_money(100005, text, sizeof text); CHECK(strcmp(text, \"$1000.05\") == 0);"]
-    if fw["coins"]:
+            "  format_value(0, 2, \"$\", text, sizeof text); CHECK(strcmp(text, \"$0.00\") == 0);",
+            "  format_value(1234, 2, \"$\", text, sizeof text); CHECK(strcmp(text, \"$12.34\") == 0);",
+            "  format_value(100005, 2, \"\", text, sizeof text); CHECK(strcmp(text, \"1000.05\") == 0);",
+            "  format_value(7, 0, \"\", text, sizeof text); CHECK(strcmp(text, \"7\") == 0);",
+            "  format_value(1005, 3, \"\", text, sizeof text); CHECK(strcmp(text, \"1.005\") == 0);"]
+    if fw["items"]:
         body += [
-            "  CoinCounter<COIN_COUNT> c; c.init(COIN_CENTS, COIN_MIN_GAP_MS);",
+            "  ItemCounter<ITEM_COUNT> c; c.init(ITEM_VALUES, ITEM_MIN_GAP_MS);",
             "  uint64_t expected = 0; uint32_t t = 1000;",
-            "  for (int i = 0; i < COIN_COUNT; ++i) { CHECK(c.beam_broken(i, t)); expected += COIN_CENTS[i]; t += 10; }",
-            "  CHECK(c.total_cents() == expected);  // One of each denomination.",
-            "  CHECK(!c.beam_broken(0, t - 10 * COIN_COUNT + 5));  // A bounce inside the gap is ignored.",
-            "  CHECK(c.beam_broken(0, 1000 + COIN_MIN_GAP_MS)); expected += COIN_CENTS[0];",
-            "  CHECK(c.total_cents() == expected);  // A second coin after the gap counts.",
-            "  CHECK(!c.beam_broken(-1, t) && !c.beam_broken(COIN_COUNT, t));  // Unknown slots are rejected.",
-            "  CoinCounter<COIN_COUNT> w; w.init(COIN_CENTS, COIN_MIN_GAP_MS);",
+            "  for (int i = 0; i < ITEM_COUNT; ++i) { CHECK(c.beam_broken(i, t)); expected += ITEM_VALUES[i]; t += 10; }",
+            "  CHECK(c.total_value() == expected && c.total_items() == ITEM_COUNT);  // One item in each slot.",
+            "  CHECK(!c.beam_broken(0, t - 10 * ITEM_COUNT + 5));  // A bounce inside the gap is ignored.",
+            "  CHECK(c.beam_broken(0, 1000 + ITEM_MIN_GAP_MS)); expected += ITEM_VALUES[0];",
+            "  CHECK(c.total_value() == expected);  // A second item after the gap counts.",
+            "  CHECK(!c.beam_broken(-1, t) && !c.beam_broken(ITEM_COUNT, t));  // Unknown slots are rejected.",
+            "  ItemCounter<ITEM_COUNT> w; w.init(ITEM_VALUES, ITEM_MIN_GAP_MS);",
             "  CHECK(w.beam_broken(0, 0xFFFFFFF0u)); CHECK(!w.beam_broken(0, 0x10u)); CHECK(w.beam_broken(0, 0x100u));",
-            "  c.reset(); CHECK(c.total_cents() == 0);",
-            "  for (int n = 0; n < 1000; ++n) c.beam_broken(COIN_COUNT - 1, 5000 + n * COIN_MIN_GAP_MS);",
-            "  CHECK(c.total_cents() == 1000ull * COIN_CENTS[COIN_COUNT - 1]);  // 1000 coins in one slot.",
+            "  c.reset(); CHECK(c.total_value() == 0 && c.total_items() == 0);",
+            "  for (int n = 0; n < 1000; ++n) c.beam_broken(ITEM_COUNT - 1, 5000 + n * ITEM_MIN_GAP_MS);",
+            "  CHECK(c.total_value() == 1000ull * ITEM_VALUES[ITEM_COUNT - 1]);  // 1000 items in one slot.",
+            "  CHECK(c.total_items() == 1000);",
         ]
     if fw["temperature"]:
         body += ["  ThresholdAlert a; a.high = TEMPERATURE_ALERT_C;",
@@ -593,7 +626,7 @@ I2C: SDA GPIO21, SCL GPIO22. Devices: {', '.join(f"{part} at {address}" for addr
 ## Serial commands
 
 Send a line ending in a newline: `total` prints the total, `reset` clears it after the box is emptied
-(coin products), `feed` opens the gate once (feeders). Every event prints one JSON line.
+(products with item slots), `feed` opens the gate once (feeders). Every event prints one JSON line.
 
 ## What was verified
 
@@ -688,8 +721,8 @@ def pin_agreement(text, spec, plan):
         match = re.search(rf"{name}\[[A-Z_]+\] = \{{([^}}]*)\}}", text) or re.search(rf"#define {name} (\d+)", text)
         return [int(v) for v in re.findall(r"\d+", match.group(1))] if match else []
     firmware = {}
-    for coin, pin in zip(plan["firmware"]["coins"], values("COIN_PINS")):
-        firmware[f"beam-rx-{coin['name']}"] = pin
+    for item, pin in zip(plan["firmware"]["items"], values("ITEM_PINS")):
+        firmware[f"beam-rx-{item['key']}"] = pin
     for index, pin in enumerate(values("BUTTON_PINS"), 1):
         firmware[f"button-{index}"] = pin
     for name, part in (("PUMP_PIN", "pump-driver"), ("SERVO_PIN", "servo")):

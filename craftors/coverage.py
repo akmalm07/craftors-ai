@@ -26,9 +26,9 @@ def categories(spec):
 
 
 SYSTEM_FUNCTIONS = {
-    "counting": ({"coin_input"}, "Break-beam sensors on each slot feed the generated counting firmware."),
+    "counting": ({"item_input"}, "Break-beam sensors on each slot feed the generated counting firmware."),
     "display": ({"display"}, "A display wired to the controller shows the firmware's output."),
-    "sensing": ({"coin_input", "temperature_sensor", "soil_moisture_sensor"},
+    "sensing": ({"item_input", "temperature_sensor", "soil_moisture_sensor"},
                 "Sensors are wired to the controller and read by the generated firmware."),
     "motion": ({"servo_dispenser", "water_pump"}, "The actuator is wired through the controller and driven by firmware."),
 }
@@ -49,7 +49,7 @@ def assess(name, spec):
                 return "partial", (f"Electronics are placed, but the only generated firmware is {firmware.application}. "
                                    "Counting firmware is not generated.")
             return "partial", "A controller and sensor are placed, but no counting firmware is generated."
-        return "not_built", "Counting needs a coin sensor per compartment, a microcontroller and firmware. None are in this design."
+        return "not_built", "Counting needs a sensor per slot or compartment, a microcontroller and firmware. None are in this design."
     if name == "display":
         return ("built", "A display module is placed.") if "Displays" in have else (
             "not_built", "There is no display module in this design.")

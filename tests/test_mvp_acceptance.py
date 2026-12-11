@@ -46,10 +46,25 @@ def complete(client, job, limit=900):
     pytest.fail("Job timed out")
 
 
-def build(client, prompt):
+# What the AI's research step supplies for the money box prompt: US coin sizes from the US Mint specifications as
+# tabulated on Wikipedia (usmint.gov refuses automated requests), values in cents. The engine has no coin data of
+# its own; the live run in MVP_ACCEPTANCE.md shows the AI finding and citing these itself.
+US_COINS = "https://en.wikipedia.org/wiki/Coins_of_the_United_States_dollar"
+RESEARCHED_MONEY_BOX = {"tool": "create_system_product", "system": {"name": "Money box", "blocks": [
+    {"kind": "item_input", "count": 5, "value_prefix": "$", "value_decimals": 2, "items": [
+        {"name": "Penny", "width_mm": 19.05, "thickness_mm": 1.52, "value": 1, "source_url": US_COINS},
+        {"name": "Nickel", "width_mm": 21.21, "thickness_mm": 1.95, "value": 5, "source_url": US_COINS},
+        {"name": "Dime", "width_mm": 17.91, "thickness_mm": 1.35, "value": 10, "source_url": US_COINS},
+        {"name": "Quarter", "width_mm": 24.26, "thickness_mm": 1.75, "value": 25, "source_url": US_COINS},
+        {"name": "Dollar coin", "width_mm": 26.49, "thickness_mm": 2.0, "value": 100, "source_url": US_COINS}]},
+    {"kind": "display"}]}}
+
+
+def build(client, prompt, operations=None):
     project = client.post("/api/projects", json={"name": prompt[:40]}).json()["id"]
     path = f"/api/projects/{project}"
-    job = complete(client, client.post(path + "/jobs", json={"prompt": prompt, "mode": "local"}))
+    body = {"operations": operations} if operations else {"prompt": prompt, "mode": "local"}
+    job = complete(client, client.post(path + "/jobs", json=body))
     revision = client.get(f"{path}/revisions/{job['revision_id']}").json()
     package = client.get(f"{path}/revisions/{job['revision_id']}/prototype")
     assert package.status_code == 200
@@ -64,8 +79,10 @@ def findings(revision, code=None, status=None):
 
 @pytest.fixture(scope="module")
 def products(client):
-    return {key: build(client, prompt) for key, prompt in
-            {"money_box": MONEY_BOX, "plant": PLANT, "temperature": TEMPERATURE, "feeder": FEEDER}.items()}
+    built = {key: build(client, prompt) for key, prompt in
+             {"plant": PLANT, "temperature": TEMPERATURE, "feeder": FEEDER}.items()}
+    built["money_box"] = build(client, MONEY_BOX, [RESEARCHED_MONEY_BOX])
+    return built
 
 
 def common(revision, files, kinds):
@@ -129,20 +146,51 @@ def common(revision, files, kinds):
     return spec, config
 
 
+def test_money_box_needs_researched_sizes(client):
+    """Without research (local mode), the engine knows no coin sizes: it asks instead of building a guess."""
+    project = client.post("/api/projects", json={"name": "Money box, local"}).json()["id"]
+    job = client.post(f"/api/projects/{project}/jobs", json={"prompt": MONEY_BOX, "mode": "local"})
+    key, started = job.json()["id"], time.monotonic()
+    while time.monotonic() - started < 120:
+        row = client.get(f"/api/jobs/{key}").json()
+        if row["status"] not in {"queued", "running"}:
+            break
+        time.sleep(0.3)
+    assert not row.get("revision_id"), row
+    text = json.dumps(row)
+    assert "width and thickness" in text and "5 slot" in text
+
+
 def test_money_box(products):
     revision, files = products["money_box"]
-    spec, config = common(revision, files, ["coin_input", "display"])
-    coins = [row["name"] for row in spec["firmware"]["coins"]]
-    assert len(coins) == len(set(coins)) == 5
-    for code in ("CAD_COIN_PASSAGE", "CAD_BEAM_PATH", "CAD_COIN_SLOT"):
+    spec, config = common(revision, files, ["item_input", "display"])
+    items = [row["name"] for row in spec["firmware"]["items"]]
+    assert len(items) == len(set(items)) == 5
+    for code in ("CAD_ITEM_PASSAGE", "CAD_BEAM_PATH", "CAD_ITEM_SLOT"):
         rows = findings(revision, code)
         assert len(rows) == 5 and all(row["status"] == "PASS" for row in rows), code
     assert findings(revision, "CAD_DISPLAY_WINDOW", "PASS")
     receivers = [p for p in revision["design"]["graph"]["components"] if p.get("catalog_id") == "ir-beam-receiver"]
     assert len(receivers) == 5
-    values = re.search(r"COIN_CENTS\[COIN_COUNT\] = \{([^}]*)\}", config).group(1)
+    values = re.search(r"ITEM_VALUES\[ITEM_COUNT\] = \{([^}]*)\}", config).group(1)
     assert sorted(int(v) for v in values.split(",")) == [1, 5, 10, 25, 100]
+    assert 'VALUE_PREFIX "$"' in config and "VALUE_DECIMALS 2" in config and "HAS_VALUE 1" in config
     assert "BEAM_BROKEN_EDGE FALLING" in config  # Adafruit 2167: output LOW while the beam is broken.
+    # Every slot size traces to the source the research cited.
+    assert sum(US_COINS in note for note in spec["assumptions"]) == 5
+
+
+def test_counted_items_are_not_coin_specific():
+    """The same block sizes slots, chutes and firmware for arbitrary items, including a card taller than it is wide."""
+    from craftors.engineering_types import SystemRequest
+    from craftors.system import synthesize
+    plan = synthesize(SystemRequest(name="Token and card counter", blocks=[{"kind": "item_input", "count": 2, "items": [
+        {"name": "Arcade token", "width_mm": 25, "thickness_mm": 2},
+        {"name": "Game card", "width_mm": 63, "thickness_mm": 1.2, "length_mm": 88}]}]))
+    card = next(c for c in plan["layout"]["columns"] if c["item"] == "game-card")
+    assert card["slot"][0] > 63 and card["slot"][1] > 1.2
+    assert plan["layout"]["chute_len"] >= 88 + 12  # The card has fully entered the chute before the beam.
+    assert [item["value"] for item in plan["firmware"]["items"]] == [0, 0]
 
 
 def test_plant_watering(products):

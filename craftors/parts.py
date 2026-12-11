@@ -11,7 +11,6 @@ access when this table was checked on 2026-12-10). Confirm against usmint.gov be
 from .catalog import CATALOG
 
 ADAFRUIT = "Adafruit Industries"
-COIN_SOURCE = "https://en.wikipedia.org/wiki/Coins_of_the_United_States_dollar"
 ESP32_GPIO = "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html"
 DEVKITC = "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html"
 

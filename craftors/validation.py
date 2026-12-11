@@ -226,10 +226,10 @@ def requested_constraints(prompt):
 
 
 PHYSICAL_CHECKS = {
-    "coin_input": ["Drop 50 of each coin into its slot and compare the displayed total with the true total; repeat "
-                   "with coins dropped quickly and at an angle.",
-                   "Check that a smaller coin dropped into a larger coin's slot is counted at the larger value: slots "
-                   "accept any coin that fits, so wrong-slot drops are a known counting error."],
+    "item_input": ["Drop 50 of each real item into its slot and compare the displayed count and total with the "
+                   "true ones; repeat with items dropped quickly and at an angle.",
+                   "Check that a smaller item dropped into a larger item's slot is counted at the larger value: slots "
+                   "accept anything that fits, so wrong-slot drops are a known counting error."],
     "display": ["Confirm the screen is centered in the window and readable from the front at arm's length."],
     "temperature_sensor": ["Compare readings with a reference thermometer at two temperatures after 30 minutes "
                            "closed; self-heating from the ESP32 raises the reading."],
@@ -241,9 +241,9 @@ PHYSICAL_CHECKS = {
 }
 
 
-def system_findings(spec, evidence, builds):
+def system_findings(spec, evidence, builds, prompt=""):
     """Findings for a synthesized product: traceability, pins, power, sourcing, geometry and firmware."""
-    from .system import electrical_checks, sourcing_checks, synthesize, trace
+    from .system import electrical_checks, request_checks, sourcing_checks, synthesize, trace
     plan = synthesize(spec.engineering.system)
     results = []
 
@@ -253,6 +253,8 @@ def system_findings(spec, evidence, builds):
                                                             "unit", "source_url", "evidence", "artifact") if key in row}))
 
     for row in trace(plan, spec):
+        add(row, "requirements")
+    for row in request_checks(plan, spec.engineering.system, prompt):
         add(row, "requirements")
     for row in electrical_checks(plan):
         add(row, "electronics")
@@ -354,7 +356,7 @@ def validate(spec, manifest, requirements, builds, sources, requested=(), prompt
                 "The specified usable capacity and average load imply this ideal runtime.",
                 actual=round(runtime, 3), expected=power.target_runtime_hours, unit="h", evidence=evidence_text))
     if spec.engineering.system:
-        findings.extend(system_findings(spec, evidence, builds))
+        findings.extend(system_findings(spec, evidence, builds, prompt))
     for category in ("firmware", "software"):
         if category in builds:
             result = builds[category]

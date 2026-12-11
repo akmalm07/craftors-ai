@@ -123,17 +123,35 @@ class PCBConstraints(EngineeringModel):
     programming_interface: Literal["swd", "usb", "uart", "spi", "none"] | None = None
 
 
-BlockKind = Literal["coin_input", "display", "temperature_sensor", "soil_moisture_sensor", "water_pump",
+BlockKind = Literal["item_input", "display", "temperature_sensor", "soil_moisture_sensor", "water_pump",
                     "servo_dispenser", "button"]
-CoinName = Literal["penny", "nickel", "dime", "quarter", "half_dollar", "dollar"]
+
+
+class CountedItem(EngineeringModel):
+    """A flat object a slot accepts and counts: a coin, token, chip, card or ticket. Its size is not built in: the
+    request states it or research finds it, and source_url records where it came from."""
+    name: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()'-]*$")
+    width_mm: float = Field(ge=6.5, le=80, description="Largest dimension across the slot (a disc's diameter).")
+    thickness_mm: float = Field(ge=0.8, le=20)
+    length_mm: float | None = Field(default=None, ge=6.5, le=100, description=(
+        "Extent in the falling direction when it differs from width_mm (a card standing on its short edge). "
+        "Omit for a disc."))
+    value: int = Field(default=0, ge=0, le=10_000_000, description=(
+        "Value of one item in the smallest unit of the block's value display (cents for US dollars). 0 counts "
+        "items without a value."))
+    source_url: str | None = Field(default=None, max_length=400, description="Where the dimensions were found.")
 
 
 class SystemBlock(EngineeringModel):
     """One requested function. The synthesizer turns it into parts, pins, firmware and geometry."""
     kind: BlockKind
     count: int = Field(default=1, ge=1, le=8)
-    coins: list[CoinName] = Field(default_factory=list, max_length=8, description=(
-        "coin_input only: one US coin per slot, in slot order. Defaults to penny, nickel, dime, quarter, dollar."))
+    items: list[CountedItem] = Field(default_factory=list, max_length=6, description=(
+        "item_input only: one item per slot, in slot order, each with its measured size."))
+    value_prefix: str | None = Field(default=None, max_length=4, pattern=r'^[^"\x5c]*$', description=(
+        "item_input: printed before the total value, such as $."))
+    value_decimals: int = Field(default=0, ge=0, le=3, description=(
+        "item_input: decimal places of the value unit (2 when values are in cents)."))
     threshold: float | None = Field(default=None, ge=-40, le=2000, description=(
         "soil_moisture_sensor: water below this raw reading (200 dry to 2000 wet). temperature_sensor: alert above "
         "this temperature in °C."))

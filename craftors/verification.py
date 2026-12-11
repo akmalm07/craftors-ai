@@ -352,7 +352,7 @@ def solve_margin(results, name, case, current):
 def failing(report):
     """Findings the design loop should repair: failed tests and geometry defects."""
     codes = {"CAD_COMPONENT_COLLISION", "CAD_INVALID_GEOMETRY", "CAD_FLOATING_PART", "CAD_CAP_SEATED", "CAD_COIN_SLOT",
-             "CAD_COIN_PASSAGE", "CAD_BEAM_PATH", "CAD_DISPLAY_WINDOW", "CAD_PORT_ACCESS", "SYS_REQUIREMENT_TRACE",
+             "CAD_ITEM_PASSAGE", "CAD_ITEM_SLOT", "CAD_BEAM_PATH", "CAD_DISPLAY_WINDOW", "CAD_PORT_ACCESS", "SYS_REQUIREMENT_TRACE", "SYS_REQUEST_MATCH",
              "SYS_PIN_ASSIGNMENT", "SYS_POWER_BUDGET", "FW_LOGIC_TESTS", "FW_SOURCE_CHECK", "FW_PIN_AGREEMENT"}
     return [row for row in report.get("findings", [])
             if row["status"] == "FAIL" and (row["code"].startswith("TEST_") or row["code"] in codes)]

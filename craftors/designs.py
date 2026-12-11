@@ -496,6 +496,12 @@ def local_plan(spec, prompt):
     from .system import request_from_prompt
     system = request_from_prompt(prompt) if not spec.graph.components else None
     if system:
+        from .system import missing_inputs
+        needs = missing_inputs(system, prompt)
+        if needs:
+            # Local mode has no research step, and item sizes are never assumed: ask for them.
+            return Decision(message="To size the slots I need the real items: " + " ".join(needs) +
+                            " For example: 24.26 mm wide, 1.75 mm thick, value 25 (cents).", operations=[])
         return Decision(message=f"Built {system.name.lower()} from the engineering specification: "
                                 f"{', '.join(block.kind.replace('_', ' ') for block in system.blocks)}.",
                         operations=[Operation(tool="create_system_product", system=system)])

@@ -1,16 +1,17 @@
 """Electromechanical synthesis from one engineering specification.
 
-A SystemRequest lists the functions a product needs (coin inputs, a display, sensors, a pump, a servo dispenser,
+A SystemRequest lists the functions a product needs (counted item slots, a display, sensors, a pump, a servo dispenser,
 buttons). synthesize() turns it into one deterministic plan: requirements with acceptance criteria, the parts, the
 controller pin map and nets, the power budget, the firmware configuration and the enclosure layout. The CAD
 graph, wiring, BOM, firmware and checks are all derived from that plan, so they cannot disagree. Editing the
 request regenerates every artifact.
 
 Enclosure layout (millimeters, Z-up, origin at the center of the base underside):
-- Coin inputs sit in a row along X above a shared coin bin. Each coin has a top slot and a vertical chute whose
-  face is the XZ plane. An IR break-beam pair sits in pockets on either side of each chute and shines along Y,
-  through the coin's face, so a passing coin covers the whole aperture.
-- Electronics share a bay at +X, behind a partition the coins cannot pass. The controller sits on a carrier above
+- Item slots sit in a row along X above a shared bin. Each item (coin, token, card...) has a top slot and a vertical
+  chute whose face is the XZ plane. An IR break-beam pair sits in pockets on either side of each chute and shines
+  along Y, through the item's face, so a passing item covers the whole aperture. Item sizes are never built in: the
+  request carries each item's measured size and the source it came from.
+- Electronics share a bay at +X, behind a partition the items cannot pass. The controller sits on a carrier above
   the removable base with its USB port at the +X wall; a display stands behind a window in the front (-Y) wall.
 - External sensors and pumps leave through a cable hole in the back (+Y) wall.
 
@@ -24,23 +25,20 @@ import re
 from . import parts as _parts  # noqa: F401  Registers verified part records in the catalog.
 from .catalog import CATALOG
 from .engineering_types import SystemRequest
-from .openings import COINS
 from .parts import ESP32_PINS, FLASH, STRAPPING, sourcing
 
-COIN_VALUES = {"penny": 1, "nickel": 5, "dime": 10, "quarter": 25, "half_dollar": 50, "dollar": 100}
-DEFAULT_COINS = ["penny", "nickel", "dime", "quarter", "dollar"]
 I2C_ADDRESS = {"oled-128x64": 0x3C, "bme280-board": 0x77, "soil-sensor-i2c": 0x36}
 
 WALL, TOP, BASE, FIT = 2.4, 3.0, 4.0, 0.3
-SLOT_MARGIN = (1.5, 1.0)  # Slot length and width over coin diameter and thickness.
-CHUTE_MARGIN = (3.0, 2.0)  # Chute is wider than the slot so a coin that enters falls freely.
+SLOT_MARGIN = (1.5, 1.0)  # Slot length and width over item width and thickness.
+CHUTE_MARGIN = (3.0, 2.0)  # Chute is wider than the slot so an item that enters falls freely.
 CHUTE_WALL, CHUTE_LEN = 1.6, 36.0
 POCKET = (10.0, 20.0, 8.0)  # Break-beam housing envelope: X, Y (along the beam), Z.
 POCKET_FIT = 0.3
 BEAM_ABOVE_BLOCK = 12.0
 APERTURE_R = 1.6
 BIN_HEIGHT = 40.0
-PARTITION, PARTITION_GAP = 2.4, 0.6  # The gap under the partition is below the thinnest coin (1.35 mm dime).
+PARTITION, PARTITION_GAP = 2.4, 0.6  # The gap under the partition is below the 0.8 mm minimum item thickness.
 CARRIER_H, CARRIER_LEDGE, CARRIER_W = 18.0, 3.0, 5.0  # The board rests 18 mm up so header pins and jumpers clear.
 BAY_X = 64.0
 SCREW_BOSS_R, PILOT_R, CLEAR_R, HEAD_R = 4.0, 1.25, 1.7, 3.2
@@ -58,11 +56,18 @@ SUPPLY_5V = {"limit_ma": 2500.0, "item": "5 V 2.5 A switching power supply with 
 RAIL_3V3_LIMIT_MA = 300.0  # Design limit for the DevKitC 3V3 rail; the regulator rating is an assumption.
 
 
-def coins_of(block):
-    names = list(block.coins) or DEFAULT_COINS[:block.count]
-    if len(names) < block.count:
-        names += [name for name in DEFAULT_COINS if name not in names][:block.count - len(names)]
-    return names[:block.count]
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")[:24] or "item"
+
+
+def items_of(block):
+    """The block's items in slot order. Every item must come with its size; none are assumed."""
+    if block.kind != "item_input":
+        return []
+    if not block.items:
+        raise ValueError("item_input needs each item's name, width_mm and thickness_mm. State the sizes or research "
+                         "them, with a source.")
+    return list(block.items)
 
 
 def requirement(key, text, acceptance, block=None):
@@ -84,11 +89,16 @@ def _plan(request):
     kinds = [block.kind for block in blocks]
     if kinds.count("display") > 1:
         raise ValueError("Use one display block.")
-    coins = [name for block in blocks if block.kind == "coin_input" for name in coins_of(block)]
-    if len(coins) > 6:
-        raise ValueError("A money box supports up to six coin slots in this layout.")
-    if len(set(coins)) != len(coins):
-        raise ValueError("Give each coin slot a different denomination.")
+    items = [item for block in blocks for item in items_of(block)]
+    if len(items) > 6:
+        raise ValueError("This layout supports up to six item slots.")
+    if len({slug(item.name) for item in items}) != len(items):
+        raise ValueError("Give each item slot a different name.")
+    valued = [block for block in blocks if block.kind == "item_input"]
+    value_format = {"prefix": valued[0].value_prefix or "", "decimals": valued[0].value_decimals} if valued else None
+    if valued and any((b.value_prefix or "", b.value_decimals) != (value_format["prefix"], value_format["decimals"])
+                      for b in valued):
+        raise ValueError("Item blocks must share one value unit.")
     requirements, parts, pins, assumptions = [], [], [], []
     free = {mode: list(values) for mode, values in ESP32_PINS.items() if isinstance(values, list)}
     used = set()
@@ -110,25 +120,38 @@ def _plan(request):
 
     add("controller", "esp32-devkit", None, "controller")
     i2c = []
-    firmware = {"coins": [], "display": False, "temperature": None, "soil": None, "pump": None, "servo": None,
+    firmware = {"items": [], "value_format": value_format, "display": False, "temperature": None, "soil": None, "pump": None, "servo": None,
                 "buttons": []}
     for index, block in enumerate(blocks):
         tag = f"{block.kind}-{index + 1}"
-        if block.kind == "coin_input":
+        if block.kind == "item_input":
+            listed = items_of(block)
             requirements.append(requirement(
-                f"req-{tag}", f"{len(coins_of(block))} coin slots, one per denomination: {', '.join(coins_of(block))}.",
-                "Each coin passes its slot and chute into the bin without touching the CAD (Boolean check).", tag))
+                f"req-{tag}", f"{len(listed)} slots, one per item: {', '.join(item.name for item in listed)}.",
+                "Each item passes its slot and chute into the bin without touching the CAD (Boolean check).", tag))
             requirements.append(requirement(
-                f"req-{tag}-sense", "Detect each inserted coin.",
-                "Each chute has a break-beam pair whose aperture the coin fully covers, wired to its own GPIO, "
-                "and the firmware counts one coin per beam break (host test).", tag))
-            for slot, name in enumerate(coins_of(block), 1):
-                emitter, receiver = f"beam-tx-{name}", f"beam-rx-{name}"
-                add(emitter, "ir-beam-emitter", tag, f"{name} slot emitter")
-                add(receiver, "ir-beam-receiver", tag, f"{name} slot receiver")
+                f"req-{tag}-sense", "Detect each inserted item.",
+                "Each chute has a break-beam pair whose aperture the item fully covers, wired to its own GPIO, "
+                "and the firmware counts one item per beam break (host test).", tag))
+            if any(item.value for item in listed):
+                requirements.append(requirement(
+                    f"req-{tag}-value", "Keep the total value of the inserted items.",
+                    "The firmware adds each slot's stated value per counted item and formats the total (host test).",
+                    tag))
+            for item in listed:
+                key = slug(item.name)
+                emitter, receiver = f"beam-tx-{key}", f"beam-rx-{key}"
+                add(emitter, "ir-beam-emitter", tag, f"{item.name} slot emitter")
+                add(receiver, "ir-beam-receiver", tag, f"{item.name} slot receiver")
                 pin = take("input_pullup")
-                wire(receiver, "out", pin, f"COIN_{name.upper()}", "input_pullup")
-                firmware["coins"].append({"name": name, "cents": COIN_VALUES[name], "pin": pin})
+                wire(receiver, "out", pin, f"ITEM_{key.upper().replace('-', '_')}", "input_pullup")
+                firmware["items"].append({"name": item.name, "key": key, "value": item.value, "pin": pin})
+                if item.source_url:
+                    assumptions.append(f"{item.name}: {item.width_mm:g} x {item.thickness_mm:g} mm from "
+                                       f"{item.source_url}; check real items against the slot.")
+                else:
+                    assumptions.append(f"{item.name}: {item.width_mm:g} x {item.thickness_mm:g} mm has no recorded "
+                                       "source; measure real items before printing.")
         elif block.kind == "display":
             requirements.append(requirement(f"req-{tag}", "Show the product's state on a display.",
                                              "The display is wired to the I2C bus, visible through a front window "
@@ -179,15 +202,15 @@ def _plan(request):
                                              f"{(block.purpose or 'general').replace('_', ' ')}.",
                                              "Each button is reachable through the front wall and read on its own "
                                              "GPIO with a pull-up.", tag))
-    if firmware["coins"] and not firmware["display"]:
+    if firmware["items"] and not firmware["display"]:
         assumptions.append("No display was requested: the total is reported on the USB serial port.")
     if firmware["pump"] and not firmware["soil"]:
         raise ValueError("Automatic watering needs a soil_moisture_sensor block.")
-    if firmware["coins"]:
-        assumptions.append("Each slot is sized for its coin and counts every object that breaks its beam; the box "
-                           "does not validate coins, so a smaller coin pushed through a larger slot counts at that "
-                           "slot's value.")
-    if firmware["coins"] and not any(b["purpose"] == "reset_total" for b in firmware["buttons"]):
+    if firmware["items"]:
+        assumptions.append("Each slot is sized for its item and counts every object that breaks its beam; it does "
+                           "not identify items, so a smaller item pushed through a larger slot counts at that slot's "
+                           "value.")
+    if firmware["items"] and not any(b["purpose"] == "reset_total" for b in firmware["buttons"]):
         assumptions.append("The total is reset over USB serial (send 'reset') after emptying the box; no reset "
                            "button was requested.")
     addresses = {}
@@ -202,7 +225,7 @@ def _plan(request):
     add("power-bus", "power-bus", None, "power bus strip")
     nets = power_nets(parts)
     power = budget(parts)
-    layout = enclosure(parts, coins, firmware)
+    layout = enclosure(parts, items, firmware)
     requirements.append(requirement("req-power", "Run from USB power.",
                                     f"Total load stays within the {power['usb_limit_ma']:g} mA 5 V source and the 3V3 rail "
                                     f"stays under {RAIL_3V3_LIMIT_MA:g} mA.", None))
@@ -275,15 +298,18 @@ def budget(parts):
                       "board regulates them from USB 5 V. Regulator loss is ignored."}
 
 
-def enclosure(parts, coins, firmware):
+def enclosure(parts, items, firmware):
     """Enclosure dimensions and the position of every interface, in assembly millimeters."""
     columns = []
-    for name in coins:
-        diameter, thickness = COINS[name]
-        chute = (diameter + CHUTE_MARGIN[0], thickness + CHUTE_MARGIN[1])
-        columns.append({"coin": name, "diameter": diameter, "thickness": thickness,
-                        "slot": (round(diameter + SLOT_MARGIN[0], 2), round(thickness + SLOT_MARGIN[1], 2)),
+    for item in items:
+        width, thickness = item.width_mm, item.thickness_mm
+        chute = (width + CHUTE_MARGIN[0], thickness + CHUTE_MARGIN[1])
+        columns.append({"item": slug(item.name), "name": item.name, "width_mm": width, "thickness": thickness,
+                        "length": item.length_mm or width,
+                        "slot": (round(width + SLOT_MARGIN[0], 2), round(thickness + SLOT_MARGIN[1], 2)),
                         "chute": (round(chute[0], 2), round(chute[1], 2)), "width": chute[0] + 2 * CHUTE_WALL})
+    # The chute is long enough that an item has fully entered it before it reaches the beam.
+    chute_len = max([CHUTE_LEN, *(column["length"] + BEAM_ABOVE_BLOCK + 2 for column in columns)])
     bin_x = sum(column["width"] for column in columns) + 2.0 if columns else 0.0
     half_gap = max((column["chute"][1] / 2 for column in columns), default=0)
     pocket_inner = half_gap + CHUTE_WALL
@@ -292,7 +318,7 @@ def enclosure(parts, coins, firmware):
     soil_or_pump = firmware["soil"] or firmware["pump"]
     inner_y = math.ceil(max(2 * block_half, 44.0))
     inner_x = bin_x + (PARTITION if columns else 0) + BAY_X
-    height = BASE + BIN_HEIGHT + CHUTE_LEN + TOP if columns else 0
+    height = BASE + BIN_HEIGHT + chute_len + TOP if columns else 0
     display = any(row["catalog_id"] == "oled-128x64" for row in parts)
     controller_top = BASE + CARRIER_H + 1.6 + 9.0
     if display:
@@ -312,13 +338,13 @@ def enclosure(parts, coins, firmware):
     for column in columns:
         column["x"] = round(x + column["width"] / 2, 3)
         x += column["width"]
-    block_bottom = height - TOP - CHUTE_LEN
+    block_bottom = height - TOP - chute_len
     bay_left = left + bin_x + (PARTITION if columns else 0)
     controller_x = inner_x / 2 - FIT - CARRIER_W - 27.5 + CARRIER_LEDGE  # Carrier post ends at the base edge.
     layout = {
         "width": width, "depth": depth, "height": height, "inner": [inner_x, inner_y], "wall": WALL, "top": TOP,
         "base": BASE, "fit": FIT, "columns": columns, "bin": [left, left + bin_x] if columns else None,
-        "block_bottom": block_bottom, "beam_z": block_bottom + BEAM_ABOVE_BLOCK, "pocket": [pocket_inner, pocket_outer],
+        "block_bottom": block_bottom, "chute_len": chute_len, "beam_z": block_bottom + BEAM_ABOVE_BLOCK, "pocket": [pocket_inner, pocket_outer],
         "block_half": block_half, "partition_x": left + bin_x + PARTITION / 2 if columns else None,
         "bay": [bay_left, inner_x / 2],
         "controller": {"x": round(controller_x, 3), "y": 0.0, "z": BASE + CARRIER_H + 0.05, "rotation": 180},
@@ -376,10 +402,10 @@ def build(request, product=None):
         left, right = L["bin"]
         center = (left + right) / 2
         zb = L["block_bottom"]
-        shell.append(box(right - left, 2 * L["block_half"], CHUTE_LEN + 0.5, center, 0, zb))
+        shell.append(box(right - left, 2 * L["block_half"], L["chute_len"] + 0.5, center, 0, zb))
         for column in columns:
             shell.append(box(*column["slot"], TOP + 2, column["x"], 0, H - TOP - 1, cut=True))
-            shell.append(box(*column["chute"], CHUTE_LEN + 1, column["x"], 0, zb - 1, cut=True))
+            shell.append(box(*column["chute"], L["chute_len"] + 1, column["x"], 0, zb - 1, cut=True))
         inner, outer = L["pocket"]
         pocket_h = BEAM_ABOVE_BLOCK + POCKET[2] / 2 + POCKET_FIT + 1
         for sign in (-1, 1):  # Pockets stop 0.4 mm short of the end walls so no cut face is coplanar with them.
@@ -446,8 +472,8 @@ def build(request, product=None):
         inner, outer = L["pocket"]
         y = (inner + outer) / 2
         z = L["beam_z"] - POCKET[2] / 2
-        placed[f"beam-tx-{column['coin']}"] = ((column["x"], -y, z), (0, 0, 0))
-        placed[f"beam-rx-{column['coin']}"] = ((column["x"], y, z), (0, 0, 0))
+        placed[f"beam-tx-{column['item']}"] = ((column["x"], -y, z), (0, 0, 0))
+        placed[f"beam-rx-{column['item']}"] = ((column["x"], y, z), (0, 0, 0))
     placed["power-bus"] = ((L["bus"]["x"], L["bus"]["y"], L["bus"]["z"]), (0, 0, 0))
     if display:
         placed["display"] = ((display["x"], display["y"], display["z"]), (90, 0, 0))
@@ -684,6 +710,41 @@ def sourcing_checks(plan):
     return checks
 
 
+def request_checks(plan, request, prompt):
+    """Compare the specification with what the user's words ask for: the functions, the slot count, and a value
+    total when one is asked for. Each mismatch is a FAIL that names the field to correct."""
+    if not prompt:
+        return []
+    asked = request_from_prompt(prompt)
+    if not asked:
+        return []
+    built = {block.kind for block in request.blocks}
+    rows = []
+    for block in asked.blocks:
+        if block.kind not in built:
+            rows.append({"code": "SYS_REQUEST_MATCH", "status": "FAIL",
+                         "message": f"The request asks for {block.kind.replace('_', ' ')}, which the specification "
+                                    "does not include. Add the block."})
+        elif block.kind == "item_input":
+            items = plan["firmware"]["items"]
+            if block.count > 1 and len(items) != block.count:
+                rows.append({"code": "SYS_REQUEST_MATCH", "status": "FAIL", "actual": len(items),
+                             "expected": block.count,
+                             "message": f"The request asks for {block.count} slots; the specification has "
+                                        f"{len(items)}. Give item_input one item per slot."})
+            if re.search(VALUE_WORDS, prompt.casefold()) and not any(item["value"] for item in items):
+                rows.append({"code": "SYS_REQUEST_MATCH", "status": "FAIL",
+                             "message": "The request asks for a total value, but every item's value is 0, so the "
+                                        "display would show a count. Set each item's value (in the smallest unit) "
+                                        "and value_prefix and value_decimals."})
+    if not rows:
+        rows.append({"code": "SYS_REQUEST_MATCH", "status": "PASS",
+                     "message": "The specification includes every function the request names, with the stated "
+                                "slot count" + (" and item values for the total." if any(
+                                    i["value"] for i in plan["firmware"]["items"]) else ".")})
+    return rows
+
+
 def trace(plan, spec):
     """Every requirement must reach parts in the CAD graph, wired pins and firmware configuration."""
     ids = {part.id for part in spec.graph.components}
@@ -706,7 +767,7 @@ def trace(plan, spec):
 
 
 def system_geometry(spec, solids):
-    """Coin passage, beam path, window and port checks on the compiled solids. Returns evidence rows."""
+    """Item passage, beam path, window and port checks on the compiled solids. Returns evidence rows."""
     import cadquery as cq
     request = spec.engineering.system
     if not request or "shell" not in solids:
@@ -727,19 +788,19 @@ def system_geometry(spec, solids):
         return total
 
     for column in L["columns"]:
-        d, t = column["diameter"], column["thickness"]
+        d, t, length = column["width_mm"], column["thickness"], column["length"]
         top = L["height"] + 2
-        bottom = L["block_bottom"] - d - 2
+        bottom = L["block_bottom"] - length - 2
         sweep = cq.Solid.makeBox(d, t, top - bottom, cq.Vector(column["x"] - d / 2, -t / 2, bottom))
         volume = overlap(sweep, [shell, *others])
         floor_clear = bottom - L["base"]
         passes = volume is not None and volume < 1e-3 and floor_clear > 0
-        rows.append({"code": "CAD_COIN_PASSAGE", "status": "UNKNOWN" if volume is None else "PASS" if passes else "FAIL",
-                     "message": f"A {column['coin']} ({d} x {t} mm) falls from its slot through the chute into the bin "
+        rows.append({"code": "CAD_ITEM_PASSAGE", "status": "UNKNOWN" if volume is None else "PASS" if passes else "FAIL",
+                     "message": f"The {column['name']} ({d:g} x {t:g} mm) falls from its slot through the chute into the bin "
                                 f"{'without contact' if passes else 'but meets solid geometry'}.",
                      "actual": None if volume is None else round(volume, 4), "expected": 0, "unit": "mm³",
-                     "component_id": "shell", "coin": column["coin"],
-                     "evidence": "OCCT intersection of the coin's swept envelope (diameter x thickness box from above "
+                     "component_id": "shell", "item": column["item"],
+                     "evidence": "OCCT intersection of the item's swept envelope (width x thickness box from above "
                                  "the slot to below the chute) with every other solid."})
         inner = L["pocket"][0]
         beam = cq.Solid.makeCylinder(0.5, 2 * inner + 0.6, cq.Vector(column["x"], -inner - 0.3, L["beam_z"]),
@@ -748,20 +809,20 @@ def system_geometry(spec, solids):
         cover = d / 2 - CHUTE_MARGIN[0] / 2 - APERTURE_R
         clear = blocked is not None and blocked < 1e-4
         rows.append({"code": "CAD_BEAM_PATH", "status": "UNKNOWN" if blocked is None else "PASS" if clear and cover > 0 else "FAIL",
-                     "message": f"The {column['coin']} beam crosses its chute unobstructed, and a passing coin covers "
+                     "message": f"The {column['name']} beam crosses its chute unobstructed, and a passing item covers "
                                 f"the {2 * APERTURE_R:g} mm aperture with {cover:.1f} mm to spare at the worst offset.",
                      "actual": round(cover, 2), "expected": "> 0", "unit": "mm", "component_id": "shell",
-                     "evidence": "OCCT intersection of the beam axis with the shell, and coin radius minus chute play "
+                     "evidence": "OCCT intersection of the beam axis with the shell, and half the item width minus chute play "
                                  "minus aperture radius."})
-        rows.append({"code": "CAD_COIN_SLOT", "status": "PASS", "component_id": "shell", "coin": column["coin"],
-                     "message": f"{column['coin']} slot {column['slot'][0]} x {column['slot'][1]} mm passes a "
-                                f"{d} x {t} mm coin.", "actual": column["slot"], "expected": [d, t], "unit": "mm"})
+        rows.append({"code": "CAD_ITEM_SLOT", "status": "PASS", "component_id": "shell", "item": column["item"],
+                     "message": f"The {column['name']} slot {column['slot'][0]} x {column['slot'][1]} mm passes a "
+                                f"{d:g} x {t:g} mm item.", "actual": column["slot"], "expected": [d, t], "unit": "mm"})
     if L["columns"]:
         left, right = L["bin"]
         volume = (right - left) * L["inner"][1] * (L["block_bottom"] - L["base"])
-        coin_volume = max(math.pi * (c["diameter"] / 2) ** 2 * c["thickness"] for c in L["columns"])
+        item_volume = max(c["width_mm"] * c["length"] * c["thickness"] for c in L["columns"])  # Box envelope.
         rows.append({"code": "CAD_BIN_CAPACITY", "status": "PASS", "component_id": "shell",
-                     "message": f"The coin bin holds about {int(volume * 0.5 / coin_volume)} of the largest coin "
+                     "message": f"The bin holds about {int(volume * 0.5 / item_volume)} of the largest item "
                                 f"(50 % packing of {volume / 1000:.0f} cm³).", "actual": round(volume / 1000, 1),
                      "unit": "cm³"})
     display = L.get("display")
@@ -786,9 +847,10 @@ def system_geometry(spec, solids):
 
 
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "single": 1}
-COIN_WORDS = {"penny": r"\bpenn(?:y|ies)\b|\bcents?\b|\b1\s?¢", "nickel": r"\bnickels?\b|\b5\s?¢",
-              "dime": r"\bdimes?\b|\b10\s?¢", "quarter": r"\bquarters?\b|\b25\s?¢",
-              "half_dollar": r"\bhalf[- ]dollars?\b|\b50\s?¢", "dollar": r"(?<!half )(?<!half-)\bdollar coins?\b|\$1 coins?"}
+# Words that say slots take objects and count them. They name the function, never an object's size or value.
+ITEM_SLOTS = r"\bslots?\b|\binsert(?:s|ed|ing)?\b|\bdrop(?:s|ped|ping)?\s+in\b"
+ITEM_COUNT = r"\b(?:sens\w*|detect\w*|count\w*|tally\w*|total\w*|track\w*)\b"
+VALUE_WORDS = r"\b(?:monetary|money|value|worth|savings|cash|balance)\b|\$"
 DISPLAY = (r"\b(?:display(?:s|ed|ing)?|screens?|oled|lcd|readout)\b"
            r"(?!\s+(?:stand|case|shelf|shelves|rack|box|holder|cabinet|tray|mount|riser|dock))")
 
@@ -822,14 +884,11 @@ def request_from_prompt(prompt):
     the product. Purely mechanical requests (a stand, a tray, a case) return None."""
     text = (prompt or "").casefold()
     blocks = []
-    coin_function = re.search(r"\bcoins?\b", text) and re.search(
-        r"\b(?:sens\w*|detect\w*|count\w*|tally|total|value)\b", text)
-    if coin_function:
-        named = [name for name, pattern in COIN_WORDS.items() if re.search(pattern, text)]
-        count = count_near(text, r"(?:coin\s+)?(?:slots?|denominations?|coins?|types?)") or len(named) or 5
-        count = max(1, min(6, count))
-        coins = named[:count] + [name for name in DEFAULT_COINS if name not in named][:max(0, count - len(named))]
-        blocks.append({"kind": "coin_input", "count": count, "coins": coins})
+    item_function = re.search(ITEM_SLOTS, text) and re.search(ITEM_COUNT, text)
+    if item_function:
+        count = max(1, min(6, count_near(text, r"slots?") or count_near(text, r"(?:kinds?|types?|denominations?)")
+                           or 1))
+        blocks.append({"kind": "item_input", "count": count, "items": stated_items(text, count)})
     if re.search(r"\b(?:temperature|thermometer|thermal)\b", text) and re.search(
             r"\b(?:monitor\w*|measur\w*|sens\w*|log\w*|track\w*|read\w*|alert\w*|show\w*|display\w*)\b", text):
         threshold = re.search(r"(?:above|over|exceeds?|higher than)\s+(-?\d+(?:\.\d+)?)\s*(?:°|degrees|deg)?\s*c\b", text)
@@ -849,7 +908,7 @@ def request_from_prompt(prompt):
         if re.search(r"\b(?:button|manual(?:ly)?|on demand)\b", text):
             blocks.append({"kind": "button", "purpose": "manual_feed"})
     if re.search(r"\bbuttons?\b", text) and not any(block["kind"] == "button" for block in blocks):
-        purpose = "reset_total" if re.search(r"\breset\w*\b", text) and coin_function else "general"
+        purpose = "reset_total" if re.search(r"\breset\w*\b", text) and item_function else "general"
         blocks.append({"kind": "button", "purpose": purpose})
     if not blocks:
         return None
@@ -861,15 +920,39 @@ def request_from_prompt(prompt):
     return SystemRequest(name=(name[:1].upper() + name[1:60]) if name else "Electromechanical product", blocks=blocks)
 
 
+def stated_items(text, count):
+    """Items whose size the request states, such as '24 mm tokens, 2 mm thick'. One stated size applies to every
+    slot. Returns [] when the request gives no size: the sizes must then be researched, never assumed."""
+    width = re.search(r"(\d+(?:\.\d+)?)\s*mm\s*(?:wide|across|diameter|discs?|tokens?|coins?|chips?|cards?)", text) \
+        or re.search(r"(?:diameter|width)\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*mm", text)
+    thick = re.search(r"(\d+(?:\.\d+)?)\s*mm\s*thick", text) or re.search(r"thickness\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*mm", text)
+    if not (width and thick):
+        return []
+    return [{"name": f"Slot {index}" if count > 1 else "Item", "width_mm": float(width[1]),
+             "thickness_mm": float(thick[1]), "source_url": None} for index in range(1, count + 1)]
+
+
+def missing_inputs(request, prompt=""):
+    """What a request still needs before it can be built, phrased for the user or the AI researching it."""
+    needs = []
+    for block in request.blocks:
+        if block.kind == "item_input" and not block.items:
+            what = "the item each slot takes"
+            if re.search(VALUE_WORDS, (prompt or "").casefold()):
+                what += " and its value"
+            needs.append(f"For {block.count} slot(s): {what}, plus its width and thickness in mm with a source.")
+    return needs
+
+
 def requirement_match(text, plan):
     """PASS or FAIL with a reason when a requirement's text names functions of this plan, else None.
 
     The text is matched loosely (a recorded requirement is a paraphrase), and counts are compared when stated."""
     text = (text or "").casefold()
     kinds = {}
-    coins = [row for row in plan["firmware"]["coins"]]
-    if re.search(r"\bcoins?\b|\bdenominations?\b|\bslots?\b", text):
-        kinds["coin_input"] = count_near(text, r"(?:coin\s+)?(?:slots?|denominations?|coins?)")
+    items = plan["firmware"]["items"]
+    if re.search(ITEM_SLOTS, text) or (re.search(ITEM_COUNT, text) and re.search(r"\binserted\b", text)):
+        kinds["item_input"] = count_near(text, r"slots?")
     if re.search(DISPLAY, text):
         kinds["display"] = None
     if re.search(r"\btemperature|thermometer\b", text):
@@ -888,9 +971,9 @@ def requirement_match(text, plan):
     missing = [kind for kind in kinds if kind not in built]
     if missing:
         return "FAIL", f"Not in the engineering specification: {', '.join(k.replace('_', ' ') for k in missing)}."
-    wanted = kinds.get("coin_input")
-    if wanted and wanted != len(coins):
-        return "FAIL", f"The request names {wanted} coin slots; the specification has {len(coins)}."
+    wanted = kinds.get("item_input")
+    if wanted and wanted != len(items):
+        return "FAIL", f"The request names {wanted} slots; the specification has {len(items)}."
     names = ", ".join(kind.replace("_", " ") for kind in kinds)
     return "PASS", f"Traced to the specification's {names} block(s); see SYS_REQUIREMENT_TRACE for parts, pins and tests."
 
@@ -903,11 +986,12 @@ def describe(spec, report):
     for row in bom(plan):
         if row["catalog_ids"] and row["catalog_ids"] != ["m3-screw"] and not row["item"].startswith(("Power bus", "Power and I2C bus")):
             parts.append(f"{row['quantity']} x {row['item']} ({row['manufacturer']} {row['mpn']})")
-    coins = plan["firmware"]["coins"]
+    items = plan["firmware"]["items"]
     lines = [f"Built {plan['name']} from one engineering specification."]
-    if coins:
-        lines.append(f"{len(coins)} coin slots ({', '.join(c['name'].replace('_', ' ') for c in coins)}), each with a "
-                     "break-beam sensor across its chute, drop into a shared bin.")
+    if items:
+        lines.append(f"{len(items)} slots ({', '.join(item['name'] for item in items)}), each with a break-beam "
+                     "sensor across its chute, drop into a shared bin. Slot sizes come from the item dimensions "
+                     "and sources listed in the specification.")
     lines.append("Parts: " + "; ".join(parts) + ".")
     lines.append(f"Enclosure {L['width']} x {L['depth']} x {L['height']} mm in {plan['material']} with a removable "
                  f"base. USB powered: {power['usb_peak_ma']:g} mA peak of {power['usb_limit_ma']:g} mA.")

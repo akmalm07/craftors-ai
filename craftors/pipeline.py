@@ -3,6 +3,7 @@
 The graph never executes provider output. Each node validates bounded Pydantic records and dispatches the
 same design operations as the manual controls. Compile and verify run in the timed CAD subprocess.
 """
+import hashlib
 import re
 import shutil
 from typing import Any, TypedDict
@@ -63,6 +64,7 @@ class State(TypedDict, total=False):
     manifest: dict | None
     report: dict | None
     builds: dict
+    builds_key: str | None
     artifact_id: str | None
     refused: bool
     compiles: int
@@ -178,8 +180,16 @@ def system_candidate(state):
     from .system import request_from_prompt
     if state["spec"].graph.components or is_case_request(state):
         return None
+    from .system import missing_inputs
     request = request_from_prompt(state["req"].prompt)
-    return request.model_dump(mode="json", exclude_defaults=True) if request else None
+    if not request:
+        return None
+    candidate = request.model_dump(mode="json", exclude_defaults=True)
+    needs = missing_inputs(request, state["req"].prompt)
+    if needs:
+        # Item sizes and values are never built in: the AI researches them and cites the source in source_url.
+        candidate["research_needed"] = needs
+    return candidate
 
 
 def named_openings(spec):
@@ -350,6 +360,23 @@ async def design(state):
                 raise
             extra = {}
         usage = add_usage(state, extra)
+        candidate = state["context"].get("system_candidate") or {}
+        if (not decision.operations and candidate.get("research_needed") and plan.intent in {"build", "revise"}
+                and within_budget(state)):
+            # The request names functions whose inputs research can supply (item sizes, values). One direct retry
+            # asks the AI to build with what it found instead of asking the user for public facts.
+            retry = {**state["context"], "build_instruction": (
+                "Build now with create_system_product. Use the sizes and values your research and the sources found, "
+                "cite each in source_url, and state any choice you made in the message. Ask only for facts no "
+                "public source gives.")}
+            try:
+                second, _, _, more = await hooks.bounded(agent.generate(retry, name, model), PROVIDER_TIMEOUT, job.id,
+                                                         PROVIDER_LATE)
+                usage = add_usage({**state, "usage": usage}, more)
+                if second.operations:
+                    decision = second
+            except ValueError:
+                pass
         decision = decision.model_copy(update={"operations": complete_case_ops(state, decision.operations)})
         blank = not state["spec"].graph.components
         records = list(state["tool_records"])
@@ -398,23 +425,41 @@ def guard_tools(state, decision, blank):
         records.append(("stand_angle_guard", {"angle": next(op.parameters["angle"] for op in ops
                                                             if op.tool == "set_dimensions")}))
     candidate = system_candidate(state) if blank else None
+    merged = proposed = None
+    missing = []
     if candidate and not tools & {"use_library_design", "create_device_case"}:
         from .engineering_types import SystemRequest
         proposed = next((op.system for op in ops if op.tool == "create_system_product" and op.system), None)
-        merged = SystemRequest.model_validate(candidate)
+        merged = SystemRequest.model_validate({k: v for k, v in candidate.items() if k != "research_needed"})
+        # A block that still needs researched inputs (item sizes) cannot be added by the guard; coverage reports it.
+        ready = [block for block in merged.blocks if not (block.kind == "item_input" and not block.items)]
+        missing = []
         if proposed:
             # Keep the AI's choices and add any requested function it left out.
-            missing = [block for block in merged.blocks if block.kind not in {b.kind for b in proposed.blocks}]
+            missing = [block for block in ready if block.kind not in {b.kind for b in proposed.blocks}]
             merged = proposed.model_copy(update={"blocks": [*proposed.blocks, *missing][:10]})
+        elif len(ready) < len(merged.blocks):
+            # A function still needs researched inputs and the AI did not supply them: building the rest would
+            # publish a product without the function. Keep the AI's answer (usually a question) instead.
+            merged = None
+        elif ready:
+            merged = merged.model_copy(update={"blocks": ready})
+        else:
+            merged = None
+    if candidate and merged and not tools & {"use_library_design", "create_device_case"}:
         if not proposed or missing:
             notes.append("Built every requested function from the engineering specification: " +
                          ", ".join(block.kind.replace("_", " ") for block in merged.blocks) + ".")
-            records.append(("system_guard", {"blocks": [block.kind for block in merged.blocks]}))
+            records.append(("system_guard", {"blocks": [block.kind for block in merged.blocks],
+                                             "ai_tools": [op.tool for op in decision.operations],
+                                             "ai_message": (decision.message or "")[:400]}))
         ops = [Operation(tool="create_system_product", system=merged),
                *[op for op in ops if op.tool in {"set_service_environment"}]]
         tools = {op.tool for op in ops}
     modules = modules_in(prompt)
-    if (blank and modules and re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
+    # A product whose requested functions still need researched inputs is not replaced by a bare enclosure.
+    if (blank and modules and not (candidate and candidate.get("research_needed")) and
+            re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
             "create_electronics_enclosure", "use_library_design", "create_device_case",
             "create_pico_temperature_monitor", "create_system_product"} and not is_case_request(state)):
         material = next((op.material for op in ops if op.material), None)
@@ -610,7 +655,9 @@ async def compile_step(state):
 
 async def verify(state):
     job, hooks, result, manifest = state["job"], state["hooks"], state["result"], state["manifest"]
-    builds = state.get("builds") or {}
+    # Builds belong to one design: a repair that changes the specification must not reuse an earlier build.
+    key = hashlib.sha256(result.model_dump_json().encode()).hexdigest()
+    builds = (state.get("builds") or {}) if state.get("builds_key") == key else {}
     if (result.engineering.firmware or result.engineering.companion or result.engineering.system) and not builds:
         hooks.progress(job.id, "GENERATING_SOFTWARE")
         builds = await hooks.build(result, state["artifact_id"], job.id)
@@ -630,7 +677,7 @@ async def verify(state):
         shutil.rmtree(draft_dir(earlier), ignore_errors=True)
     good = {"ops": state["ops"], "result": result, "manifest": manifest, "report": report,
             "answer": state.get("answer"), "decision": state.get("decision"), "artifact_id": state["artifact_id"]}
-    return {"report": report, "builds": builds, "iterations": report["verification"]["iterations"],
+    return {"report": report, "builds": builds, "builds_key": key, "iterations": report["verification"]["iterations"],
             "tool_records": records, "tool_results": [], "good": good}
 
 
@@ -701,6 +748,10 @@ async def repair(state):
             usage = add_usage(state, extra)
             guarded, _ = guard_tools(state, repaired, not state["spec"].graph.components)
             candidate = composed(state, ops, complete_case_ops(state, list(guarded.operations)))
+            if candidate and any(op.tool == "create_system_product" for op in ops) and not any(
+                    op.tool == "create_system_product" for op in candidate):
+                # A repair may change the synthesized product but never drop it: that removes requested functions.
+                candidate = None
             if candidate and [op.model_dump() for op in candidate] != [op.model_dump() for op in ops]:
                 new_ops, answer = candidate, repaired.message
         except ValueError:
