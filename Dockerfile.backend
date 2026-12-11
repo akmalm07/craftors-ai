@@ -20,6 +20,6 @@ RUN if [ "$CRAFTORS_PLATFORMIO" = "1" ]; then \
       pip install --no-cache-dir --user platformio==6.2.0 && \
       python -c "import tempfile, pathlib; from craftors.engineering_types import SystemRequest; from craftors import system; from craftors.firmware_gen import build; \
 [print(build(system.build(SystemRequest(name='Warm-up', blocks=b)), pathlib.Path(tempfile.mkdtemp()))[1][-1]['status']) for b in ( \
-[{'kind':'coin_input','count':5},{'kind':'display'}], [{'kind':'temperature_sensor'},{'kind':'display'}], \
+[{'kind':'item_input','count':1,'value_prefix':'$','value_decimals':2,'items':[{'name':'Warm-up token','width_mm':25,'thickness_mm':2,'value':100}]},{'kind':'display'}], [{'kind':'temperature_sensor'},{'kind':'display'}], \
 [{'kind':'soil_moisture_sensor'},{'kind':'water_pump'}], [{'kind':'servo_dispenser'},{'kind':'button'}])]"; \
     fi
