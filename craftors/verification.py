@@ -351,7 +351,9 @@ def solve_margin(results, name, case, current):
 
 def failing(report):
     """Findings the design loop should repair: failed tests and geometry defects."""
-    codes = {"CAD_COMPONENT_COLLISION", "CAD_INVALID_GEOMETRY", "CAD_FLOATING_PART", "CAD_CAP_SEATED", "CAD_COIN_SLOT"}
+    codes = {"CAD_COMPONENT_COLLISION", "CAD_INVALID_GEOMETRY", "CAD_FLOATING_PART", "CAD_CAP_SEATED", "CAD_COIN_SLOT",
+             "CAD_COIN_PASSAGE", "CAD_BEAM_PATH", "CAD_DISPLAY_WINDOW", "CAD_PORT_ACCESS", "SYS_REQUIREMENT_TRACE",
+             "SYS_PIN_ASSIGNMENT", "SYS_POWER_BUDGET", "FW_LOGIC_TESTS", "FW_SOURCE_CHECK", "FW_PIN_AGREEMENT"}
     return [row for row in report.get("findings", [])
             if row["status"] == "FAIL" and (row["code"].startswith("TEST_") or row["code"] in codes)]
 
@@ -364,6 +366,7 @@ def readiness(results):
     physical = sorted({PHYSICAL_KINDS[row["kind"]] for row in results
                        if row["kind"] in PHYSICAL_KINDS and row["status"] != "NOT_APPLICABLE"})
     return {"tests": len(results), "passed": len(passed), "failed": len(failed), "unverified": len(unknown),
+            "not_applicable": sum(row["status"] == "NOT_APPLICABLE" for row in results),
             "ai_generated": sum(row["origin"] == "ai" for row in results),
             "computational_checks_passed": bool(results) and not failed and not unknown,
             "physical_tests_required": physical}

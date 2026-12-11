@@ -137,6 +137,7 @@ async def understand(state):
     context = {"prompt": req.prompt, "design": snapshot, "memory": memory, "catalog": catalog,
                "starting_from_blank": not snapshot["graph"]["components"],
                "openings": named_openings(state["spec"]),
+               "system_candidate": system_candidate(state),
                "attached_parts": [part for part in snapshot["graph"]["components"] if part["id"] in req.context_parts],
                "manufacturing_profiles": [{k: p[k] for k in ("id", "manufacturer", "process", "material", "tier")}
                                           for p in profiles()],
@@ -170,6 +171,15 @@ async def understand(state):
             context["device_note"] = note
     return {**out, "plan": plan, "name": name, "model": model, "usage": usage, "context": context,
             "device_id": device_id, "device_note": note}
+
+
+def system_candidate(state):
+    """Functions the request names, as create_system_product blocks, for a new product. None otherwise."""
+    from .system import request_from_prompt
+    if state["spec"].graph.components or is_case_request(state):
+        return None
+    request = request_from_prompt(state["req"].prompt)
+    return request.model_dump(mode="json", exclude_defaults=True) if request else None
 
 
 def named_openings(spec):
@@ -387,10 +397,26 @@ def guard_tools(state, decision, blank):
         notes.append("Built the stand from the parametric template so the requested rest angle is exact.")
         records.append(("stand_angle_guard", {"angle": next(op.parameters["angle"] for op in ops
                                                             if op.tool == "set_dimensions")}))
+    candidate = system_candidate(state) if blank else None
+    if candidate and not tools & {"use_library_design", "create_device_case"}:
+        from .engineering_types import SystemRequest
+        proposed = next((op.system for op in ops if op.tool == "create_system_product" and op.system), None)
+        merged = SystemRequest.model_validate(candidate)
+        if proposed:
+            # Keep the AI's choices and add any requested function it left out.
+            missing = [block for block in merged.blocks if block.kind not in {b.kind for b in proposed.blocks}]
+            merged = proposed.model_copy(update={"blocks": [*proposed.blocks, *missing][:10]})
+        if not proposed or missing:
+            notes.append("Built every requested function from the engineering specification: " +
+                         ", ".join(block.kind.replace("_", " ") for block in merged.blocks) + ".")
+            records.append(("system_guard", {"blocks": [block.kind for block in merged.blocks]}))
+        ops = [Operation(tool="create_system_product", system=merged),
+               *[op for op in ops if op.tool in {"set_service_environment"}]]
+        tools = {op.tool for op in ops}
     modules = modules_in(prompt)
     if (blank and modules and re.search(ELECTRONICS_WORDS, prompt.casefold()) and not tools & {
             "create_electronics_enclosure", "use_library_design", "create_device_case",
-            "create_pico_temperature_monitor"} and not is_case_request(state)):
+            "create_pico_temperature_monitor", "create_system_product"} and not is_case_request(state)):
         material = next((op.material for op in ops if op.material), None)
         ops = [Operation(tool="create_electronics_enclosure", modules=modules, material=material),
                *[op for op in ops if op.tool in {"set_service_environment", "set_enclosure_options"}]]
@@ -455,13 +481,16 @@ async def apply(state):
         if original and not result.graph.components:
             raise ValueError("The plan contains no buildable components. Add explicit solids or catalog parts.")
         result.schema_version = 4
-        reference_assembly = any(op.tool == "create_pico_temperature_monitor" for op in state["ops"])
+        # Tools that synthesize a whole product own its engineering specification; keep what they produced.
+        reference_assembly = any(op.tool in {"create_pico_temperature_monitor", "create_system_product"}
+                                 for op in state["ops"]) or bool(result.engineering.system)
         engineering = result.engineering if reference_assembly else spec.engineering
         if decision and decision.engineering and not reference_assembly:
             engineering = EngineeringSpec.model_validate({
                 **engineering.model_dump(), **decision.engineering.model_dump(exclude_unset=True)})
         result.engineering = engineering.model_copy(deep=True)
-        if plan:
+        if plan and not result.engineering.system:
+            # A synthesized system defines its own subsystems (modules on jumpers, no PCB or companion software).
             result.engineering.subsystems = list(dict.fromkeys([*plan.subsystems, *result.engineering.subsystems]))
         if any(part.shape == "device_case" for part in result.graph.components):
             result.engineering.subsystems = list(dict.fromkeys(["mechanical", *result.engineering.subsystems]))
@@ -582,7 +611,7 @@ async def compile_step(state):
 async def verify(state):
     job, hooks, result, manifest = state["job"], state["hooks"], state["result"], state["manifest"]
     builds = state.get("builds") or {}
-    if (result.engineering.firmware or result.engineering.companion) and not builds:
+    if (result.engineering.firmware or result.engineering.companion or result.engineering.system) and not builds:
         hooks.progress(job.id, "GENERATING_SOFTWARE")
         builds = await hooks.build(result, state["artifact_id"], job.id)
     hooks.progress(job.id, "VERIFYING_PROPOSAL" if state.get("pending_approval") else "FINAL_VALIDATION")

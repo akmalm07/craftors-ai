@@ -71,5 +71,5 @@ Deploy the web, API, worker, and migration containers as separate processes from
 - [Dependency evaluation](OPEN_SOURCE.md)
 - [Testing](TESTING.md)
 - [Known limitations](KNOWN_LIMITATIONS.md)
-- [Development milestones](DEVELOPMENT_PLAN.md)
+- [MVP acceptance results](MVP_ACCEPTANCE.md)
 

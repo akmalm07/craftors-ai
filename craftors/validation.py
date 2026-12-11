@@ -111,14 +111,20 @@ def requirement_findings(spec, records, parts):
         key = row.get("parameter")
         actual = (materials[0] if len(materials) == 1 else materials or None) if key == "material" else values.get(key)
         expected = row.get("value")
+        evidence = "Product specification parameter" if actual is not None else "No supported deterministic measurement."
         if actual is None or expected is None:
             status = "UNKNOWN"
         else:
             status = "PASS" if satisfies(actual, row.get("comparison", "eq"), expected) else "FAIL"
+        if status == "UNKNOWN" and spec.engineering.system and key is None:
+            from .system import requirement_match, synthesize
+            matched = requirement_match(row["text"], synthesize(spec.engineering.system))
+            if matched:
+                status, evidence = matched
         results.append(finding({"PASS": "REQ_SATISFIED", "FAIL": "REQ_UNSATISFIED", "UNKNOWN": "REQ_UNVERIFIED"}[status],
             status, "requirements", row["text"], requirement_id=row["id"], actual=actual,
             expected=expected, unit="mm" if key in {"width", "depth", "height", "wall"} else None,
-            evidence="Product specification parameter" if actual is not None else "No supported deterministic measurement.",
+            evidence=evidence,
             requires_user_approval=status == "FAIL" and row["status"] == "confirmed",
             suggested_fixes=["Adjust the design or explicitly supersede the requirement."] if status == "FAIL" else []))
     confirmed = [row for row in records if row["status"] == "confirmed" and row.get("parameter")]
@@ -139,6 +145,9 @@ def requirement_findings(spec, records, parts):
     return results
 
 
+SHARED_PINS = {"gnd", "vcc", "v3v3", "3v3", "vin", "v5", "sda", "scl"}  # Supply rails and buses fan out.
+
+
 def electronics_findings(spec, parts):
     results = []
     seen = set()
@@ -146,15 +155,16 @@ def electronics_findings(spec, parts):
     for part in parts:
         if part.shape != "hardware" or part.catalog_id == "m3-screw":
             continue
-        entry = CATALOG.get(part.catalog_id, {})
-        if not entry.get("datasheet"):
+        from .parts import sourcing
+        source = sourcing(part.catalog_id)
+        if not source["datasheet"] and not (source["manufacturer"] or "").startswith("Standard"):
             results.append(finding("KNOWLEDGE_SOURCE_MISSING", "UNKNOWN", "electronics",
                 "The component is a reference envelope. Verify the actual part and pin specifications.",
                 component_id=part.id, suggested_fixes=["Select a catalog component with a verified datasheet."]))
     for wire in spec.graph.connections:
         left, right = (wire.component_a, wire.pin_a), (wire.component_b, wire.pin_b)
         for pin in (left, right):
-            if pin in seen and pin[1] not in {"gnd", "vcc", "v3v3", "3v3"}:
+            if pin in seen and pin[1] not in SHARED_PINS:
                 results.append(finding("ELEC_PIN_CONFLICT", "WARNING", "electronics",
                                        f"Multiple connections use {pin[0]}.{pin[1]}. Review the net assignment.", component_id=pin[0]))
             seen.add(pin)
@@ -212,6 +222,51 @@ def requested_constraints(prompt):
                 "The requested signal exceeds the input's stated absolute limit.",
                 actual=signal, expected=maximum, unit="V", evidence="Signal and maximum input taken from the prompt.",
                 suggested_fixes=["Add suitable protection or revise the stated signal level."], requires_user_approval=True))
+    return results
+
+
+PHYSICAL_CHECKS = {
+    "coin_input": ["Drop 50 of each coin into its slot and compare the displayed total with the true total; repeat "
+                   "with coins dropped quickly and at an angle.",
+                   "Check that a smaller coin dropped into a larger coin's slot is counted at the larger value: slots "
+                   "accept any coin that fits, so wrong-slot drops are a known counting error."],
+    "display": ["Confirm the screen is centered in the window and readable from the front at arm's length."],
+    "temperature_sensor": ["Compare readings with a reference thermometer at two temperatures after 30 minutes "
+                           "closed; self-heating from the ESP32 raises the reading."],
+    "soil_moisture_sensor": ["Record the reading in dry and freshly watered soil and set the dry threshold from it."],
+    "water_pump": ["Measure the water delivered per run and the pump current at 3.3 V; check the tubing for leaks "
+                   "and keep water away from the enclosure."],
+    "servo_dispenser": ["Measure the portion per gate opening with the actual food and check the gate does not jam."],
+    "button": ["Press each button 100 times and confirm one action per press."],
+}
+
+
+def system_findings(spec, evidence, builds):
+    """Findings for a synthesized product: traceability, pins, power, sourcing, geometry and firmware."""
+    from .system import electrical_checks, sourcing_checks, synthesize, trace
+    plan = synthesize(spec.engineering.system)
+    results = []
+
+    def add(row, category):
+        results.append(finding(row["code"], row["status"], category, row["message"],
+                               **{key: row[key] for key in ("component_id", "requirement_id", "actual", "expected",
+                                                            "unit", "source_url", "evidence", "artifact") if key in row}))
+
+    for row in trace(plan, spec):
+        add(row, "requirements")
+    for row in electrical_checks(plan):
+        add(row, "electronics")
+    for row in sourcing_checks(plan):
+        add(row, "manufacturing")
+    for row in evidence.get("system", []):
+        add(row, "mechanical")
+    for row in builds.get("firmware_checks", []):
+        add(row, "firmware")
+    for text in plan["assumptions"]:
+        results.append(finding("SYS_DESIGN_ASSUMPTION", "PHYSICAL_TEST_REQUIRED", "requirements", text))
+    for kind in dict.fromkeys(block.kind for block in spec.engineering.system.blocks):
+        for text in PHYSICAL_CHECKS.get(kind, []):
+            results.append(finding("PHYSICAL_TEST_REQUIRED", "PHYSICAL_TEST_REQUIRED", "requirements", text))
     return results
 
 
@@ -298,6 +353,8 @@ def validate(spec, manifest, requirements, builds, sources, requested=(), prompt
                 "FAIL" if deficit else "PHYSICAL_TEST_REQUIRED", "electronics",
                 "The specified usable capacity and average load imply this ideal runtime.",
                 actual=round(runtime, 3), expected=power.target_runtime_hours, unit="h", evidence=evidence_text))
+    if spec.engineering.system:
+        findings.extend(system_findings(spec, evidence, builds))
     for category in ("firmware", "software"):
         if category in builds:
             result = builds[category]
@@ -308,7 +365,7 @@ def validate(spec, manifest, requirements, builds, sources, requested=(), prompt
             findings.append(finding("VALIDATOR_UNAVAILABLE", "UNKNOWN", category,
                                     f"No supported {category} target was generated for this request."))
     fw = builds.get("firmware", {})
-    if fw.get("status") == "PASS":
+    if fw.get("status") == "PASS" and fw.get("target", "rp2040-pico") == "rp2040-pico":
         board = CATALOG["rp2040-pico"]
         for used, maximum, code in (("flash_bytes", "flash_bytes", "FW_FLASH_CAPACITY_EXCEEDED"),
                                     ("static_ram_bytes", "ram_bytes", "FW_RAM_CAPACITY_EXCEEDED")):

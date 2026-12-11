@@ -104,6 +104,10 @@ def run_checked(args, *, cwd, timeout, content=None):
 
 def build_product(spec, output):
     result = {}
+    if spec.engineering.system:
+        from .firmware_gen import build
+        summary, checks = build(spec, output / "firmware")
+        return {"firmware": summary, "firmware_checks": checks}
     fw = spec.engineering.firmware
     if fw:
         parts = {part.id: part for part in spec.graph.components}

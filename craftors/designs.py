@@ -259,6 +259,13 @@ def edit(spec, operations):
             target.case = case
             if op.material:
                 target.material = op.material
+        elif tool == "create_system_product":
+            from .system import build as build_system
+            if not op.system:
+                raise ValueError("Supply system.blocks: the functions the product needs.")
+            requirements = list(product.requirements)
+            product = build_system(op.system, product if not parts else None)
+            product.requirements = list(dict.fromkeys([*product.requirements, *requirements]))[:16]
         elif tool == "create_electronics_enclosure":
             if parts:
                 raise ValueError("Create an electronics enclosure in an empty project.")
@@ -486,6 +493,12 @@ def local_plan(spec, prompt):
         message = f"Built a fitted {DEVICES[target]['name']} case with verification tests." + (f" {note}" if note else "")
         return Decision(message=message, operations=[operation])
     environment = environment_from_text(prompt)
+    from .system import request_from_prompt
+    system = request_from_prompt(prompt) if not spec.graph.components else None
+    if system:
+        return Decision(message=f"Built {system.name.lower()} from the engineering specification: "
+                                f"{', '.join(block.kind.replace('_', ' ') for block in system.blocks)}.",
+                        operations=[Operation(tool="create_system_product", system=system)])
     modules = modules_in(prompt)
     if not spec.graph.components and modules and re.search(ELECTRONICS_WORDS, query):
         material = re.search(r"\b(petg|pla|abs|pa12)\b", query)

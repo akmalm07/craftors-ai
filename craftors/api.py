@@ -810,8 +810,8 @@ def documentation(key: str, revision: str, fmt: str, request: Request, db: Db):
     if fmt != "csv":
         raise HTTPException(415, "Choose a JSON specification or CSV bill of materials.")
     buffer = StringIO()
-    fields = ["part", "material", "quantity", "catalog_id", "provenance"]
-    writer = csv.DictWriter(buffer, fields)
+    fields = ["part", "material", "quantity", "catalog_id", "provenance", "manufacturer", "mpn", "supplier"]
+    writer = csv.DictWriter(buffer, fields, extrasaction="ignore")
     writer.writeheader()
     for row in r.manifest["bom"]:
         writer.writerow({k: "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v

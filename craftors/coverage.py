@@ -25,8 +25,22 @@ def categories(spec):
             if part.shape == "hardware"}
 
 
+SYSTEM_FUNCTIONS = {
+    "counting": ({"coin_input"}, "Break-beam sensors on each slot feed the generated counting firmware."),
+    "display": ({"display"}, "A display wired to the controller shows the firmware's output."),
+    "sensing": ({"coin_input", "temperature_sensor", "soil_moisture_sensor"},
+                "Sensors are wired to the controller and read by the generated firmware."),
+    "motion": ({"servo_dispenser", "water_pump"}, "The actuator is wired through the controller and driven by firmware."),
+}
+
+
 def assess(name, spec):
     """Status and reason for one requested function."""
+    system = spec.engineering.system
+    if system and name in SYSTEM_FUNCTIONS:
+        kinds, reason = SYSTEM_FUNCTIONS[name]
+        if kinds & {block.kind for block in system.blocks}:
+            return "built", reason
     have = categories(spec)
     firmware = spec.engineering.firmware
     if name == "counting":

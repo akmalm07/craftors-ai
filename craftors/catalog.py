@@ -70,6 +70,17 @@ def wiring_findings(spec):
 
 
 def bom(spec):
+    if spec.engineering.system:
+        from .system import bom as system_bom, synthesize
+        return [{"part": row["item"], "material": "Hardware" if row["catalog_ids"] else "Consumable",
+                 "quantity": row["quantity"], "catalog_id": ",".join(row["catalog_ids"]) or None,
+                 "provenance": "; ".join(f"{k}: {v}" for k, v in row["verified"].items()) or
+                               "; ".join(row["assumed"]) or "Standard part",
+                 "manufacturer": row["manufacturer"], "mpn": row["mpn"], "supplier": row["supplier"]}
+                for row in system_bom(synthesize(spec.engineering.system))] + [
+            {"part": part.name, "material": part.material, "quantity": 1, "catalog_id": None,
+             "provenance": "Project CAD (print from mechanical/printable)", "manufacturer": None, "mpn": None,
+             "supplier": None} for part in spec.graph.components if part.printable]
     entries = {}
     for part in spec.graph.components:
         key = part.catalog_id or part.id

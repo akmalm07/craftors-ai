@@ -123,6 +123,35 @@ class PCBConstraints(EngineeringModel):
     programming_interface: Literal["swd", "usb", "uart", "spi", "none"] | None = None
 
 
+BlockKind = Literal["coin_input", "display", "temperature_sensor", "soil_moisture_sensor", "water_pump",
+                    "servo_dispenser", "button"]
+CoinName = Literal["penny", "nickel", "dime", "quarter", "half_dollar", "dollar"]
+
+
+class SystemBlock(EngineeringModel):
+    """One requested function. The synthesizer turns it into parts, pins, firmware and geometry."""
+    kind: BlockKind
+    count: int = Field(default=1, ge=1, le=8)
+    coins: list[CoinName] = Field(default_factory=list, max_length=8, description=(
+        "coin_input only: one US coin per slot, in slot order. Defaults to penny, nickel, dime, quarter, dollar."))
+    threshold: float | None = Field(default=None, ge=-40, le=2000, description=(
+        "soil_moisture_sensor: water below this raw reading (200 dry to 2000 wet). temperature_sensor: alert above "
+        "this temperature in °C."))
+    interval_s: int | None = Field(default=None, ge=1, le=604800, description=(
+        "Sampling period for sensors, or the feeding period for servo_dispenser."))
+    run_s: int | None = Field(default=None, ge=1, le=120, description="water_pump: maximum run per watering.")
+    purpose: Literal["manual_feed", "reset_total", "general"] | None = None
+
+
+class SystemRequest(EngineeringModel):
+    """The unified engineering specification: the single source the CAD, wiring, BOM and firmware derive from."""
+    name: str = Field(default="Electromechanical product", min_length=1, max_length=80)
+    blocks: list[SystemBlock] = Field(min_length=1, max_length=10)
+    controller: Literal["esp32-devkit"] = "esp32-devkit"
+    power: Literal["usb"] = "usb"
+    material: Literal["PLA", "PETG", "ABS"] = "PETG"
+
+
 class EngineeringSpec(EngineeringModel):
     subsystems: list[Subsystem] = Field(default_factory=list, max_length=5)
     profile_id: Identifier | None = None
@@ -134,6 +163,7 @@ class EngineeringSpec(EngineeringModel):
     assembly_steps: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=24)
     open_issues: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=20)
     verification_tests: list[VerificationTest] = Field(default_factory=list, max_length=40)
+    system: SystemRequest | None = None
 
 
 class Finding(EngineeringModel):

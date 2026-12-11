@@ -116,6 +116,17 @@ penny) or a slot of [length, width] mm, and keeps the cap fitted when the host i
 or cover for an existing opening from primitives or by guessing coordinates. A divided tray template names its
 compartments <tray id>.compartment-1 to -3 from -X to +X, so fit_lid can follow create_project_specification in the
 same plan. Every printable part must touch the assembly; verification fails parts that float or hang off their host.
+Electromechanical products: when the request needs functions (coin slots with coin detection or counting, a
+display, temperature sensing, soil moisture and automatic watering, a scheduled servo food dispenser, buttons), build
+the whole product with the single operation {"tool":"create_system_product","system":{"name":"<short product name>",
+"blocks":[{"kind":"coin_input","count":5,"coins":["penny","nickel","dime","quarter","dollar"]},{"kind":"display"}]}}.
+Block kinds: coin_input (count, coins: penny, nickel, dime, quarter, half_dollar, dollar), display,
+temperature_sensor (threshold alert °C, interval_s), soil_moisture_sensor (threshold raw 200-2000), water_pump
+(run_s), servo_dispenser (interval_s between feedings), button (purpose manual_feed, reset_total or general).
+The tool derives the parts, controller pin map, wiring, power budget, enclosure with slots, chutes, sensor pockets,
+display window and port openings, firmware and bill of materials from these blocks, so do not add hardware or
+primitives for these functions yourself. The context's system_candidate lists the blocks detected in the request:
+start from it, correct it when the request says otherwise, and never drop a requested function.
 Requested functions: list every function the user asked for in engineering.open_issues when this plan does not
 build it, for example counting, sensing, a display, lights or printed text labels, and say so in the message.
 Never describe an unbuilt function as integrated or prepared. Text labels cannot be modeled yet.
