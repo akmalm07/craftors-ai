@@ -47,6 +47,15 @@ DEFAULT_PLANS = {
 }
 PAID = ("starter", "pro", "studio")
 
+# Internal accounts (staff and testers) listed in CRAFTORS_UNLIMITED_EMAILS get this plan. It is never sold, never
+# shown on pricing screens, and includes no shipped prototypes, since those cost real money.
+UNLIMITED = Plan("unlimited", "Unlimited (internal testing)", 0, 10**12, 0, 100_000, 0)
+
+
+def unlimited_emails():
+    return {email.strip().lower() for email in (os.getenv("CRAFTORS_UNLIMITED_EMAILS") or "").split(",")
+            if email.strip()}
+
 
 def plans():
     """Plans with optional overrides, e.g. CRAFTORS_PLANS='{"pro": {"tokens": 900000}}'."""
@@ -64,6 +73,8 @@ def plan_for(user):
     catalog = plans()
     if not user or not user.email:
         return catalog["guest"]
+    if user.email.lower() in unlimited_emails():
+        return UNLIMITED
     if user.plan in PAID and user.plan_status in {"active", "trialing", "past_due"}:
         return catalog[user.plan]
     return catalog["free"]

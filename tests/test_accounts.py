@@ -327,3 +327,15 @@ def test_deleting_a_project_removes_its_files(client):
     (project_uploads(project) / "a.stl").write_bytes(b"solid a\nendsolid a\n")
     assert client.delete(f"/api/projects/{project}").status_code == 200
     assert not project_uploads(project).exists()
+
+
+def test_unlimited_emails_get_an_unmetered_internal_plan(client, monkeypatch):
+    email = register(client)
+    monkeypatch.setenv("CRAFTORS_UNLIMITED_EMAILS", f" other@example.com , {email.upper()} ")
+    spend(user_of(client), 50_000_000)
+    account = client.get("/api/account").json()["account"]
+    assert account["plan"] == "unlimited" and account["budget"]["phase"] == "build"
+    assert account["budget"]["prototypes_left"] == 0
+    assert "unlimited" not in {plan["key"] for plan in client.get("/api/plans").json()}
+    monkeypatch.setenv("CRAFTORS_UNLIMITED_EMAILS", "")
+    assert client.get("/api/account").json()["account"]["budget"]["phase"] == "exhausted"

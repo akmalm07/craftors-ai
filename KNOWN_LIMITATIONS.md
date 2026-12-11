@@ -40,3 +40,9 @@
 - **Release confidence measures evidence coverage, not certainty.** The score weights geometry (15), computed checks (20), documents (15), sourcing (10), physical tests (30) and approval with NDAs (10). Any failure in geometry, computed checks, documents or physical results makes the release "Not ready". Without recorded physical results and an engineer's approval, the level is capped at "Moderate", whatever the score.
 - **Retrieval benchmark.** `scripts/benchmark_queries.py` runs 100 everyday queries (60 product, 40 module) against library search, module search and the local planner. The first run scored 93/100. Family synonyms were then added for the seven misses, and two queries now accept a second correct family. The current result is 100/100, with 98 top-1. The query set therefore partly shaped the vocabulary, so new phrasing can still miss.
 - **Quadcopter showcase is a concept.** It is labeled "Concept, not flight-tested". Thrust, vibration, motor heat and crash loads are not verified. The propellers are bought parts.
+
+## Openings, assembly checks and requested functions (2026-12-10)
+
+- **Only some cavities are named.** Named openings exist only on the divided tray template and on unrotated custom box shells. Other lids are still placed from coordinates the AI chooses. The floating-part check catches a lid in mid-air, but not one that rests on one wall and hangs past the host.
+- **Requested functions are matched by keywords.** The check covers counting, display, sensing, lights, motion and text labels, and reports any of them that have no supporting parts or firmware in the design. It does not prove that a placed part performs the function. Coin counting always reports at least partial, because no counting firmware exists.
+- **Text labels cannot be modeled.** There is no raised or engraved text feature yet.

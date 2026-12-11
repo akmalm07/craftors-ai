@@ -102,6 +102,20 @@ class CaseUpdate(Model):
     port_margin: Annotated[float, Field(ge=0.3, le=4)] | None = None
 
 
+OpeningId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}\.[a-z][a-z0-9_-]{0,31}$")]
+Coin = Literal["quarter", "dime", "nickel", "penny"]
+
+
+class CapSpec(Model):
+    """A cap fitted to a named opening, such as tray.compartment-2. Its size and position are derived from the
+    opening every time the design changes, so the cap stays seated when the host is resized."""
+    opening_id: OpeningId = Field(description="Opening ID from the design's openings list.")
+    thickness: Annotated[float, Field(ge=1.2, le=6)] = 2.4
+    coin: Coin | None = Field(default=None, description="Cut a centered slot sized for this US coin.")
+    slot: tuple[Size, Size] | None = Field(default=None, description=(
+        "Centered slot length and width in mm for anything other than a listed coin. Omit for a solid cap."))
+
+
 class Component(Model):
     id: Key
     name: Label
@@ -117,9 +131,12 @@ class Component(Model):
     features: list[Feature] = Field(default_factory=list, max_length=24)
     printable: bool = True
     case: CaseSpec | None = None
+    cap: CapSpec | None = None
 
     @model_validator(mode="after")
     def check_shape(self):
+        if self.cap and self.shape != "custom":
+            raise ValueError("A fitted cap is a custom part.")
         if self.shape == "custom" and not self.features:
             raise ValueError("A custom part needs at least one feature.")
         if self.shape == "hardware" and not self.catalog_id:
@@ -291,7 +308,7 @@ class Operation(Model):
                   "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
                   "set_part_color", "set_motion_study", "replace_feature", "delete_feature",
                   "create_device_case", "set_case_parameters", "create_electronics_enclosure",
-                  "set_service_environment", "use_library_design", "add_module"]
+                  "set_service_environment", "use_library_design", "add_module", "fit_lid"]
     component_id: Key | None = None
     family: Family | None = None
     name: Label | None = None
@@ -314,6 +331,8 @@ class Operation(Model):
     revision_id: str | None = None
     format: Literal["step", "stl", "glb", "obj", "3mf", "dxf"] | None = None
     case: CaseUpdate | None = None
+    cap: CapSpec | None = Field(default=None, description=(
+        "For fit_lid: the opening to cover and optional coin or slot. The tool sizes and seats the cap itself."))
     modules: list[Key] | None = Field(default=None, max_length=10, description=(
         "Catalog IDs of the electronics modules to place in a fitted enclosure."))
     gasket: bool | None = None

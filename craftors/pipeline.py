@@ -136,6 +136,7 @@ async def understand(state):
                 "pins": item["pins"], "source": item["datasheet"]} for item in CATALOG.values()]
     context = {"prompt": req.prompt, "design": snapshot, "memory": memory, "catalog": catalog,
                "starting_from_blank": not snapshot["graph"]["components"],
+               "openings": named_openings(state["spec"]),
                "attached_parts": [part for part in snapshot["graph"]["components"] if part["id"] in req.context_parts],
                "manufacturing_profiles": [{k: p[k] for k in ("id", "manufacturer", "process", "material", "tier")}
                                           for p in profiles()],
@@ -169,6 +170,15 @@ async def understand(state):
             context["device_note"] = note
     return {**out, "plan": plan, "name": name, "model": model, "usage": usage, "context": context,
             "device_id": device_id, "device_note": note}
+
+
+def named_openings(spec):
+    """Openings the agent can cover with fit_lid, in assembly millimeters."""
+    from .openings import openings
+    try:
+        return [{key: row[key] for key in ("id", "name", "center", "size", "top", "depth")} for row in openings(spec)]
+    except (ValueError, KeyError):
+        return []
 
 
 def owner_of(project_id):
@@ -576,7 +586,8 @@ async def verify(state):
         hooks.progress(job.id, "GENERATING_SOFTWARE")
         builds = await hooks.build(result, state["artifact_id"], job.id)
     hooks.progress(job.id, "VERIFYING_PROPOSAL" if state.get("pending_approval") else "FINAL_VALIDATION")
-    report = validate(result, manifest, records_for(job.project_id), builds, state["sources"], state["requested"])
+    report = validate(result, manifest, records_for(job.project_id), builds, state["sources"], state["requested"],
+                      prompt=state["req"].prompt)
     report["verification"] = {**readiness(manifest.get("verification", [])), "iterations": [
         *state["iterations"], summary(state, report)]}
     records = list(state["tool_records"])

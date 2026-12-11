@@ -293,6 +293,16 @@ def edit(spec, operations):
             if op.position is None:
                 raise ValueError("Supply the module position in millimeters.")
             product, _ = place(product, op.module_id, op.component_id, op.position, op.rotation or (0, 0, 0))
+        elif tool == "fit_lid":
+            from .openings import fit_cap
+            if not op.cap:
+                raise ValueError("Supply cap.opening_id from the design's openings list.")
+            taken = {part.id for part in parts}
+            part_id = op.component_id or next(
+                key for key in (f"cap-{i}" for i in range(1, 40)) if key not in taken)
+            if part_id in taken:
+                raise ValueError(f"Component '{part_id}' already exists. Choose a new ID for the cap.")
+            parts.append(fit_cap(product, op.cap, part_id, op.name, op.material, op.color))
         elif tool == "create_project_specification":
             if not op.family:
                 raise ValueError("Choose a design family.")
@@ -344,6 +354,9 @@ def edit(spec, operations):
                 raise ValueError("Supply a change to the selected component.")
             if op.dimensions and affected.shape != "hardware":
                 raise ValueError("Change template parameters or custom features to resize this part.")
+            if affected.cap and (op.position is not None or op.rotation is not None):
+                raise ValueError(f"{affected.name} is fitted to {affected.cap.opening_id} and follows it. "
+                                 "Delete it and fit a cap to another opening instead of moving it.")
             for field in ("position", "rotation", "dimensions", "name", "material"):
                 if (value := getattr(op, field)) is not None:
                     setattr(affected, field, value)
@@ -370,6 +383,9 @@ def edit(spec, operations):
         elif tool in {"apply_boolean_operation", "replace_feature", "delete_feature"} and affected and                 affected.shape in {"device_case", "device"}:
             raise ValueError("A fitted case is defined by its case parameters. Use set_case_parameters, "
                              "for example a larger bumper or wall, instead of adding solid features.")
+        elif tool in {"apply_boolean_operation", "replace_feature", "delete_feature"} and affected and affected.cap:
+            raise ValueError(f"{affected.name} is generated from {affected.cap.opening_id}. Delete it and use "
+                             "fit_lid with a different thickness, coin or slot.")
         elif tool == "apply_boolean_operation":
             if not affected or not op.feature or affected.shape == "import":
                 raise ValueError("Choose a modeled part and a boolean feature.")
@@ -415,6 +431,9 @@ def edit(spec, operations):
                       "compare_revisions", "restore_revision", "repair_geometry", "export_model"}:
             raise ValueError(f"Use the dedicated revision, validation, or export interface for {tool}.")
         results.append(ToolResult(tool=tool, detail=(op.component_id or product.name)))
+    if any(part.cap for part in product.graph.components):
+        from .openings import refit_caps
+        product = refit_caps(product)
     return ProductSpec.model_validate(product.model_dump()), results
 
 
