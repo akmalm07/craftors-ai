@@ -635,8 +635,22 @@ hardware are verified only when `pio run` and the bench tests are run.
 """
 
 
+# Build tools, compiled tests and PlatformIO (which runs library build scripts) see only what they need to run.
+# Provider keys, payment and database credentials stay in the worker.
+BUILD_ENV = {"PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+             "LD_LIBRARY_PATH", "LANG", "LC_ALL", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA",
+             "LOCALAPPDATA", "PYTHONUSERBASE", "PLATFORMIO_CORE_DIR"}
+
+
+def build_env(**extra):
+    env = {key: value for key, value in os.environ.items() if key.upper() in BUILD_ENV}
+    env.update(extra)
+    return env
+
+
 def run(args, cwd, timeout=120):
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout)
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout,
+                          env=build_env())
 
 
 def platformio():
@@ -655,8 +669,8 @@ SIZE = re.compile(r"^(RAM|Flash):.*?used (\d+) bytes from (\d+) bytes", re.M)
 def target_build(pio, folder, log):
     """Build the ESP32 image. Compiled framework objects are shared through a build cache, so only the first build on
     a server compiles the Arduino core. The image is kept as firmware.bin; PlatformIO's work folder is removed."""
-    env = {**os.environ, "PLATFORMIO_BUILD_CACHE_DIR": str(Path(os.environ.get(
-        "CRAFTORS_PIO_CACHE", Path.home() / ".platformio" / "craftors-build-cache")))}
+    env = build_env(PLATFORMIO_BUILD_CACHE_DIR=str(Path(os.environ.get(
+        "CRAFTORS_PIO_CACHE", Path.home() / ".platformio" / "craftors-build-cache"))))
     try:
         target = subprocess.run([*pio, "run"], cwd=folder, capture_output=True, text=True, errors="replace",
                                 timeout=int(os.environ.get("CRAFTORS_TARGET_BUILD_TIMEOUT", "900")), env=env)
