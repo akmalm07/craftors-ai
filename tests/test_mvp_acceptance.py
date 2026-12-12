@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 import pytest
+import numpy as np
 import trimesh
 
 from craftors.api import app
@@ -69,6 +70,8 @@ def build(client, prompt, operations=None):
     package = client.get(f"{path}/revisions/{job['revision_id']}/prototype")
     assert package.status_code == 200
     files = ZipFile(BytesIO(package.content))
+    revision["_path"] = f"{path}/revisions/{job['revision_id']}"
+    revision["_client"] = client
     return revision, {name: files.read(name) for name in files.namelist()}
 
 
@@ -143,6 +146,26 @@ def common(revision, files, kinds):
     assert len(re.findall(r"^\d+\. ", assembly, re.M)) >= 5
     feasibility = files["validation/feasibility.md"].decode()
     assert "Verified by computation" in feasibility and "physical tests required" in feasibility
+    # 7. Viewer: every electronic part has a display model and posed pin anchors; every wire has both ends.
+    assert all(row["status"] == "PASS" for row in findings(revision, "SYS_PIN_CONNECTED"))
+    client = revision["_client"]
+    placed = {part["id"]: part for part in revision["manifest"]["components"]}
+    hardware = [part for part in revision["design"]["graph"]["components"]
+                if part["shape"] == "hardware" and part["catalog_id"] != "m3-screw"]
+    for part in hardware:
+        shown = placed[part["id"]]
+        assert shown.get("visual") and shown.get("pins"), part["id"]
+        model = client.get(f"{revision['_path']}/assets/{part['id']}/visual")
+        assert model.status_code == 200 and model.content[:4] == b"glTF", part["id"]
+        lo, hi = np.array(shown["world_bounds"])
+        for anchors in shown["pins"].values():
+            for anchor in anchors:  # Anchors sit on or just outside the posed part.
+                assert np.all(np.array(anchor["p"]) >= lo - 12) and np.all(np.array(anchor["p"]) <= hi + 12), part["id"]
+    for wire in revision["design"]["graph"]["connections"]:
+        for part, pin in ((wire["component_a"], wire["pin_a"]), (wire["component_b"], wire["pin_b"])):
+            assert placed[part]["pins"].get(pin), (part, pin)
+    printable = next(part["id"] for part in revision["design"]["graph"]["components"] if part["shape"] != "hardware")
+    assert client.get(f"{revision['_path']}/assets/{printable}/visual").status_code == 404
     return spec, config
 
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Factory, FlaskConical, ArrowLeft, ArrowRight, ArrowUp, Box, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown,
   Circle, CircleAlert, CircuitBoard, Copy, Download, Eye, EyeOff, Focus, GitCompareArrows, Grid3X3, History, Layers3,
   LoaderCircle, Maximize, Move, PanelBottomClose, PanelLeftClose, PanelRightClose, Printer, Redo2, RotateCcw, Ruler,
-  Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
+  Cable, Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Slice, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { ApiError, api, asset, docs, guest, json, terminal, type AccountInfo, type Budget, type LimitDetail, type Detail, type Draft, type Job, type MotionPose, type Operation,
   type PreviewPart, type Project, type Revision, type Vector } from "@/lib/api";
@@ -19,6 +19,7 @@ import { BuilderCatalog } from "@/components/builder-catalog";
 import { ModulePicker } from "@/components/module-picker";
 import { MotionWorkspace } from "@/components/motion-study";
 import Viewport from "@/components/viewport";
+import type { LayerCut, MeasurePick, MeasureResult } from "@/components/scene";
 import { Production } from "@/components/production";
 import { LimitDialog, UsageMeter } from "@/components/plans";
 import { PrototypeShipping } from "@/components/prototype-shipping";
@@ -36,8 +37,10 @@ const stages:Record<string,string>={UNDERSTANDING:"Reading your brief",RESEARCHI
   "Repairing design":"Repairing failed tests",VERIFYING_PROPOSAL:"Verifying the proposed change"};
 const viewportTools=[
   {key:"grid",label:"Toggle grid",Icon:Grid3X3},{key:"wire",label:"Wireframe",Icon:ScanLine},{key:"section",label:"Section view",Icon:Square},
-  {key:"exploded",label:"Exploded view",Icon:Layers3},{key:"measure",label:"Measure distance",Icon:Ruler},{key:"gizmo",label:"Move component",Icon:Move},
+  {key:"exploded",label:"Exploded view",Icon:Layers3},{key:"layers",label:"Layer view",Icon:Slice},{key:"wiring",label:"Show wiring",Icon:Cable},
+  {key:"measure",label:"Measure along the surface",Icon:Ruler},{key:"gizmo",label:"Move component",Icon:Move},
 ] as const;
+const AXES:{key:LayerCut["axis"];label:string}[]=[{key:"z",label:"Height"},{key:"x",label:"Width"},{key:"y",label:"Depth"}];
 const suggestions=[
   ["Design a phone stand","Design a desktop smartphone stand with an adjustable width."],
   ["Build a Pi enclosure","Design a Raspberry Pi enclosure with ventilation, mounting holes, and a removable lid."],
@@ -79,8 +82,12 @@ export default function Workspace() {
   const [camera,setCamera]=useState("Isometric");
   const [orthographic,setOrthographic]=useState(false);
   const [reset,setReset]=useState(0);
-  const [flags,setFlags]=useState<Flags>({grid:true,wire:false,section:false,exploded:false,measure:false,gizmo:false});
-  const [points,setPoints]=useState<Vector[]>([]);
+  const [flags,setFlags]=useState<Flags>({grid:true,wire:false,section:false,exploded:false,layers:false,wiring:false,measure:false,gizmo:false});
+  const [cut,setCut]=useState<{axis:LayerCut["axis"];fraction:number;flip:boolean;xray:boolean}>({axis:"z",fraction:.6,flip:false,xray:false});
+  const [measureResult,setMeasureResult]=useState<MeasureResult|null>(null);
+  const viewKey=`${flags.exploded}:${flags.measure}`;
+  useEffect(()=>{setPoints([]);setMeasureResult(null);},[viewKey]);
+  const [points,setPoints]=useState<MeasurePick[]>([]);
   const [prompt,setPrompt]=useState("");
   const [mode,setMode]=useState<"local"|"provider">("local");
   const [modeTouched,setModeTouched]=useState(false);
@@ -297,6 +304,7 @@ export default function Workspace() {
         if(previous&&!disabled){e.preventDefault();void restore(previous,e.shiftKey?"redo":"undo");}
       }
       if(e.key==="Escape"){setExportOpen(false);setPoints([]);setFlags(old=>({...old,measure:false,gizmo:false}));}
+      if(e.key==="Backspace"&&flags.measure&&points.length){e.preventDefault();setPoints(old=>old.slice(0,-1));}
       if(e.key==="0"){setCamera("Isometric");setReset(n=>n+1);}
     }
     window.addEventListener("keydown",shortcut);
@@ -330,7 +338,17 @@ export default function Workspace() {
   const visibleParts=draftParts??parts;
   const hiddenParts=draftParts?[]:isolate&&selected?parts.filter(part=>part.id!==selected).map(part=>part.id):hidden;
   const formats=exportPart==="assembly"?revision?.manifest.exports:parts.find(part=>part.id===exportPart)?.formats;
-  const measured=points.length===2?Math.hypot(...points[0].map((value,index)=>value-points[1][index])):null;
+  const scale=units==="in"?25.4:1;
+  const length=(mm:number)=>`${(mm/scale).toFixed(2)} ${units}`;
+  // Layer view: the cut runs across the visible parts' combined bounds, in assembly millimetres.
+  const shown=visibleParts.filter(part=>!hiddenParts.includes(part.id)&&part.world_bounds);
+  const axisIndex={x:0,y:1,z:2}[cut.axis];
+  const span=shown.length?[Math.min(...shown.map(part=>part.world_bounds![0][axisIndex])),Math.max(...shown.map(part=>part.world_bounds![1][axisIndex]))]:[0,0];
+  const cutValue=span[0]+(span[1]-span[0])*cut.fraction;
+  const layer:LayerCut|null=flags.layers&&!draftParts&&shown.length?{axis:cut.axis,value:cutValue,flip:cut.flip,xray:cut.xray}:null;
+  const atCut=layer?shown.filter(part=>part.world_bounds![0][axisIndex]<=cutValue&&part.world_bounds![1][axisIndex]>=cutValue):[];
+  const hasPins=parts.some(part=>part.pins&&Object.keys(part.pins).length);
+  const connections=revision?.design.graph.connections??[];
   const displayedReport=(job?.status==="failed" || (job?.status==="completed" && !job.revision_id)) && job.report
     && (!job.report.verified_revision_id || job.report.verified_revision_id===revision?.id)?job.report:revision?.manifest.engineering_report;
   if(loading)return <div className="workspace-root"><header className="workspace-header"><Brand/></header><Loading/></div>;
@@ -473,10 +491,11 @@ export default function Workspace() {
               </aside>
             </div>:<><Viewport project={id} revision={playback?playback.base:revision}
               draftParts={draftParts} draftKey={playback?.draft.token} onDraftReady={setReadyDraft} {...flags}
-              {...(draftParts?{exploded:false,gizmo:false,measure:false}:null)}
+              {...(draftParts?{exploded:false,gizmo:false,measure:false}:null)} layer={layer} measurePoints={points}
+              onMeasureResult={setMeasureResult}
               view={camera} orthographic={orthographic} reset={reset} selected={selected} hidden={hiddenParts}
               motionPose={draftParts?null:motionPose} onSelect={setSelected}
-              onMeasure={point=>setPoints(old=>old.length===1?[old[0],point]:[point])}
+              onMeasure={pick=>setPoints(old=>[...old.slice(-11),pick])}
               onMove={(part,position)=>{
                 if(!revision)return;
                 const stored=revision.design.graph.components.find(item=>item.id===part);
@@ -491,8 +510,25 @@ export default function Workspace() {
               <span><Circle size={8} fill="currentColor"/> Live draft</span>
               <strong>{frame.action} · {frame.part.name}</strong>
             </div>}
+            {layer&&<div className="layer-panel" role="group" aria-label="Layer view">
+              <div className="layer-axes">{AXES.map(axis=><button key={axis.key} aria-pressed={cut.axis===axis.key}
+                onClick={()=>setCut(old=>({...old,axis:axis.key}))}>{axis.label}</button>)}</div>
+              <label><span>Cut at <strong data-testid="layer-value">{length(cutValue-span[0])}</strong> of {length(span[1]-span[0])}</span>
+                <input type="range" min={0} max={1} step={.005} value={cut.fraction} aria-label="Cut position"
+                  onChange={e=>setCut(old=>({...old,fraction:+e.target.value}))}/></label>
+              <div className="layer-options">
+                <label><input type="checkbox" checked={cut.flip} onChange={e=>setCut(old=>({...old,flip:e.target.checked}))}/> Keep the other side</label>
+                <label><input type="checkbox" checked={cut.xray} onChange={e=>setCut(old=>({...old,xray:e.target.checked}))}/> See-through housing</label>
+              </div>
+              <p data-testid="layer-contents"><span>At this cut</span>{atCut.length?atCut.map(part=>part.name).join(", "):"Nothing"}</p>
+            </div>}
             <div className="viewport-caption">{visibleParts.length>0?`${visibleParts.length} PART${visibleParts.length===1?"":"S"} · ${units.toUpperCase()}`:"ASSEMBLY ORIGIN"}
-              {!draftParts&&flags.measure&&<span> · {measured!==null?`${(measured/(units==="in"?25.4:1)).toFixed(2)} ${units}`:points.length===1?"Pick the second point":"Pick the first point"}</span>}
+              {!draftParts&&flags.measure&&<span data-testid="measure-readout"> · {measureResult?
+                `Along surface ${length(measureResult.surface)} · straight ${length(measureResult.straight)} · ${measureResult.points} points`+
+                (measureResult.onSurface?"":" · part of the path is not on one surface"):
+                points.length===1?"Click the next point":"Click a point on the model"}</span>}
+              {!draftParts&&flags.wiring&&<span> · {flags.exploded?"Wiring hides in the exploded view":!connections.length?"No wiring in this design":
+                hasPins?`${connections.length} wires`:"Rebuild this revision to show wires in 3D"}</span>}
             </div>
           </div>
           <div className="builder-bottom">

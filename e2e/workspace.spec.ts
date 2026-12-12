@@ -441,3 +441,82 @@ test("Production · hand off first articles under the customer's NDA",async({pag
   await zip.scrollIntoViewIfNeeded();
   await page.screenshot({path:"output/playwright/manufacturer-handoff-mobile.png"});
 });
+
+test("Inside view · measure along the surface, cut through layers and show the wiring",async({page})=>{
+  // A synthesized product also compiles its firmware, which takes minutes rather than seconds.
+  test.setTimeout(720_000);
+  await create(page,"Plant waterer inside view");
+  await page.getByLabel("Design mode").selectOption("local");
+  await page.getByRole("textbox",{name:"Message Craftors"}).fill("An automatic plant watering system that waters my plant when the soil is dry, with a display.");
+  await page.getByRole("button",{name:"Send message",exact:true}).click();
+  await expect(page.getByText(/Revision saved\./).last()).toBeVisible({timeout:660_000});
+  const canvas=page.locator(".viewport-shell canvas");
+  const caption=page.locator(".viewport-caption");
+  await expect(canvas).toBeVisible();
+
+  // Wiring: every wire is drawn in 3D and names both of its ends on hover.
+  const wiring=page.getByRole("button",{name:"Show wiring"});
+  await wiring.click();
+  await expect(caption).toContainText(/\d+ wires/);
+  const wires=Number((await caption.textContent())!.match(/(\d+) wires/)![1]);
+  expect(wires).toBeGreaterThan(5);
+  await page.screenshot({path:"output/playwright/inside-wiring.png"});
+  await wiring.click();
+  await expect(caption).not.toContainText(/wires/);
+
+  // Layers: each axis cuts the model and lists the parts at the cut.
+  await page.getByRole("button",{name:"Layer view"}).click();
+  const panel=page.getByRole("group",{name:"Layer view"});
+  const slider=panel.getByRole("slider",{name:"Cut position"});
+  const value=page.getByTestId("layer-value"), contents=page.getByTestId("layer-contents");
+  for(const axis of ["Height","Width","Depth"]){
+    await panel.getByRole("button",{name:axis,exact:true}).click();
+    await expect(panel.getByRole("button",{name:axis,exact:true})).toHaveAttribute("aria-pressed","true");
+    await slider.fill("0");
+    await expect(value).toHaveText("0.00 mm");
+    // Parts can stand apart (a pump outside the enclosure), so a cut may fall in a gap; some cut must meet parts.
+    let met=false;
+    for(const fraction of ["0.5","0.35","0.65","0.2","0.8"]){
+      await slider.fill(fraction);
+      await expect(value).not.toHaveText("0.00 mm");
+      if(!/Nothing/.test((await contents.textContent())||"")){met=true;break;}
+    }
+    expect(met).toBe(true);
+    await expect(contents).toContainText(/At this cut\S/);
+  }
+  await panel.getByRole("button",{name:"Height",exact:true}).click();
+  await slider.fill("0.3");
+  await panel.getByLabel("See-through housing").check();
+  await page.screenshot({path:"output/playwright/inside-layers.png"});
+  await panel.getByLabel("Keep the other side").check();
+  await expect(panel.getByLabel("Keep the other side")).toBeChecked();
+  await page.getByRole("button",{name:"Layer view"}).click();
+  await expect(panel).toBeHidden();
+
+  // Measuring: select a part first (clicks must still reach the model), then place points on the model.
+  // Isolating the shell leaves it alone in view, so every point lands on one part.
+  await page.getByRole("button",{name:"Enclosure shell",exact:true}).click();
+  await page.getByRole("button",{name:"Isolate selection"}).click();
+  await page.getByRole("button",{name:"Measure along the surface"}).click();
+  await expect(caption).toContainText("Click a point on the model");
+  const box=(await canvas.boundingBox())!;
+  const readout=page.getByTestId("measure-readout");
+  const place=async(x:number,y:number)=>page.mouse.click(box.x+box.width*x,box.y+box.height*y);
+  // Points on empty background place nothing, so walk a grid until two land on the model.
+  const grid=[.5,.42,.58,.34,.66].flatMap(y=>[.5,.42,.58,.34,.66,.26,.74].map(x=>[x,y]));
+  for(const [x,y] of grid){
+    await place(x,y);
+    await page.waitForTimeout(150);
+    if(/2 points/.test((await readout.textContent())||""))break;
+  }
+  await expect(readout).toContainText("2 points");
+  await expect(readout).not.toContainText("not on one surface");
+  const [surface,straight]=((await readout.textContent())!.match(/Along surface ([\d.]+) mm · straight ([\d.]+) mm/)||[]).slice(1).map(Number);
+  expect(straight).toBeGreaterThan(0);
+  expect(surface).toBeGreaterThanOrEqual(straight-.01);
+  await page.screenshot({path:"output/playwright/inside-measure.png"});
+  await page.keyboard.press("Backspace");
+  await expect(readout).toContainText("Click the next point");
+  await page.keyboard.press("Escape");
+  await expect(readout).toBeHidden();
+});

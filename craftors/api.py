@@ -37,7 +37,7 @@ from .runner import ACTIVE, TERMINAL, bounded, cache_dir, event_for, geometry, p
 from .schema import Component, JobRequest, Label, Model, Operation, PrintSettings, ProductSpec
 
 COOKIE = "craftors_session"
-FORMATS = {"glb": "model/gltf-binary", "stl": "model/stl", "step": "model/step", "obj": "model/obj",
+FORMATS = {"visual": "model/gltf-binary", "glb": "model/gltf-binary", "stl": "model/stl", "step": "model/step", "obj": "model/obj",
            "3mf": "model/3mf", "dxf": "image/vnd.dxf"}
 log = logging.getLogger("craftors.api")
 rate_buckets = defaultdict(deque)
@@ -774,9 +774,15 @@ def asset_for(project, revision, component, fmt):
         path = revision_dir(revision.artifact_id) / f"assembly.{fmt}"
     else:
         part = next((item for item in revision.manifest["components"] if item["id"] == component), None)
-        if not part or fmt not in part["formats"]:
-            raise HTTPException(404, "This component does not have that export format.")
-        path = cache_dir() / project.id / part["artifact_key"] / f"model.{fmt}"
+        if fmt == "visual":
+            # The display-only model of a catalog part (craftors/visuals.py); never a CAD export.
+            if not part or not part.get("visual"):
+                raise HTTPException(404, "This component has no display model.")
+            path = cache_dir() / project.id / part["artifact_key"] / "visual.glb"
+        else:
+            if not part or fmt not in part["formats"]:
+                raise HTTPException(404, "This component does not have that export format.")
+            path = cache_dir() / project.id / part["artifact_key"] / f"model.{fmt}"
     if not path.is_file():
         raise HTTPException(404, "This export is unavailable for the selected revision.")
     return path

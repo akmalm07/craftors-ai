@@ -13,9 +13,11 @@ export type Design = {name:string; family:string; description:string; parameters
 export type Statistics = {bounds:Vector; bed_fit:boolean; volume_mm3:number|null; solid_mass_g:number|null;
   material_g:number|null; overhang_pct:number; watertight:boolean; non_manifold_edges:number; open_edges:number;
   triangles:number; tolerance_mm:number};
+/** A pin's position on a placed part and the direction a wire leaves it, in assembly millimetres. */
+export type PinAnchor = {p:Vector;d:Vector};
 export type Part = {id:string;name:string;position:Vector;rotation:Vector;color:string;formats:string[];
-  reused:boolean;stats:Statistics;world_bounds?:[Vector,Vector]};
-export type PreviewPart = Pick<Part,"id"|"name"|"position"|"rotation"|"color"|"world_bounds"> & {stats:Pick<Statistics,"bounds">;draftUrl?:string};
+  reused:boolean;stats:Statistics;world_bounds?:[Vector,Vector];visual?:boolean;pins?:Record<string,PinAnchor[]>};
+export type PreviewPart = Pick<Part,"id"|"name"|"position"|"rotation"|"color"|"world_bounds"|"visual"|"pins"> & {stats:Pick<Statistics,"bounds">;draftUrl?:string};
 export type Draft = {token:string;frames:{sequence:number;action:string;part:PreviewPart;removed:boolean}[]};
 export type Finding = {severity:string;message:string};
 export type EngineeringFinding = Finding & {id:string;code:string;status:string;category:string;component_id?:string;

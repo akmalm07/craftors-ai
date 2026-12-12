@@ -88,10 +88,12 @@ PART_RECORDS = [
            supply_v=(3.0, 6.0), current_ma=250, peak_ma=700, dissipation_w=0.3, max_temp_c=60, color="#1f5fa8"),
     record("power-bus", "Power and I2C bus strip: 2.54 mm stripboard with male header rails", "PCBs", (30.0, 10.0, 10.0),
            {"v3v3": 3.3, "vin": 5.0, "gnd": 0, "sda": 3.3, "scl": 3.3},
-           manufacturer="Standard part, any maker", mpn="2.54 mm stripboard 30 x 14 mm + up to 5 x 12 male header pins",
+           manufacturer="Standard part, any maker", mpn="2.54 mm stripboard 30 x 10 mm (4 strips) + up to 43 male header pins",
            supplier=None, verified={},
            assumed=["Cut from standard 2.54 mm stripboard; solder one header row per rail used (3V3, 5V, GND, and SDA/SCL when "
-                    "two or more I2C devices share the bus)."],
+                    "two or more I2C devices share the bus).",
+                    "Four strips carry five rails: the fourth strip is cut at its middle hole, with SDA on one side and SCL on "
+                    "the other. Check the cut for continuity before power-up."],
            color="#b08d57"),
     record("npn-driver", "Low-side pump driver: PN2222A, 1 kΩ base resistor, 1N4001 flyback diode", "Switches",
            (12.0, 8.0, 6.0), {"in": 3.3, "gnd": 0, "load_n": None},

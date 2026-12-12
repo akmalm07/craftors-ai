@@ -15,7 +15,7 @@ from trimesh.transformations import euler_matrix
 from .catalog import CATALOG, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-11"
+ENGINE = "cadquery-2.7.0-craftors-14"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5",
@@ -394,6 +394,26 @@ def make_assets(solid, mesh, part, target):
     return color
 
 
+def hardware_visual(part, target):
+    """Write the display-only model (visual.glb) and record the part's local pin anchors. See visuals.py."""
+    from . import visuals
+    model = visuals.build(part.catalog_id, part.dimensions)
+    if model:
+        export_glb(target / "visual.glb", model.meshes())
+    return {"visual": model is not None, "anchors": visuals.anchors(part.catalog_id, part.dimensions)}
+
+
+def placed_anchors(anchors, position, rotation):
+    """Pin anchors in assembly coordinates, posed exactly like the part's mesh."""
+    matrix = transform(position, rotation)
+    placed = {}
+    for name, points in anchors.items():
+        placed[name] = [{"p": [round(float(v), 3) for v in trimesh.transform_points([point["p"]], matrix)[0]],
+                         "d": [round(float(v), 4) for v in matrix[:3, :3] @ np.asarray(point["d"], dtype=float)]}
+                        for point in points]
+    return placed
+
+
 def color_rgba(hex_color):
     return [int(hex_color[i:i+2], 16) for i in (1,3,5)] + [255]
 
@@ -515,6 +535,8 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
             color = make_assets(solid, local_mesh, part, assets)
             local = {"formats": [fmt for fmt in FORMATS if (assets / f"model.{fmt}").is_file()],
                      "stats": statistics(local_mesh, part.material, PrintSettings(material=part.material)), "color": color}
+            if part.shape == "hardware" and part.catalog_id:
+                local.update(hardware_visual(part, assets))
             temporary = assets / "part.tmp"
             temporary.write_text(json.dumps(local), encoding="utf-8")
             temporary.replace(state)
@@ -543,6 +565,8 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
             manifest["checks"].append({"severity": "warning", "message": f"{part.name} mesh is not watertight."})
         if part.printable and local["stats"]["non_manifold_edges"]:
             manifest["checks"].append({"severity": "warning", "message": f"{part.name} has non-manifold edges."})
+        if local.get("anchors"):
+            local = {**local, "pins": placed_anchors(local["anchors"], pose, part.rotation)}
         manifest["components"].append({"id": part.id, "name": part.name, "position": pose, "rotation": part.rotation,
                                        "world_bounds": posed.bounds.round(4).tolist(),
                                        "artifact_key": key, "reused": previous_parts.get(part.id, {}).get("artifact_key") == key,

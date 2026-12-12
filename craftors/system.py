@@ -264,6 +264,10 @@ def power_nets(parts):
         if row["catalog_id"] == "pump-3v":
             rails.add("v3v3")
             nets.append({"part": row["id"], "pin": "positive", "peer": "power-bus", "peer_pin": "v3v3", "net": "3V3"})
+        if row["catalog_id"] == "tact-switch":
+            # The switch shorts its signal leg to ground; the GPIO's internal pull-up holds it high otherwise.
+            rails.add("gnd")
+            nets.append({"part": row["id"], "pin": "b", "peer": "power-bus", "peer_pin": "gnd", "net": "GND"})
     for rail in sorted(rails):
         nets.append({"part": "power-bus", "pin": rail, "controller_pin": rail,
                      "net": {"vin": "VIN_5V", "v3v3": "3V3", "gnd": "GND"}[rail]})
@@ -679,6 +683,18 @@ def electrical_checks(plan):
             checks.append({"code": "SYS_PIN_FANOUT", "status": "FAIL",
                            "message": f"{count} wires land on {pin.upper()}, which has {HEADER_PINS.get(pin, 1)} "
                                       "header pin(s).", "actual": count, "expected": HEADER_PINS.get(pin, 1)})
+    wired = {(row["part"], row["pin"]) for row in plan["pins"]}
+    for row in plan["nets"]:
+        wired.add((row["part"], row["pin"]))
+        if "peer" in row:
+            wired.add((row["peer"], row["peer_pin"]))
+    for row in plan["parts"]:
+        if row["id"] in {"controller", "power-bus"}:
+            continue  # Their spare header pins stay unused by design.
+        loose = [pin for pin in CATALOG[row["catalog_id"]]["pins"] if (row["id"], pin) not in wired]
+        checks.append({"code": "SYS_PIN_CONNECTED", "status": "FAIL" if loose else "PASS",
+                       "message": f"{row['id']}: " + (f"pin(s) {', '.join(loose)} are not wired to anything." if loose
+                                                       else "every pin is wired.")})
     addresses = plan["i2c"]
     if addresses:
         checks.append({"code": "SYS_I2C_ADDRESSES", "status": "PASS",
