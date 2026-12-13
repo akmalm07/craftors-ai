@@ -3,7 +3,7 @@ import re
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
-from .engineering_types import EngineeringSpec
+from .engineering_types import EngineeringSpec, SystemRequest
 
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}$")]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -103,7 +103,7 @@ class CaseUpdate(Model):
 
 
 OpeningId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}\.[a-z][a-z0-9_-]{0,31}$")]
-Coin = Literal["quarter", "dime", "nickel", "penny"]
+Coin = Literal["quarter", "dime", "nickel", "penny", "half_dollar", "dollar"]
 
 
 class CapSpec(Model):
@@ -128,7 +128,7 @@ class Component(Model):
     catalog_id: Key | None = None
     source: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}\.(step|stl|obj)$")] | None = None
     dependencies: list[Key] = Field(default_factory=list, max_length=20)
-    features: list[Feature] = Field(default_factory=list, max_length=24)
+    features: list[Feature] = Field(default_factory=list, max_length=40)
     printable: bool = True
     case: CaseSpec | None = None
     cap: CapSpec | None = None
@@ -308,7 +308,8 @@ class Operation(Model):
                   "create_revision", "compare_revisions", "restore_revision", "repair_geometry", "export_model",
                   "set_part_color", "set_motion_study", "replace_feature", "delete_feature",
                   "create_device_case", "set_case_parameters", "create_electronics_enclosure",
-                  "set_service_environment", "use_library_design", "add_module", "fit_lid"]
+                  "set_service_environment", "use_library_design", "add_module", "fit_lid",
+                  "create_system_product"]
     component_id: Key | None = None
     family: Family | None = None
     name: Label | None = None
@@ -319,7 +320,7 @@ class Operation(Model):
     motion: MotionStudy | None = None
     component: Component | None = None
     feature: Feature | None = None
-    feature_index: int | None = Field(default=None, ge=0, le=23)
+    feature_index: int | None = Field(default=None, ge=0, le=39)
     catalog_id: Key | None = None
     position: Vec | None = None
     rotation: Rotation | None = None
@@ -333,6 +334,9 @@ class Operation(Model):
     case: CaseUpdate | None = None
     cap: CapSpec | None = Field(default=None, description=(
         "For fit_lid: the opening to cover and optional coin or slot. The tool sizes and seats the cap itself."))
+    system: SystemRequest | None = Field(default=None, description=(
+        "create_system_product: the requested functions as blocks. Parts, pins, wiring, firmware and the enclosure "
+        "are derived from it."))
     modules: list[Key] | None = Field(default=None, max_length=10, description=(
         "Catalog IDs of the electronics modules to place in a fitted enclosure."))
     gasket: bool | None = None

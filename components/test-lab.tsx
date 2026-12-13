@@ -24,9 +24,9 @@ const KINDS:{kind:Kind;label:string;Icon:typeof Play;tests:string[]}[]=[
 const BATTERIES=new Set(["cell-18650","battery","compact-battery"]);
 const deg=Math.PI/180;
 
-type Bounds={min:Vector3;max:Vector3;center:Vector3;size:Vector3};
+export type Bounds={min:Vector3;max:Vector3;center:Vector3;size:Vector3};
 
-function boundsOf(revision:Revision):Bounds {
+export function boundsOf(revision:Revision):Bounds {
   const min=new Vector3(Infinity,Infinity,Infinity), max=new Vector3(-Infinity,-Infinity,-Infinity);
   for(const part of revision.manifest.components){
     const [low,high]=part.world_bounds??[part.position,part.position];
@@ -68,13 +68,13 @@ function Part({url,color,position,rotation,tint,glow,opacity}:{url:string;color:
   </group>;
 }
 
-function Floor({z,size}:{z:number;size:number}) {
+export function Floor({z,size}:{z:number;size:number}) {
   return <mesh position={[0,0,z]} receiveShadow><boxGeometry args={[size,size,2]}/>
     <meshStandardMaterial color="#c9d1d8" roughness={.9}/></mesh>;
 }
 
 /** Free fall from the test height onto a corner, with a damped bounce. Time is slowed 3× for visibility. */
-function DropScene({project,revision,bounds,result,running}:SceneProps) {
+export function DropScene({project,revision,bounds,result,running}:SceneProps) {
   const group=useRef<Group>(null);
   const flash=useRef<Mesh>(null);
   const real=Number(result?.drop_height_mm ?? 1220);
@@ -121,7 +121,7 @@ function DropScene({project,revision,bounds,result,running}:SceneProps) {
 }
 
 /** A press descends on the lid center; parts tint by utilization (stress / allowable). */
-function StressScene({project,revision,bounds,result,running}:SceneProps) {
+export function StressScene({project,revision,bounds,result,running}:SceneProps) {
   const press=useRef<Group>(null);
   const body=useRef<Group>(null);
   const clock=useRef(0);
@@ -158,7 +158,7 @@ function StressScene({project,revision,bounds,result,running}:SceneProps) {
 }
 
 /** IPX4–X6 spray or IPX7 immersion. Droplets bounce off a sealed shell; on a failed rating some enter and pool. */
-function WaterScene({project,revision,bounds,result,running}:SceneProps) {
+export function WaterScene({project,revision,bounds,result,running}:SceneProps) {
   const drops=useRef<InstancedMesh>(null);
   const water=useRef<Mesh>(null);
   const count=360;
@@ -230,7 +230,7 @@ function WaterScene({project,revision,bounds,result,running}:SceneProps) {
 }
 
 /** Current flows from the power source to each load; pulse rate follows current. Loads glow by dissipation. */
-function ElectricScene({project,revision,bounds,result,running,heat}:SceneProps&{heat?:boolean}) {
+export function ElectricScene({project,revision,bounds,result,running,heat}:SceneProps&{heat?:boolean}) {
   const parts=revision.design.graph.components.filter(part=>part.shape==="hardware"&&part.catalog_id!=="m3-screw");
   const source=parts.find(part=>BATTERIES.has(part.catalog_id||""))??parts.find(part=>part.catalog_id==="tp4056-charger")??parts[0];
   const loads=parts.filter(part=>part!==source);
@@ -270,7 +270,7 @@ function ElectricScene({project,revision,bounds,result,running,heat}:SceneProps&
   </>;
 }
 
-type SceneProps={project:string;revision:Revision;bounds:Bounds;result:VerificationResult|undefined;running:boolean};
+export type SceneProps={project:string;revision:Revision;bounds:Bounds;result:VerificationResult|undefined;running:boolean};
 
 function Rig({bounds,kind}:{bounds:Bounds;kind:Kind}) {
   const span=Math.max(bounds.size.x,bounds.size.y,bounds.size.z,60);

@@ -1,3 +1,8 @@
+# ISO 7045 M3 pan head: head 5.6 mm across and 2.4 mm tall (both maxima). The screw's origin is the shank tip;
+# the head's underside sits M3_SHANK above it, so a screw seats when its origin is M3_SHANK below the clamped face.
+M3_SHANK, M3_HEAD = 8.0, 2.4
+
+
 def item(key, name, category, dimensions, pins=None, mounts=(), connectors=(), color="#4e8888"):
     return {
         "id": key, "name": name, "category": category, "dimensions": dimensions,
@@ -33,7 +38,7 @@ CATALOG = {entry["id"]: entry for entry in [
     item("connector", "Two-pin connector", "Connectors", (7, 6, 5), {"a": None, "b": None}),
     item("usb", "USB-C receptacle envelope", "USB ports", (9, 7, 4), {"vbus": 5, "gnd": 0}),
     item("speaker", "Mini speaker envelope", "Speakers", (28, 28, 5), {"positive": None, "negative": None}),
-    item("m3-screw", "M3 × 8 pan-head screw", "Fasteners", (5.6, 5.6, 9.8), color="#c4b8ea"),
+    item("m3-screw", "M3 × 8 pan-head screw", "Fasteners", (5.6, 5.6, M3_SHANK + M3_HEAD), color="#c4b8ea"),
     item("bearing", "608 bearing envelope", "Bearings", (22, 22, 7), color="#a6afbd"),
 ]}
 
@@ -70,6 +75,17 @@ def wiring_findings(spec):
 
 
 def bom(spec):
+    if spec.engineering.system:
+        from .system import bom as system_bom, synthesize
+        return [{"part": row["item"], "material": "Hardware" if row["catalog_ids"] else "Consumable",
+                 "quantity": row["quantity"], "catalog_id": ",".join(row["catalog_ids"]) or None,
+                 "provenance": "; ".join(f"{k}: {v}" for k, v in row["verified"].items()) or
+                               "; ".join(row["assumed"]) or "Standard part",
+                 "manufacturer": row["manufacturer"], "mpn": row["mpn"], "supplier": row["supplier"]}
+                for row in system_bom(synthesize(spec.engineering.system))] + [
+            {"part": part.name, "material": part.material, "quantity": 1, "catalog_id": None,
+             "provenance": "Project CAD (print from mechanical/printable)", "manufacturer": None, "mpn": None,
+             "supplier": None} for part in spec.graph.components if part.printable]
     entries = {}
     for part in spec.graph.components:
         key = part.catalog_id or part.id

@@ -12,10 +12,10 @@ import trimesh
 from cadquery import exporters
 from trimesh.transformations import euler_matrix
 
-from .catalog import CATALOG, bom, wiring_findings
+from .catalog import CATALOG, M3_SHANK, bom, wiring_findings
 from .schema import PrintSettings, ProductSpec
 
-ENGINE = "cadquery-2.7.0-craftors-10"
+ENGINE = "cadquery-2.7.0-craftors-17"
 BASE_COLORS = {"stand": "#68c5b9", "base": "#468e87", "lid": "#8ec7bd", "tray": "#86aaa5", "custom": "#69baaf", "import": "#9eafbb",
                "device_case": "#e3876b", "device": "#2b3138"}
 MATERIAL_COLORS = {"PLA": "#80c4b9", "PETG": "#629b97", "ABS": "#8a9ca3", "TPU": "#b98770", "Aluminum": "#b4bec5",
@@ -115,9 +115,12 @@ def placement(spec, part):
         if original and len(part.id) == 7:
             xsign = -1 if part.id[-1] in "13" else 1
             ysign = -1 if part.id[-1] in "12" else 1
+            # Templates store z = height - 5.4; any difference is a manual offset. The head seats on the lid's top
+            # face (height + wall) for every wall thickness.
+            offset = part.position[2] - (original["height"] - 5.4)
             return (part.position[0] + xsign * (sizes["width"]-original["width"]) / 2,
                     part.position[1] + ysign * (sizes["depth"]-original["depth"]) / 2,
-                    part.position[2] + sizes["height"]-original["height"])
+                    sizes["height"] + sizes["wall"] - M3_SHANK + offset)
     return part.position
 
 
@@ -130,7 +133,10 @@ def enclosure_part(spec, part, w, d, h, t):
         lid = rounded(w, d, t, radius)
         ring_outer = rounded(w - 2*t - 0.6, d - 2*t - 0.6, 2.2, max(1, radius-t-0.3))
         ring_inner = rounded(w - 2*t - 2.6, d - 2*t - 2.6, 3, max(0.5, radius-t-1.3)).translate((0, 0, -0.1))
-        lid = lid.union(ring_outer.cut(ring_inner).translate((0, 0, -2.15)))
+        ring = ring_outer.cut(ring_inner)
+        for x, y in corners:  # The corner bosses rise to the rim, so the locating ring stops short of them.
+            ring = ring.cut(cq.Workplane("XY").circle(4.3 + 0.4).extrude(4).translate((x, y, -0.5)))
+        lid = lid.union(ring.translate((0, 0, -2.15)))
         if spec.gasket:
             # A 1.6 x 1.0 mm groove for a 1.8 mm cord gasket, outside the locating ring. Compression ~45 %.
             outer = rounded(w - 2*t + 3.2, d - 2*t + 3.2, 1.0, max(1, radius-t+1.6))
@@ -148,7 +154,8 @@ def enclosure_part(spec, part, w, d, h, t):
     cavity = rounded(w-2*t, d-2*t, h+1, max(0.6, radius-t)).translate((0, 0, t))
     base = rounded(w, d, h, radius).cut(cavity)
     if spec.mounts:
-        boss_points = [(x, y, h-2.35, 4.3) for x,y in corners]
+        # Corner bosses reach the rim so the lid clamps down on them and the screw bites the full 5.4 mm.
+        boss_points = [(x, y, h, 4.3) for x,y in corners]
         for hw in spec.graph.components:
             for mx, my in CATALOG.get(hw.catalog_id, {}).get("mounting_points", ()):
                 angle = math.radians(hw.rotation[2])
@@ -232,10 +239,14 @@ def compile_solid(spec, part, upload_dir, on_feature=None):
     elif part.shape == "hardware":
         w, d, h = part.dimensions
         if part.catalog_id == "m3-screw":
-            body = cq.Workplane("XY").circle(w*.25).extrude(h*.78)
-            body = body.union(cq.Workplane("XY").circle(w/2).extrude(h*.24).translate((0,0,h*.76)))
-            body = body.cut(box(w*.68,0.7,0.55).translate((0,0,h-0.45)))
-            body = body.cut(box(0.7,w*.68,0.55).translate((0,0,h-0.45)))
+            # M3 x 8 pan head (ISO 7045): 3 mm shank with a chamfered tip, 5.6 mm head with a rounded crown and a
+            # cross recess. The thread is cosmetic in CAD (plain 3 mm major diameter); the display model draws it.
+            shank, head = M3_SHANK, max(1.6, h - M3_SHANK)
+            body = cq.Workplane("XY").circle(1.5).extrude(shank + 0.2).faces("<Z").chamfer(0.3)
+            crown = cq.Workplane("XY").circle(w/2).extrude(head).faces(">Z").edges().fillet(head * 0.45)
+            body = body.union(crown.translate((0, 0, shank)))
+            for size in ((2.9, 0.6), (0.6, 2.9)):
+                body = body.cut(box(size[0], size[1], 1.4).translate((0, 0, shank + head - 1.3)))
         elif part.catalog_id == "bearing":
             body = cq.Workplane("XY").circle(w/2).circle(w*0.182).extrude(h)
         elif part.catalog_id in {"pcb", "pi-board"}:
@@ -394,6 +405,26 @@ def make_assets(solid, mesh, part, target):
     return color
 
 
+def hardware_visual(part, target):
+    """Write the display-only model (visual.glb) and record the part's local pin anchors. See visuals.py."""
+    from . import visuals
+    model = visuals.build(part.catalog_id, part.dimensions)
+    if model:
+        export_glb(target / "visual.glb", model.meshes())
+    return {"visual": model is not None, "anchors": visuals.anchors(part.catalog_id, part.dimensions)}
+
+
+def placed_anchors(anchors, position, rotation):
+    """Pin anchors in assembly coordinates, posed exactly like the part's mesh."""
+    matrix = transform(position, rotation)
+    placed = {}
+    for name, points in anchors.items():
+        placed[name] = [{"p": [round(float(v), 3) for v in trimesh.transform_points([point["p"]], matrix)[0]],
+                         "d": [round(float(v), 4) for v in matrix[:3, :3] @ np.asarray(point["d"], dtype=float)]}
+                        for point in points]
+    return placed
+
+
 def color_rgba(hex_color):
     return [int(hex_color[i:i+2], 16) for i in (1,3,5)] + [255]
 
@@ -515,6 +546,8 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
             color = make_assets(solid, local_mesh, part, assets)
             local = {"formats": [fmt for fmt in FORMATS if (assets / f"model.{fmt}").is_file()],
                      "stats": statistics(local_mesh, part.material, PrintSettings(material=part.material)), "color": color}
+            if part.shape == "hardware" and part.catalog_id:
+                local.update(hardware_visual(part, assets))
             temporary = assets / "part.tmp"
             temporary.write_text(json.dumps(local), encoding="utf-8")
             temporary.replace(state)
@@ -543,6 +576,8 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
             manifest["checks"].append({"severity": "warning", "message": f"{part.name} mesh is not watertight."})
         if part.printable and local["stats"]["non_manifold_edges"]:
             manifest["checks"].append({"severity": "warning", "message": f"{part.name} has non-manifold edges."})
+        if local.get("anchors"):
+            local = {**local, "pins": placed_anchors(local["anchors"], pose, part.rotation)}
         manifest["components"].append({"id": part.id, "name": part.name, "position": pose, "rotation": part.rotation,
                                        "world_bounds": posed.bounds.round(4).tolist(),
                                        "artifact_key": key, "reused": previous_parts.get(part.id, {}).get("artifact_key") == key,
@@ -594,6 +629,9 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
     manifest["geometry_evidence"] = {"solid_count": len(assembled_solids), "collisions": collisions,
                                     "intersection_checks": measured, "unverified_intersections": failed,
                                     "floating": floating_parts(spec, solids_by_id), "caps": cap_checks(spec, solids_by_id)}
+    if spec.engineering.system:
+        from .system import system_geometry
+        manifest["geometry_evidence"]["system"] = system_geometry(spec, solids_by_id)
     if spec.engineering.verification_tests:
         from .fitted import run_tests
         manifest["verification"] = run_tests(spec, solids_by_id, stats_by_id)
@@ -604,13 +642,14 @@ def compile_design(spec, output, uploads, cache, previous, draft_path=None):
 def main():
     import sys
     try:
-        # Docker adds process-level limits. A finite wall-clock timeout also applies on Windows.
-        if os.name == "posix":
+        request_path = Path(sys.argv[1])
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+        # Docker adds process-level limits. A finite wall-clock timeout also applies on Windows. A firmware build
+        # runs the PlatformIO toolchain under its own wall-clock timeout, and the toolchain's files exceed 120 MB.
+        if os.name == "posix" and request.get("action") != "build":
             import resource
             resource.setrlimit(resource.RLIMIT_CPU, (90, 95))
             resource.setrlimit(resource.RLIMIT_FSIZE, (120_000_000, 120_000_000))
-        request_path = Path(sys.argv[1])
-        request = json.loads(request_path.read_text(encoding="utf-8"))
         if request.get("action") == "print":
             result = print_part(Path(request["source"]), PrintSettings.model_validate(request["settings"]),
                                 request.get("destination"), request.get("format"))

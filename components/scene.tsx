@@ -1,12 +1,14 @@
 "use client";
 
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { AdaptiveDpr, GizmoHelper, GizmoViewport, Html, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls, useGLTF } from "@react-three/drei";
+import { AdaptiveDpr, GizmoHelper, GizmoViewport, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls, useGLTF } from "@react-three/drei";
 import { Component, type ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { Group, MathUtils, Mesh, type MeshPhysicalMaterial, Plane, Spherical, Vector3 } from "three";
+import { CatmullRomCurve3, Color, DoubleSide, Group, MathUtils, Mesh, MeshPhysicalMaterial, type Object3D, Plane, Spherical,
+  TubeGeometry, Vector3 } from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { asset, type MotionPose, type PreviewPart, type Revision, type Vector } from "@/lib/api";
+import { asset, type Connection, type MotionPose, type PinAnchor, type PreviewPart, type Revision, type Vector } from "@/lib/api";
+import { lifted, surfaceOf, surfacePath } from "@/lib/measure";
 import { disposeFinish, type Finish, finishFor, finishMaterial, projectUV } from "@/lib/finish";
 import { StudioEnvironment } from "@/components/studio";
 
@@ -16,15 +18,35 @@ type SceneProps = {
   view?:string;reset?:number;grid?:boolean;selected?:string|null;hidden?:string[];measure?:boolean;gizmo?:boolean;
   printPart?:string;orientation?:Vector;bed?:Vector;allParts?:boolean;
   motionPose?:MotionPose|null;
-  onSelect?:(id:string)=>void;onMeasure?:(point:Vector)=>void;onMove?:(id:string, position:Vector)=>void;
+  measurePoints?:MeasurePick[];layer?:LayerCut|null;wiring?:boolean;
+  onSelect?:(id:string)=>void;onMeasure?:(pick:MeasurePick)=>void;onMeasureResult?:(result:MeasureResult|null)=>void;
+  onMove?:(id:string, position:Vector)=>void;
 };
+/** A picked point on a part, in viewer world coordinates (millimetres). */
+export type MeasurePick={part:string;point:Vector};
+export type MeasureResult={surface:number;straight:number;onSurface:boolean;points:number};
+/** A cut through the assembly along one axis, in assembly millimetres. Everything beyond the cut is hidden. */
+export type LayerCut={axis:"x"|"y"|"z";value:number;flip:boolean;xray:boolean};
+type Internal={register:(id:string,object:Object3D|null)=>void;clipping:Plane[];hardware:Set<string>};
 
 const degrees=(values:Vector)=>values.map(MathUtils.degToRad) as Vector;
 const zero:Vector=[0,0,0];
 const modelUsers=new Map<string,number>();
 
-function CachedMesh({url,color,finish,selected,wire,section,onClick,onReady}:{url:string;color:string;finish:Finish;selected:boolean;wire:boolean;
-  section:boolean;onClick:(event:ThreeEvent<MouseEvent>)=>void;onReady?:(url:string)=>void}) {
+// Display models of catalog electronics name each node finish__label__rrggbb (craftors/visuals.py).
+const VISUAL_FINISH:Record<string,Partial<MeshPhysicalMaterial>>={
+  pcb:{roughness:.5,clearcoat:.35,clearcoatRoughness:.4},metal:{metalness:.9,roughness:.32},gold:{metalness:1,roughness:.24},
+  plastic:{roughness:.58},glass:{roughness:.06,clearcoat:1,clearcoatRoughness:.04},
+};
+export function visualMaterial(name:string,{emissive,wire,clipping}:{emissive:number;wire:boolean;clipping:Plane[]}) {
+  const [finish,,hex]=name.split("__");
+  const color=new Color(/^[0-9a-f]{6}$/i.test(hex||"")?`#${hex}`:"#8a8f94");
+  return new MeshPhysicalMaterial({color,side:DoubleSide,wireframe:wire,clippingPlanes:clipping,clipShadows:true,
+    ...(VISUAL_FINISH[finish]??VISUAL_FINISH.plastic),...(emissive?{emissive:color,emissiveIntensity:emissive}:{})});
+}
+
+function CachedMesh({url,color,finish,selected,wire,clipping,visual,xray,onClick,onReady,register}:{url:string;color:string;finish:Finish;selected:boolean;wire:boolean;
+  clipping:Plane[];visual:boolean;xray:boolean;onClick:(event:ThreeEvent<MouseEvent>)=>void;onReady?:(url:string)=>void;register?:(object:Object3D|null)=>void}) {
   const {scene}=useGLTF(url);
   useEffect(()=>{onReady?.(url);},[onReady,url]);
   useEffect(()=>{
@@ -45,27 +67,34 @@ function CachedMesh({url,color,finish,selected,wire,section,onClick,onReady}:{ur
       },250);
     };
   },[scene,url]);
-  const clipping=useMemo(()=>new Plane(new Vector3(0,0,-1),0),[]);
+  // One clone per model for the life of the mesh: swapping the primitive's object (on selection, x-ray or a section
+  // change) leaves react-three-fiber's click handling on the old object, and the part stops responding to clicks.
+  const clone=useMemo(()=>scene.clone(true),[scene]);
   const variant=useMemo(()=>{
-    const clone=scene.clone(true);
     const materials:MeshPhysicalMaterial[]=[];
     clone.traverse(object=>{
       if (!(object instanceof Mesh)) return;
-      projectUV(object.geometry);
-      const material=finishMaterial({finish,color,emissive:selected?.22:0,wireframe:wire,clipping:section?[clipping]:[]});
+      let material:MeshPhysicalMaterial;
+      if(visual) material=visualMaterial(object.name||object.parent?.name||"",{emissive:selected?.22:0,wire,clipping});
+      else {
+        projectUV(object.geometry);
+        material=finishMaterial({finish,color,emissive:selected?.22:0,wireframe:wire,clipping});
+      }
+      if(xray) Object.assign(material,{transparent:true,opacity:.16,depthWrite:false,transmission:0});
       object.material=material;
       materials.push(material);
     });
     return {clone,materials};
-  },[scene,color,finish,selected,wire,section,clipping]);
+  },[clone,color,finish,selected,wire,clipping,visual,xray]);
   useEffect(()=>()=>variant.materials.forEach(disposeFinish),[variant]);
-  return <primitive object={variant.clone} scale={1000} rotation-x={Math.PI/2} onClick={onClick}/>;
+  useEffect(()=>{register?.(clone);return ()=>register?.(null);},[register,clone]);
+  return <primitive object={clone} scale={1000} rotation-x={Math.PI/2} onClick={onClick}/>;
 }
 
-function VisualPart({part:incoming,props,index,scale}:{part:PreviewPart;props:SceneProps;index:number;scale:number}) {
+function VisualPart({part:incoming,props,index,scale,internal}:{part:PreviewPart;props:SceneProps;index:number;scale:number;internal:Internal}) {
   const deferred=useDeferredValue(incoming);
   const part=props.draftParts?deferred:incoming;
-  const {hero,exploded,selected,wire,section,gizmo,printPart,orientation,onSelect,onMeasure,onMove}=props;
+  const {hero,exploded,selected,wire,gizmo,printPart,orientation,onSelect,onMeasure,onMove}=props;
   const reduced=useReducedMotion();
   const invalidate=useThree(state=>state.invalidate);
   const group=useRef<Group>(null);
@@ -79,7 +108,9 @@ function VisualPart({part:incoming,props,index,scale}:{part:PreviewPart;props:Sc
   const isScrew=id.startsWith("screw-");
   const isLayer=id==="lid";
   const isBase=id==="base";
-  const url=part.draftUrl??asset(props.project,props.revision?.id??"",part.id,"glb");
+  const visual=!part.draftUrl&&!!part.visual;
+  const url=part.draftUrl??asset(props.project,props.revision?.id??"",part.id,visual?"visual":"glb");
+  const register=useCallback((object:Object3D|null)=>internal.register(id,object),[internal,id]);
   const material=props.revision?.design.graph.components.find(c=>c.id===id)?.material;
   const finish=finishFor(material,part.name,id);
   const target=useMemo(()=>{
@@ -121,10 +152,11 @@ function VisualPart({part:incoming,props,index,scale}:{part:PreviewPart;props:Sc
   const rotation=degrees(printPart ? orientation||zero : part.rotation.map((value,i)=>value+(preview?.rotation[i]??0)) as Vector);
   const geometry=<group key={url} ref={revealDraft}>
     <CachedMesh url={url} color={color} finish={finish} onReady={part.draftUrl?props.onDraftReady:undefined}
-      selected={isSelected&&!hero} wire={!!wire} section={!!section}
+      selected={isSelected&&!hero} wire={!!wire} clipping={internal.clipping} visual={visual} register={register}
+      xray={(!!props.layer?.xray||(!!props.wiring&&!exploded&&!printPart))&&!internal.hardware.has(id)}
       onClick={event=>{
         event.stopPropagation();
-        if (props.measure) onMeasure?.([event.point.x,-event.point.z,event.point.y]);
+        if (props.measure) onMeasure?.({part:id,point:[event.point.x,event.point.y,event.point.z]});
         else onSelect?.(id);
       }}/></group>;
   const object=<group ref={group} position={part.position} rotation={[...rotation,"ZYX"]}>
@@ -200,6 +232,15 @@ export default function Scene(props:SceneProps) {
   const {revision,hero,hidden,printPart,orientation,bed,orthographic,view,reset,grid,exploded}=props;
   const controls=useRef<OrbitControlsImpl>(null);
   const parts=props.draftParts??revision?.manifest.components??[];
+  const registry=useRef(new Map<string,Object3D>());
+  const sectionPlane=useMemo(()=>new Plane(new Vector3(0,0,-1),0),[]);
+  const layerPlane=useMemo(()=>new Plane(new Vector3(0,-1,0),0),[]);
+  const layerOn=!!props.layer&&!printPart;
+  const internal=useMemo<Internal>(()=>({
+    register:(id,object)=>{if(object)registry.current.set(id,object);else registry.current.delete(id);},
+    clipping:[...(props.section?[sectionPlane]:[]),...(layerOn?[layerPlane]:[])],
+    hardware:new Set((revision?.design.graph.components??[]).filter(c=>c.shape==="hardware").map(c=>c.id)),
+  }),[props.section,layerOn,sectionPlane,layerPlane,revision]);
   const visible=useMemo(()=>parts.filter(p=>printPart?p.id===printPart:!hidden?.includes(p.id)),[parts,printPart,hidden]);
   const {center,extent}=useMemo(()=>{
     if (!visible.length) return {center:zero,extent:0};
@@ -262,11 +303,16 @@ export default function Scene(props:SceneProps) {
       {printPart && bed && <Plate bed={bed}/>}
       <Suspense fallback={<Html center><span className="scene-loader">Loading CAD geometry</span></Html>}>
         <group position-y={printHeight} rotation-x={-Math.PI/2}>
-          {visible.map((part,index)=><VisualPart key={part.id} part={part} index={index} props={props} scale={span}/>)}
+          {visible.map((part,index)=><VisualPart key={part.id} part={part} index={index} props={props} scale={span} internal={internal}/>)}
+          {props.wiring&&!exploded&&!printPart&&!props.draftParts&&<Wiring parts={visible} connections={revision?.design.graph.connections??[]}
+            clipping={internal.clipping} housing={housingBounds(visible,internal.hardware)}/>}
         </group>
       </Suspense>
+      <LayerPlane plane={layerPlane} layer={props.layer??null}/>
+      {props.measure&&!!props.measurePoints?.length&&<Measurement picks={props.measurePoints} registry={registry} span={span}
+        onResult={props.onMeasureResult}/>}
       <OrbitControls ref={controls} makeDefault regress enableDamping dampingFactor={.09} rotateSpeed={.66}
-        enablePan={!hero} minDistance={span*.60} maxDistance={span*6} />
+        enablePan={!hero} zoomToCursor={!hero} minDistance={hero?span*.60:span*.05} maxDistance={span*6} />
       <Rig controls={controls} hero={!!hero} span={span} center={center} view={view||"Isometric"} reset={reset||0} exploded={!!exploded} print={!!printPart}/>
       {!hero&&<GizmoHelper alignment="bottom-right" margin={[62,62]}>
         <GizmoViewport labels={["X","Z","−Y"]} axisColors={["#ed9a8d","#8db9ec","#80e2b4"]} labelColor="#081215"/>
@@ -281,3 +327,123 @@ function FittedOrthographic({span,exploded}:{span:number;exploded:boolean}) {
   return <OrthographicCamera makeDefault position={[span,span,span]} zoom={zoom} near={.1} far={20000}/>;
 }
 
+
+
+/** Moves the shared cut plane without rebuilding materials. Assembly axes map to viewer axes: x to x, y to -z, z to y. */
+function LayerPlane({plane,layer}:{plane:Plane;layer:LayerCut|null}) {
+  const invalidate=useThree(state=>state.invalidate);
+  useEffect(()=>{
+    if(!layer)return;
+    const keep=layer.flip?-1:1;  // Keep the side at or below the cut, or above it when flipped.
+    const normal=layer.axis==="x"?new Vector3(-1,0,0):layer.axis==="z"?new Vector3(0,-1,0):new Vector3(0,0,1);
+    plane.set(normal.multiplyScalar(keep),keep*layer.value);
+    invalidate();
+  },[plane,layer,invalidate]);
+  return null;
+}
+
+/** Surface paths between consecutive picks, drawn on the parts; straight chords are shown faint for comparison. */
+function Measurement({picks,registry,span,onResult}:{picks:MeasurePick[];registry:React.RefObject<Map<string,Object3D>>;span:number;
+  onResult?:(result:MeasureResult|null)=>void}) {
+  const result=useMemo(()=>{
+    const surfaces=new Map<string,ReturnType<typeof surfaceOf>>();
+    const surface=(id:string)=>{
+      if(!surfaces.has(id)){const object=registry.current.get(id);surfaces.set(id,object?surfaceOf(object):null);}
+      return surfaces.get(id)!;
+    };
+    const points=picks.map(pick=>new Vector3(...pick.point));
+    const paths:Vector3[][]=[];
+    let length=0, straight=0, onSurface=true;
+    for(let i=1;i<picks.length;i++){
+      const [a,b]=[points[i-1],points[i]];
+      straight+=a.distanceTo(b);
+      const body=picks[i-1].part===picks[i].part?surface(picks[i].part):null;
+      if(!body){paths.push([a,b]);length+=a.distanceTo(b);onSurface=false;continue;}
+      const path=surfacePath(body,a,b);
+      length+=path.length;onSurface&&=path.onSurface;
+      paths.push(lifted(body,path.points,Math.max(.12,span*.0015)));
+    }
+    return {points,paths,summary:picks.length>1?{surface:length,straight,onSurface,points:picks.length}:null};
+  },[picks,registry,span]);
+  useEffect(()=>{onResult?.(result.summary);},[result,onResult]);
+  useEffect(()=>()=>onResult?.(null),[onResult]);
+  const radius=Math.max(.5,span*.007);
+  return <group>
+    {result.points.map((point,i)=><mesh key={i} position={point} renderOrder={10}>
+      <sphereGeometry args={[radius,18,12]}/><meshBasicMaterial color="#ff6b1a" depthTest={false}/></mesh>)}
+    {result.paths.map((path,i)=><Line key={`s${i}`} points={path} color="#ff6b1a" lineWidth={3.2}/>)}
+    {result.points.slice(1).map((point,i)=><Line key={`c${i}`} points={[result.points[i],point]} color="#5b6670"
+      lineWidth={1} dashed dashSize={span*.012} gapSize={span*.008} transparent opacity={.55} depthTest={false}/>)}
+  </group>;
+}
+
+// Jumper colours by net, following common practice: black ground, red 5 V, orange 3.3 V, blue SDA, yellow SCL.
+export function wireColor(pins:string[]) {
+  if(pins.includes("gnd"))return "#1b1b1b";
+  if(pins.includes("vin"))return "#d6312b";
+  if(pins.some(pin=>["v3v3","vcc","positive"].includes(pin)))return "#f08a24";
+  if(pins.includes("sda"))return "#2f7ff0";
+  if(pins.includes("scl"))return "#e6c414";
+  return "#24a865";
+}
+
+/** The inside of the largest non-electronic part (the housing), shrunk by a wall, so wires route within it. */
+export function housingBounds(parts:PreviewPart[],hardware:Set<string>):[Vector3,Vector3]|null {
+  const shells=parts.filter(part=>!hardware.has(part.id)&&part.world_bounds);
+  if(!shells.length)return null;
+  const volume=(part:PreviewPart)=>part.world_bounds![1].reduce((v,hi,i)=>v*(hi-part.world_bounds![0][i]),1);
+  const [lo,hi]=shells.reduce((a,b)=>volume(b)>volume(a)?b:a).world_bounds!;
+  return [new Vector3(...lo).addScalar(3),new Vector3(...hi).subScalar(3)];
+}
+
+/** Each connection as a jumper wire from pin to pin, leaving each pin along its own direction and staying inside the
+ * housing between them. Routes are illustrative: they show what connects to what, not a measured harness path. */
+export type WireRoute={index:number;label:string;color:string;curve:CatmullRomCurve3;middle:Vector3;
+  a:{part:string;pin:string};b:{part:string;pin:string}};
+/** Pin-to-pin routes for every connection whose two pins have stored anchors (revisions compiled at craftors-13+). */
+export function wireRoutes(parts:Pick<PreviewPart,"id"|"name"|"pins">[],connections:Connection[],
+  housing:[Vector3,Vector3]|null):WireRoute[] {
+    const byId=new Map(parts.map(part=>[part.id,part]));
+    const used=new Map<string,number>();
+    const take=(part:string,pin:string):PinAnchor|null=>{
+      const anchors=byId.get(part)?.pins?.[pin];
+      if(!anchors?.length)return null;
+      const key=`${part}:${pin}`, index=used.get(key)??0;
+      used.set(key,index+1);
+      return anchors[index%anchors.length];
+    };
+    return connections.flatMap((connection,index)=>{
+      const a=take(connection.component_a,connection.pin_a), b=take(connection.component_b,connection.pin_b);
+      if(!a||!b)return [];
+      const start=new Vector3(...a.p), end=new Vector3(...b.p);
+      const reach=Math.min(10,Math.max(3,start.distanceTo(end)*.12));
+      const inside=(point:Vector3)=>housing?point.clamp(housing[0],housing[1]):point;
+      const out=inside(start.clone().addScaledVector(new Vector3(...a.d),reach));
+      const into=inside(end.clone().addScaledVector(new Vector3(...b.d),reach));
+      const middle=inside(out.clone().add(into).multiplyScalar(.5).setZ(Math.max(out.z,into.z)+3));
+      const curve=new CatmullRomCurve3([start,out,middle,into,end],false,"centripetal");
+      const label=`${byId.get(connection.component_a)?.name??connection.component_a} ${connection.pin_a.toUpperCase()} → `+
+        `${byId.get(connection.component_b)?.name??connection.component_b} ${connection.pin_b.toUpperCase()}`;
+      return [{index,label,color:wireColor([connection.pin_a,connection.pin_b]),curve,middle:curve.getPoint(.5),
+        a:{part:connection.component_a,pin:connection.pin_a},b:{part:connection.component_b,pin:connection.pin_b}}];
+    });
+}
+
+function Wiring({parts,connections,clipping,housing}:{parts:PreviewPart[];connections:Connection[];clipping:Plane[];
+  housing:[Vector3,Vector3]|null}) {
+  const [hover,setHover]=useState<number|null>(null);
+  const wires=useMemo(()=>wireRoutes(parts,connections,housing)
+    .map(route=>({...route,geometry:new TubeGeometry(route.curve,64,.55,8,false)})),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [parts,connections]);  // housing is derived from parts on every render.
+  useEffect(()=>()=>wires.forEach(wire=>wire.geometry.dispose()),[wires]);
+  return <group name="wiring" userData={{wires:wires.length}}>
+    {wires.map(wire=><mesh key={wire.index} geometry={wire.geometry}
+      onPointerOver={event=>{event.stopPropagation();setHover(wire.index);}} onPointerOut={()=>setHover(null)}>
+      <meshPhysicalMaterial color={wire.color} roughness={.42} clearcoat={.4} clippingPlanes={clipping}
+        emissive={wire.color} emissiveIntensity={hover===wire.index?.45:0}/>
+    </mesh>)}
+    {wires.filter(wire=>wire.index===hover).map(wire=><Html key="label" position={wire.middle} center>
+      <span className="wire-label">{wire.label}</span></Html>)}
+  </group>;
+}
