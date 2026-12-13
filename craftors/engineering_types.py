@@ -202,6 +202,9 @@ class Finding(EngineeringModel):
     rule_id: str | None = None
     source_url: str | None = None
     evidence: str | None = None
+    # Where the check happened, in world millimetres (Z up), so the Verify run can animate it: a falling item's path,
+    # a beam line, an opening. Display data only; the verdict is in status, actual and expected.
+    scene: dict[str, object] | None = None
     suggested_fixes: list[str] = Field(default_factory=list)
     automatic_repair: bool = False
     requires_user_approval: bool = False

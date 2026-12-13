@@ -203,6 +203,29 @@ def test_money_box(products):
     assert sum(US_COINS in note for note in spec["assumptions"]) == 5
 
 
+def test_money_box_scene_coordinates_sit_on_the_parts(products):
+    """The Verify run draws each geometry check at the coordinates it measured; they must land on the compiled parts."""
+    revision, _ = products["money_box"]
+    parts = {c["id"]: c["world_bounds"] for c in revision["manifest"]["components"]}
+    shell = parts["shell"]
+    for row in findings(revision, "CAD_BEAM_PATH"):
+        (x0, y0, z0), (x1, y1, z1) = row["scene"]["beam"]
+        assert x0 == x1 and z0 == z1 and y0 < 0 < y1
+        # The beam joins an emitter and a receiver: both pads straddle its x and z.
+        ends = [b for b in parts.values() if b[0][0] <= x0 <= b[1][0] and b[0][2] <= z0 <= b[1][2]
+                and (b[1][1] <= y0 + 1 or b[0][1] >= y1 - 1)]
+        assert len(ends) >= 2, row["scene"]
+    for row in findings(revision, "CAD_ITEM_PASSAGE"):
+        scene = row["scene"]
+        assert shell[0][0] < scene["x"] < shell[1][0] and scene["bottom"] < scene["top"] <= shell[1][2] + 5
+    port = findings(revision, "CAD_PORT_ACCESS")[0]["scene"]
+    assert port["opening"][0] == shell[1][0] and port["normal"] == [1, 0, 0]
+    window = findings(revision, "CAD_DISPLAY_WINDOW")[0]["scene"]
+    assert window["opening"][1] == shell[0][1] and shell[0][2] < window["opening"][2] < shell[1][2]
+    (lo, hi) = findings(revision, "CAD_BIN_CAPACITY")[0]["scene"]["bin"]
+    assert all(shell[0][i] <= lo[i] < hi[i] <= shell[1][i] for i in range(3))
+
+
 def test_counted_items_are_not_coin_specific():
     """The same block sizes slots, chutes and firmware for arbitrary items, including a card taller than it is wide."""
     from craftors.engineering_types import SystemRequest

@@ -848,6 +848,8 @@ def system_geometry(spec, solids):
                                 f"{'without contact' if passes else 'but meets solid geometry'}.",
                      "actual": None if volume is None else round(volume, 4), "expected": 0, "unit": "mm³",
                      "component_id": "shell", "item": column["item"],
+                     "scene": {"item": column["name"], "x": column["x"], "width": d, "thickness": t, "top": top,
+                               "bottom": bottom},
                      "evidence": "OCCT intersection of the item's swept envelope (width x thickness box from above "
                                  "the slot to below the chute) with every other solid."})
         inner = L["pocket"][0]
@@ -860,6 +862,7 @@ def system_geometry(spec, solids):
                      "message": f"The {column['name']} beam crosses its chute unobstructed, and a passing item covers "
                                 f"the {2 * APERTURE_R:g} mm aperture with {cover:.1f} mm to spare at the worst offset.",
                      "actual": round(cover, 2), "expected": "> 0", "unit": "mm", "component_id": "shell",
+                     "scene": {"beam": [[column["x"], -inner, L["beam_z"]], [column["x"], inner, L["beam_z"]]]},
                      "evidence": "OCCT intersection of the beam axis with the shell, and half the item width minus chute play "
                                  "minus aperture radius."})
         rows.append({"code": "CAD_ITEM_SLOT", "status": "PASS", "component_id": "shell", "item": column["item"],
@@ -872,7 +875,8 @@ def system_geometry(spec, solids):
         rows.append({"code": "CAD_BIN_CAPACITY", "status": "PASS", "component_id": "shell",
                      "message": f"The bin holds about {int(volume * 0.5 / item_volume)} of the largest item "
                                 f"(50 % packing of {volume / 1000:.0f} cm³).", "actual": round(volume / 1000, 1),
-                     "unit": "cm³"})
+                     "unit": "cm³", "scene": {"bin": [[left, -L["inner"][1] / 2, L["base"]],
+                                                       [right, L["inner"][1] / 2, L["block_bottom"]]]}})
     display = L.get("display")
     if display:
         screen = CATALOG["oled-128x64"]["screen"]
@@ -880,7 +884,9 @@ def system_geometry(spec, solids):
         rows.append({"code": "CAD_DISPLAY_WINDOW", "status": "PASS" if margin >= 0 else "FAIL", "component_id": "shell",
                      "message": f"The front window {display['window'][0]} x {display['window'][1]} mm exposes the "
                                 f"{screen[0]} x {screen[1]} mm screen with {margin:.1f} mm per side for the unstated "
-                                "screen offset.", "actual": round(margin, 2), "expected": ">= 0", "unit": "mm"})
+                                "screen offset.", "actual": round(margin, 2), "expected": ">= 0", "unit": "mm",
+                     "scene": {"opening": [display["x"], -L["depth"] / 2, display["z"]], "normal": [0, -1, 0],
+                               "size": display["window"], "probe": "screen"}})
     usb = L["usb"]
     if "controller" in solids:
         bounds = solids["controller"].BoundingBox()
@@ -890,7 +896,9 @@ def system_geometry(spec, solids):
         rows.append({"code": "CAD_PORT_ACCESS", "status": status, "component_id": "shell",
                      "message": f"The USB port faces the +X opening ({usb['size'][0]} x {usb['size'][1]} mm) and sits "
                                 f"{reach:.1f} mm inside the outer surface (limit 6 mm for a Micro-B plug).",
-                     "actual": round(reach, 2), "expected": "<= 6", "unit": "mm"})
+                     "actual": round(reach, 2), "expected": "<= 6", "unit": "mm",
+                     "scene": {"opening": [L["width"] / 2, usb["y"], usb["z"]], "normal": [1, 0, 0], "size": usb["size"],
+                               "depth": round(reach, 2), "probe": "usb"}})
     return rows
 
 

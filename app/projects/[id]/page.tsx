@@ -25,6 +25,7 @@ import { LimitDialog, UsageMeter } from "@/components/plans";
 import { PrototypeShipping } from "@/components/prototype-shipping";
 import dynamic from "next/dynamic";
 const TestLab=dynamic(()=>import("@/components/test-lab").then(module=>module.TestLab),{ssr:false});
+const VerifyRun=dynamic(()=>import("@/components/verify-run").then(module=>module.VerifyRun),{ssr:false});
 
 type WorkspaceMode="AI"|"Manual";
 type ManualTool="model"|"wiring"|"print";
@@ -77,6 +78,8 @@ export default function Workspace() {
   const [modulesOpen,setModulesOpen]=useState(false);
   const [motionPose,setMotionPose]=useState<MotionPose|null>(null);
   const [testLab,setTestLab]=useState(false);
+  // starting: Verify pressed, job not seen yet; running: the job is active; done: its results are the revision shown.
+  const [verifyRun,setVerifyRun]=useState<"starting"|"running"|"done"|null>(null);
   const [hidden,setHidden]=useState<string[]>([]);
   const [isolate,setIsolate]=useState(false);
   const [camera,setCamera]=useState("Isometric");
@@ -110,6 +113,13 @@ export default function Workspace() {
   const hasActive=!!job&&!terminal(job.status);
   const disabled=Boolean(data?.example||busy||hasActive||playback);
   const stage=job&&(stages[job.stage]??job.stage);
+  useEffect(()=>{
+    // begin() marks itself busy in the same update that opens the run, and stores the queued job before it clears busy,
+    // so "not busy and nothing active" means the job never started (an error or a locked revision) or has finished.
+    if(verifyRun==="starting"&&hasActive)setVerifyRun("running");
+    else if(verifyRun==="starting"&&!busy)setVerifyRun("done");
+    else if(verifyRun==="running"&&!hasActive&&!loading)setVerifyRun("done");
+  },[verifyRun,hasActive,loading,busy]);
   const units=session?.user?.settings.units||"mm";
   const provider=session?.providers.find(provider=>provider.name===(session.user?.settings.provider||session.default_provider));
 
@@ -428,12 +438,16 @@ export default function Workspace() {
       <div className="workspace-actions">
         {data.example&&<button className="button" onClick={()=>void copy()} disabled={busy}><Copy size={15}/> {data.example?.startsWith("lib:")?"Use this design":"Make a copy"}</button>}
         <button className="button primary verify-button" disabled={disabled||!revision} onClick={()=>{
-          if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));void begin([],"",undefined,true);
+          if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));
+          setVerifyRun("starting");void begin([],"",undefined,true);
         }} title={revision?"Run engineering checks for the saved revision":"Build a revision to verify"}><ShieldCheck size={17}/> Verify</button>
         <button className="button" disabled={!revision||!revision.manifest.verification?.length} onClick={()=>setTestLab(true)}
           title={revision?.manifest.verification?.length?"Watch simulations of the physical tests":"Build a verified revision to test"}>
           <FlaskConical size={16}/> Test</button>
         {testLab&&revision&&<TestLab project={id} revision={revision} onClose={()=>setTestLab(false)}/>}
+        {verifyRun&&revision&&<VerifyRun project={id} revision={revision} stage={stage||null}
+          running={verifyRun!=="done"} failed={verifyRun!=="done"?null:job?.status==="failed"?(job.error||"the checks could not run"):error||null}
+          onClose={()=>setVerifyRun(null)}/>}
         {revision&&<div className="export-control"><button className="button" aria-expanded={exportOpen} onClick={()=>setExportOpen(!exportOpen)}>
           <Download size={15}/> Export <ChevronDown size={13}/></button>
           {exportOpen&&<div className="export-menu">

@@ -38,7 +38,7 @@ const VISUAL_FINISH:Record<string,Partial<MeshPhysicalMaterial>>={
   pcb:{roughness:.5,clearcoat:.35,clearcoatRoughness:.4},metal:{metalness:.9,roughness:.32},gold:{metalness:1,roughness:.24},
   plastic:{roughness:.58},glass:{roughness:.06,clearcoat:1,clearcoatRoughness:.04},
 };
-function visualMaterial(name:string,{emissive,wire,clipping}:{emissive:number;wire:boolean;clipping:Plane[]}) {
+export function visualMaterial(name:string,{emissive,wire,clipping}:{emissive:number;wire:boolean;clipping:Plane[]}) {
   const [finish,,hex]=name.split("__");
   const color=new Color(/^[0-9a-f]{6}$/i.test(hex||"")?`#${hex}`:"#8a8f94");
   return new MeshPhysicalMaterial({color,side:DoubleSide,wireframe:wire,clippingPlanes:clipping,clipShadows:true,
@@ -378,7 +378,7 @@ function Measurement({picks,registry,span,onResult}:{picks:MeasurePick[];registr
 }
 
 // Jumper colours by net, following common practice: black ground, red 5 V, orange 3.3 V, blue SDA, yellow SCL.
-function wireColor(pins:string[]) {
+export function wireColor(pins:string[]) {
   if(pins.includes("gnd"))return "#1b1b1b";
   if(pins.includes("vin"))return "#d6312b";
   if(pins.some(pin=>["v3v3","vcc","positive"].includes(pin)))return "#f08a24";
@@ -388,7 +388,7 @@ function wireColor(pins:string[]) {
 }
 
 /** The inside of the largest non-electronic part (the housing), shrunk by a wall, so wires route within it. */
-function housingBounds(parts:PreviewPart[],hardware:Set<string>):[Vector3,Vector3]|null {
+export function housingBounds(parts:PreviewPart[],hardware:Set<string>):[Vector3,Vector3]|null {
   const shells=parts.filter(part=>!hardware.has(part.id)&&part.world_bounds);
   if(!shells.length)return null;
   const volume=(part:PreviewPart)=>part.world_bounds![1].reduce((v,hi,i)=>v*(hi-part.world_bounds![0][i]),1);
@@ -398,10 +398,11 @@ function housingBounds(parts:PreviewPart[],hardware:Set<string>):[Vector3,Vector
 
 /** Each connection as a jumper wire from pin to pin, leaving each pin along its own direction and staying inside the
  * housing between them. Routes are illustrative: they show what connects to what, not a measured harness path. */
-function Wiring({parts,connections,clipping,housing}:{parts:PreviewPart[];connections:Connection[];clipping:Plane[];
-  housing:[Vector3,Vector3]|null}) {
-  const [hover,setHover]=useState<number|null>(null);
-  const wires=useMemo(()=>{
+export type WireRoute={index:number;label:string;color:string;curve:CatmullRomCurve3;middle:Vector3;
+  a:{part:string;pin:string};b:{part:string;pin:string}};
+/** Pin-to-pin routes for every connection whose two pins have stored anchors (revisions compiled at craftors-13+). */
+export function wireRoutes(parts:Pick<PreviewPart,"id"|"name"|"pins">[],connections:Connection[],
+  housing:[Vector3,Vector3]|null):WireRoute[] {
     const byId=new Map(parts.map(part=>[part.id,part]));
     const used=new Map<string,number>();
     const take=(part:string,pin:string):PinAnchor|null=>{
@@ -423,10 +424,18 @@ function Wiring({parts,connections,clipping,housing}:{parts:PreviewPart[];connec
       const curve=new CatmullRomCurve3([start,out,middle,into,end],false,"centripetal");
       const label=`${byId.get(connection.component_a)?.name??connection.component_a} ${connection.pin_a.toUpperCase()} → `+
         `${byId.get(connection.component_b)?.name??connection.component_b} ${connection.pin_b.toUpperCase()}`;
-      return [{index,label,color:wireColor([connection.pin_a,connection.pin_b]),geometry:new TubeGeometry(curve,64,.55,8,false),
-        middle:curve.getPoint(.5)}];
+      return [{index,label,color:wireColor([connection.pin_a,connection.pin_b]),curve,middle:curve.getPoint(.5),
+        a:{part:connection.component_a,pin:connection.pin_a},b:{part:connection.component_b,pin:connection.pin_b}}];
     });
-  },[parts,connections]);
+}
+
+function Wiring({parts,connections,clipping,housing}:{parts:PreviewPart[];connections:Connection[];clipping:Plane[];
+  housing:[Vector3,Vector3]|null}) {
+  const [hover,setHover]=useState<number|null>(null);
+  const wires=useMemo(()=>wireRoutes(parts,connections,housing)
+    .map(route=>({...route,geometry:new TubeGeometry(route.curve,64,.55,8,false)})),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [parts,connections]);  // housing is derived from parts on every render.
   useEffect(()=>()=>wires.forEach(wire=>wire.geometry.dispose()),[wires]);
   return <group name="wiring" userData={{wires:wires.length}}>
     {wires.map(wire=><mesh key={wire.index} geometry={wire.geometry}

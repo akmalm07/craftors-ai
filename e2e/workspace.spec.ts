@@ -568,3 +568,35 @@ test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on
   await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
 });
+
+test("Verify run · Verify plays a 3D scene per check family from the real results",async({page})=>{
+  test.setTimeout(240_000);
+  await create(page,"Verify run stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await page.getByRole("button",{name:"Verify",exact:true}).click();
+  const run=page.getByRole("dialog",{name:"Verification run"});
+  await expect(run).toBeVisible();
+  // A stand verifies in about a second, so the run may already be playing; it ends on a summary.
+  await expect(run.getByTestId("verify-stage")).toContainText(/Showing 1 of|Running|Compiling|Starting/,{timeout:60_000});
+  await expect(run.getByTestId("verify-stage")).toContainText("Finished: 3 passed, 0 failed",{timeout:120_000});
+  // Replay plays the results again, one family at a time, each ticked as its scene starts.
+  await run.getByRole("button",{name:"Replay from the start"}).click();
+  await expect(run.getByTestId("verify-stage")).toContainText("Showing 1 of 3: Fit and collisions");
+  await expect(run.getByTestId("verify-print")).toHaveAttribute("data-status","WAIT");
+  await expect(run.getByTestId("verify-scene")).toHaveAttribute("data-scene","fit");
+  await expect(run.getByTestId("verify-fit")).toHaveAttribute("data-status","PASS");
+  await expect(run.getByTestId("verify-fit")).toContainText("1 solid part, no overlaps");
+  await expect(run.locator("canvas")).toBeVisible();
+  await page.screenshot({path:"output/playwright/verify-run-fit.png"});
+  // Families with no check for a stand are listed but skipped.
+  await expect(run.getByTestId("verify-item")).toHaveAttribute("data-status","NONE");
+  await expect(run.getByTestId("verify-fw")).toHaveAttribute("data-status","NONE");
+  // Next steps to the following family; clicking a row jumps to it.
+  await run.getByRole("button",{name:"Next check"}).click();
+  await expect(run.getByTestId("verify-scene")).not.toHaveAttribute("data-scene","fit");
+  await page.screenshot({path:"output/playwright/verify-run-next.png"});
+  await run.getByTestId("verify-fit").getByRole("button").click();
+  await expect(run.getByTestId("verify-scene")).toHaveAttribute("data-scene","fit");
+  await page.keyboard.press("Escape");
+  await expect(run).toHaveCount(0);
+});

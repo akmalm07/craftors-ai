@@ -447,6 +447,34 @@ td{color:var(--muted)}
 @media (max-width: 900px) { .test-lab { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; inset: 56px 8px 8px; }
   .test-lab-result { border-left: 0; border-top: 1px solid #e7eae5; max-height: 180px; } }
 
+/* Verification run: the Verify button's live checklist and 3D scenes (components/verify-run.tsx). */
+.verify-run header { gap: 12px; }
+.verify-stage { font-size: 13px; color: var(--muted); }
+.verify-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.verify-item button { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 7px 8px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.verify-item button:disabled { cursor: default; }
+.verify-item.current button { border-color: var(--accent); background: #eef0ec; }
+.verify-item svg { flex: none; margin-top: 2px; color: var(--muted); }
+.verify-item.pass svg { color: #1d9e75; } .verify-item.fail svg, .verify-item.warning svg { color: #c8352b; }
+.verify-item.pending svg { color: #b07a12; } .verify-item.none { opacity: .55; }
+.verify-item span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.verify-item strong { font-size: 13px; font-weight: 600; }
+.verify-item small { color: var(--muted); line-height: 1.4; }
+.verify-label { color: #1b2430; background: rgba(255,255,255,0.92); border-color: #d9ddd6; font-weight: 500; }
+.verify-label.ok { color: #0f6e56; } .verify-label.bad { color: #a32d2d; border-color: #e8b4b4; }
+.verify-overlay { pointer-events: none; }
+.verify-meter, .verify-steps { position: absolute; top: 14px; background: rgba(255,255,255,0.94); border: 1px solid #e7eae5;
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; width: 240px; }
+.verify-meter { right: 14px; } .verify-steps { left: 14px; width: 300px; }
+.verify-meter div { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.verify-meter b { display: block; height: 6px; border-radius: 3px; background: #e7eae5; overflow: hidden; }
+.verify-meter i { display: block; height: 100%; border-radius: 3px; transform-origin: left; animation: verify-grow 1.6s ease-out; }
+@keyframes verify-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .verify-meter i { animation: none; } }
+.verify-steps ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.verify-steps li.pass { color: #0f6e56; } .verify-steps li.fail { color: #a32d2d; } .verify-steps li.waiting { color: var(--muted); }
+
 /* Production release panel */
 .status-rows.production-panel { height: clamp(220px, 43dvh, 420px); padding: 10px; }
 .production { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 12px; font-size: 13px; color: var(--text); }

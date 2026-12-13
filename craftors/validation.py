@@ -250,7 +250,7 @@ def system_findings(spec, evidence, builds, prompt=""):
     def add(row, category):
         results.append(finding(row["code"], row["status"], category, row["message"],
                                **{key: row[key] for key in ("component_id", "requirement_id", "actual", "expected",
-                                                            "unit", "source_url", "evidence", "artifact") if key in row}))
+                                                            "unit", "source_url", "evidence", "artifact", "scene") if key in row}))
 
     for row in trace(plan, spec):
         add(row, "requirements")
