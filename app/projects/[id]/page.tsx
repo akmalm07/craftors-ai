@@ -86,12 +86,12 @@ export default function Workspace() {
   const [cut,setCut]=useState<{axis:LayerCut["axis"];fraction:number;flip:boolean;xray:boolean}>({axis:"z",fraction:.6,flip:false,xray:false});
   const [measureResult,setMeasureResult]=useState<MeasureResult|null>(null);
   const viewKey=`${flags.exploded}:${flags.measure}`;
-  useEffect(()=>{setPoints([]);setMeasureResult(null);},[viewKey]);
+  // An undo step restores its own points, so it must not be cleared here.
+  useEffect(()=>{if(!applying.current)setPoints([]);setMeasureResult(null);},[viewKey]);
   const [points,setPoints]=useState<MeasurePick[]>([]);
   const [prompt,setPrompt]=useState("");
   const [mode,setMode]=useState<"local"|"provider">("local");
   const [modeTouched,setModeTouched]=useState(false);
-  const [redo,setRedo]=useState<string[]>([]);
   const [compareId,setCompareId]=useState<string|null>(null);
   const [comparison,setComparison]=useState<{revision:Revision;diff:Difference}|null>(null);
   const [exportPart,setExportPart]=useState("assembly");
@@ -170,7 +170,7 @@ export default function Workspace() {
       stream.close();
       window.clearInterval(timer);
       if(next.status==="failed")setError(next.error||"The design could not be compiled.");
-      if(next.status==="completed"&&next.revision_id){setRedo([]);setCompareId(null);}
+      if(next.status==="completed"&&next.revision_id)setCompareId(null);
       void refresh().then(()=>{
         if(alive)setJob(current=>current?.id===next.id&&!terminal(current.status)?next:current);
         loadBudget();
@@ -283,25 +283,84 @@ export default function Workspace() {
       router.push(`/projects/${target.id}`);
     }catch(e){setError((e as Error).message);}finally{setBusy(false);}
   }
-  async function restore(target:string,action:"restore"|"undo"|"redo"="restore"){
-    if(disabled||!revision||target===revision.id)return;
+  async function restore(target:string){
+    if(disabled||!revision||target===revision.id)return false;
     setBusy(true);setError("");
     try{
       await api(`/projects/${id}/revisions/${target}/restore`,{method:"POST"});
-      if(action==="undo")setRedo(items=>[revision.id,...items]);
-      else if(action==="redo")setRedo(items=>items.slice(1));
-      else setRedo([]);
       setCompareId(null);
       await refresh();
-    }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+      return true;
+    }catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}
   }
+  /* One undo timeline for every change in the workspace: design revisions (builds, edits, restores) and view
+     changes (hidden parts, isolate, view toggles, the layer cut and measuring points). Ctrl+Z undoes the most
+     recent change of either kind; Ctrl+Shift+Z or Ctrl+Y redoes it. A burst of changes, such as dragging the cut
+     slider, is one step. */
+  const view={hidden,isolate,flags,cut,points};
+  type View=typeof view;
+  type Step={kind:"view";state:View}|{kind:"revision";id:string};
+  const [past,setPast]=useState<Step[]>([]);
+  const [future,setFuture]=useState<Step[]>([]);
+  const settled=useRef<View|null>(null);
+  const burst=useRef<number|null>(null);
+  const applying=useRef(false);
+  const lastRevision=useRef<string|null>(null);
+  const revisionMove=useRef(false);
+  const historyKey=JSON.stringify(view);
+  useEffect(()=>{
+    if(settled.current===null||applying.current){settled.current=view;applying.current=false;return;}
+    if(burst.current===null){const before=settled.current;setPast(old=>[...old.slice(-199),{kind:"view",state:before}]);setFuture([]);}
+    else window.clearTimeout(burst.current);
+    burst.current=window.setTimeout(()=>{burst.current=null;settled.current=view;},450);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[historyKey]);
+  useEffect(()=>{
+    const current=revision?.id??null, before=lastRevision.current;
+    lastRevision.current=current;
+    if(revisionMove.current){revisionMove.current=false;return;}
+    if(before&&current&&before!==current){setPast(old=>[...old.slice(-199),{kind:"revision",id:before}]);setFuture([]);}
+  },[revision?.id]);
+  function applyView(state:View){
+    applying.current=JSON.stringify(state)!==historyKey;  // No re-render, no effect to clear the flag.
+    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;}
+    settled.current=state;
+    setHidden(state.hidden);setIsolate(state.isolate);setFlags(state.flags);setCut(state.cut);setPoints(state.points);
+  }
+  async function step(direction:"undo"|"redo"){
+    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;settled.current=view;}
+    const from=direction==="undo"?past:future, setFrom=direction==="undo"?setPast:setFuture,
+          setTo=direction==="undo"?setFuture:setPast;
+    let next=from[from.length-1];
+    // With nothing recorded yet (for example after a reload), undo steps back to the parent revision.
+    if(!next&&direction==="undo"&&revision?.parent_id)next={kind:"revision",id:revision.parent_id};
+    if(!next)return;
+    if(next.kind==="view"){
+      setTo(old=>[...old,{kind:"view",state:view}]);setFrom(old=>old.slice(0,-1));applyView(next.state);return;
+    }
+    if(disabled||!revision)return;
+    const here=revision.id;
+    revisionMove.current=true;
+    if(await restore(next.id)){setTo(old=>[...old,{kind:"revision",id:here}]);setFrom(old=>old.slice(0,-1));}
+    else revisionMove.current=false;
+  }
+  const canUndo=past.length>0||Boolean(revision?.parent_id);
+  const canRedo=future.length>0;
+  const undoBlocked=(direction:"undo"|"redo")=>{
+    const next=(direction==="undo"?past:future).at(-1)??(direction==="undo"&&revision?.parent_id?{kind:"revision"}:null);
+    return !next||(next.kind==="revision"&&disabled);
+  };
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       const target=e.target as HTMLElement;
-      if(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable)return;
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){
-        const previous=e.shiftKey?redo[0]:revision?.parent_id;
-        if(previous&&!disabled){e.preventDefault();void restore(previous,e.shiftKey?"redo":"undo");}
+      const typing=target.tagName==="TEXTAREA"||target.tagName==="SELECT"||target.isContentEditable||
+        (target.tagName==="INPUT"&&!["range","checkbox","radio","button"].includes((target as HTMLInputElement).type));
+      if(typing)return;  // Text fields keep their own undo.
+      const key=e.key.toLowerCase();
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(key==="z"||key==="y")){
+        e.preventDefault();
+        void step(key==="y"||e.shiftKey?"redo":"undo");
+        return;
       }
       if(e.key==="Escape"){setExportOpen(false);setPoints([]);setFlags(old=>({...old,measure:false,gizmo:false}));}
       if(e.key==="Backspace"&&flags.measure&&points.length){e.preventDefault();setPoints(old=>old.slice(0,-1));}
@@ -619,10 +678,10 @@ export default function Workspace() {
     <footer className="workspace-footer"><span><Circle size={8} fill="currentColor"/> {hasActive?stage:"Engineering workspace"}</span>
       {hasActive&&!waitingApproval&&workspaceMode==="Manual"&&<button className="button" onClick={()=>{if(job)api<Job>(`/jobs/${job.id}/cancel`,{method:"POST"}).then(next=>{setPlayback(null);setJob(next);void refresh();}).catch(e=>setError(e.message));}}>Cancel job</button>}
       <div>
-        <button className="icon-button" aria-label="Undo revision" title="Undo revision (Ctrl+Z)" disabled={disabled||!revision?.parent_id}
-          onClick={()=>{if(revision?.parent_id)void restore(revision.parent_id,"undo");}}><Undo2 size={15}/></button>
-        <button className="icon-button" aria-label="Redo revision" title="Redo revision (Ctrl+Shift+Z)" disabled={disabled||!redo.length}
-          onClick={()=>{if(redo[0])void restore(redo[0],"redo");}}><Redo2 size={15}/></button>
+        <button className="icon-button" aria-label="Undo" title="Undo the last change (Ctrl+Z)" disabled={!canUndo||undoBlocked("undo")}
+          onClick={()=>void step("undo")}><Undo2 size={15}/></button>
+        <button className="icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled={!canRedo||undoBlocked("redo")}
+          onClick={()=>void step("redo")}><Redo2 size={15}/></button>
         <span>{units.toUpperCase()}</span>
       </div>
     </footer>

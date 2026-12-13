@@ -26,7 +26,7 @@ test("A, D, E, F · Generate, edit, reject invalid input, restore and export",as
   await page.getByLabel("Width",{exact:true}).fill("100");
   await page.getByRole("button",{name:"Regenerate design"}).click();
   await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Undo revision"})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Undo",exact:true})).toBeEnabled();
   await page.getByRole("button",{name:"Export",exact:true}).click();
   const modelDownload=page.waitForEvent("download");
   await page.getByRole("link",{name:"STL",exact:true}).click();
@@ -519,4 +519,52 @@ test("Inside view · measure along the surface, cut through layers and show the 
   await expect(readout).toContainText("Click the next point");
   await page.keyboard.press("Escape");
   await expect(readout).toBeHidden();
+});
+
+test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on one timeline",async({page})=>{
+  test.setTimeout(180_000);
+  await create(page,"Undo timeline stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Stand body",exact:true}).click();
+  await page.getByLabel("Width",{exact:true}).fill("100");
+  await page.getByRole("button",{name:"Regenerate design"}).click();
+  await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("100");
+  // Three view changes after the edit: open the layer view, drag the cut (one step however long), hide the part.
+  await page.getByRole("button",{name:"Layer view",exact:true}).click();
+  const slider=page.getByRole("slider",{name:"Cut position"});
+  await slider.focus();
+  for(let i=0;i<6;i++) await slider.press("ArrowRight");
+  const moved=await slider.inputValue();
+  expect(Number(moved)).toBeGreaterThan(0.6);
+  await page.waitForTimeout(600);
+  await page.getByRole("button",{name:"Hide Stand body"}).click();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button",{name:"Hide Stand body"})).toBeVisible();
+  // Focus on the slider must not block the shortcut.
+  await slider.focus();
+  await page.keyboard.press("Control+z");
+  await expect(slider).toHaveValue("0.6");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("group",{name:"Layer view"})).toHaveCount(0);
+  // Next back is the design edit itself.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("80");
+  // Redo walks forward through the same steps, with either shortcut.
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("100");
+  await page.keyboard.press("Control+y");
+  await expect(page.getByRole("group",{name:"Layer view"})).toBeVisible();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByRole("slider",{name:"Cut position"})).toHaveValue(moved);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
+  // Typing in a text field keeps the browser's own undo.
+  const box=page.getByLabel("Width",{exact:true});
+  await box.fill("120");
+  await box.press("Control+z");
+  await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
 });
