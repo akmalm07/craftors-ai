@@ -1,3 +1,8 @@
+# ISO 7045 M3 pan head: head 5.6 mm across and 2.4 mm tall (both maxima). The screw's origin is the shank tip;
+# the head's underside sits M3_SHANK above it, so a screw seats when its origin is M3_SHANK below the clamped face.
+M3_SHANK, M3_HEAD = 8.0, 2.4
+
+
 def item(key, name, category, dimensions, pins=None, mounts=(), connectors=(), color="#4e8888"):
     return {
         "id": key, "name": name, "category": category, "dimensions": dimensions,
@@ -33,7 +38,7 @@ CATALOG = {entry["id"]: entry for entry in [
     item("connector", "Two-pin connector", "Connectors", (7, 6, 5), {"a": None, "b": None}),
     item("usb", "USB-C receptacle envelope", "USB ports", (9, 7, 4), {"vbus": 5, "gnd": 0}),
     item("speaker", "Mini speaker envelope", "Speakers", (28, 28, 5), {"positive": None, "negative": None}),
-    item("m3-screw", "M3 × 8 pan-head screw", "Fasteners", (5.6, 5.6, 9.8), color="#c4b8ea"),
+    item("m3-screw", "M3 × 8 pan-head screw", "Fasteners", (5.6, 5.6, M3_SHANK + M3_HEAD), color="#c4b8ea"),
     item("bearing", "608 bearing envelope", "Bearings", (22, 22, 7), color="#a6afbd"),
 ]}
 

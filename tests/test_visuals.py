@@ -198,3 +198,53 @@ def test_a_wire_between_different_voltages_fails():
     rows = [row for row in system.electrical_checks(broken) if row["code"] == "SYS_WIRE_VOLTAGE"]
     assert rows and all(row["status"] == "FAIL" for row in rows)
     assert "servo.vcc (5 V)" in rows[0]["message"] and "power-bus.v3v3 (3.3 V)" in rows[0]["message"]
+
+
+def test_screw_display_model_matches_the_cad_screw_head_up():
+    # The CAD screw, every placement and the display model share one frame: shank tip at z = 0, head on top.
+    from craftors.catalog import M3_HEAD, M3_SHANK
+    dims = CATALOG["m3-screw"]["dimensions"]
+    assert tuple(dims) == (5.6, 5.6, M3_SHANK + M3_HEAD) == (5.6, 5.6, 10.4)  # ISO 7045 M3 x 8.
+    model = visuals.build("m3-screw", dims)
+    head, thread = node(model, "head"), node(model, "thread")
+    assert abs(head.bounds[0][2] - M3_SHANK) < 1e-6 and abs(head.bounds[1][2] - 10.4) < 1e-6
+    assert thread.bounds[0][2] == 0 and thread.bounds[1][2] <= M3_SHANK + 0.06
+    radii = np.hypot(*thread.vertices[(thread.vertices[:, 2] > 2) & (thread.vertices[:, 2] < 6)][:, :2].T)
+    assert abs(radii.max() - 1.5) < 0.01 and abs(radii.min() - (3 - 1.0825 * 0.5) / 2) < 0.01  # M3 x 0.5 thread.
+
+
+@pytest.mark.parametrize("family", ["sensor", "pi", "enclosure"])
+def test_template_screws_seat_on_the_lid_and_bite_the_corner_boss(family):
+    from pathlib import Path
+    import cadquery as cq
+    from craftors import geometry
+    from craftors.designs import template
+    spec = template(family)
+    sizes = geometry.parameters(spec)
+    parts = {part.id: part for part in spec.graph.components}
+    solid = lambda part: geometry.placed_solid(geometry.compile_solid(spec, part, Path(".")),
+                                               geometry.placement(spec, part), part.rotation)
+    base, lid, screw = solid(parts["base"]), solid(parts["lid"]), solid(parts["screw-1"])
+    tip = screw.BoundingBox().zmin
+    assert abs(tip + geometry.M3_SHANK - lid.BoundingBox().zmax) < 1e-6  # Head underside on the lid's top face.
+    assert screw.intersect(lid).Volume() < 1e-6  # The lid hole clears the shank.
+    x, y, _ = geometry.placement(spec, parts["screw-1"])
+    rim = cq.Workplane("XY").box(1, 1, 0.2).translate((x + 2.5, y, sizes["height"] - 0.15)).val()
+    assert base.intersect(rim).Volume() > 0.15  # The boss reaches the rim: no gap under the lid.
+    bite = screw.intersect(base).Volume()  # Only the thread's bite into the 2.6 mm pilot hole.
+    assert 0 < bite < np.pi * (1.5 ** 2 - 1.3 ** 2) * geometry.M3_SHANK
+
+
+def test_product_and_showcase_screws_seat_flush():
+    from pathlib import Path
+    from craftors import geometry, showcase
+    solid = lambda spec, part: geometry.placed_solid(geometry.compile_solid(spec, part, Path(".")),
+                                                     geometry.placement(spec, part), part.rotation)
+    spec = system.build(SystemRequest(name="m", blocks=BLOCKS["money box"]))
+    parts = {part.id: part for part in spec.graph.components}
+    screw = solid(spec, parts["screw-1"]).BoundingBox()
+    assert abs(screw.zmin) < 1e-6 and abs(screw.zmax - 10.4) < 1e-6  # Head flush in the base counterbore.
+    drone = showcase.drone()
+    parts = {part.id: part for part in drone.graph.components}
+    plate, screw = solid(drone, parts["top-plate"]), solid(drone, parts["screw-1"])
+    assert abs(screw.BoundingBox().zmin + geometry.M3_SHANK - plate.BoundingBox().zmax) < 1e-6

@@ -23,7 +23,7 @@ import math
 import re
 
 from . import parts as _parts  # noqa: F401  Registers verified part records in the catalog.
-from .catalog import CATALOG
+from .catalog import CATALOG, M3_HEAD, M3_SHANK
 from .engineering_types import SystemRequest
 from .parts import ESP32_PINS, FLASH, STRAPPING, sourcing
 
@@ -468,8 +468,8 @@ def build(request, product=None):
                   dimensions=(ix, iy, BASE), dependencies=["shell"]),
     ]
     for index, (x, y) in enumerate(L["screws"], 1):
-        screw = hardware("m3-screw", f"screw-{index}", (x, y, 9.8), f"M3 x 8 base screw {index}")
-        screw.rotation = (180, 0, 0)  # Head down in the base counterbore.
+        screw = hardware("m3-screw", f"screw-{index}", (x, y, M3_SHANK + M3_HEAD), f"M3 x 8 base screw {index}")
+        screw.rotation = (180, 0, 0)  # Head down, flush in the 2.4 mm base counterbore.
         components.append(screw)
     placed = {"controller": ((cx, controller["y"], controller["z"]), (0, 0, 180))}
     for column in columns:

@@ -7,6 +7,7 @@ motor, propeller, battery and lens envelopes are nominal and must be checked aga
 """
 import math
 
+from .catalog import M3_SHANK
 from .designs import hardware
 from .schema import Component, DesignGraph, Feature, ProductSpec
 
@@ -105,7 +106,7 @@ def drone():
         feature("cutout", dimensions=(14, 5, 4), at=(0, -22, -1)),
     ], position=(0, 0, deck), printable=False))
     for index, (x, y) in enumerate(standoffs, 1):
-        parts.append(hardware("m3-screw", f"screw-{index}", (x, y, deck + 2 - 7.45), f"Plate screw {index}"))
+        parts.append(hardware("m3-screw", f"screw-{index}", (x, y, deck + 2 - M3_SHANK), f"Plate screw {index}"))
     parts.append(part("canopy", "Canopy", "PETG", "#3d434a", [
         feature("extrude", profile=[(30, 0), (20, 18), (-22, 18), (-26, 10), (-26, -10), (-22, -18), (20, -18)],
                 amount=12),

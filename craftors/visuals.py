@@ -10,7 +10,7 @@ illustrative where no drawing gives them, and are marked as such below. Colours 
 import numpy as np
 import trimesh
 
-from .catalog import CATALOG
+from .catalog import CATALOG, M3_SHANK
 
 PITCH = 2.54
 DEVKITC_DRAWING = "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.dxf"
@@ -360,7 +360,8 @@ SOURCES = {
     "usb": {"source": None, "assumed": ["USB-C receptacle opening 8.94 x 3.26 mm per the USB Type-C specification; "
                                        "body typical."]},
     "speaker": {"source": None, "assumed": [TYPICAL]},
-    "m3-screw": {"source": None, "assumed": ["ISO 7045 style pan head, 5.6 mm head, cross recess; thread drawn as rings."]},
+    "m3-screw": {"source": None, "assumed": ["ISO 7045 M3 x 8 pan head: 5.6 mm head, 2.4 mm tall, 8 mm shank, "
+                                            "0.5 mm pitch thread. Head on top; the shank tip is the origin."]},
     "bearing": {"source": None, "assumed": ["608 bearing: 22 mm outside, 8 mm bore, 7 mm wide (standard size); shields typical."]},
 }
 
@@ -708,18 +709,54 @@ def speaker(m, dims):
         m.pin(name, (r - 2.2, y, h * 0.35 + 0.3), (0, 0, 1))
 
 
+def thread(major, pitch, z0, z1, steps=48):
+    """A closed helical thread: the radius follows a 60-degree V profile that advances one pitch per turn."""
+    major = major / 2  # Diameters in, radii from here on.
+    minor = major - 1.0825 * pitch / 2  # ISO metric external thread: minor diameter = major - 1.0825 P.
+    angles = np.linspace(0, 2 * np.pi, steps, endpoint=False)
+    rows = int(round((z1 - z0) / (pitch / 8))) + 1
+    zs = np.linspace(z0, z1, rows)
+    phase = (zs[:, None] / pitch - angles[None, :] / (2 * np.pi)) % 1.0
+    radius = minor + (major - minor) * (1 - np.abs(2 * phase - 1))  # Triangle wave between minor and major.
+    taper = np.clip((zs - z0) / (2 * pitch), 0.35, 1.0)[:, None]  # The first turns run out toward the tip.
+    radius = minor + (radius - minor) * taper
+    x, y = radius * np.cos(angles), radius * np.sin(angles)
+    vertices = np.column_stack([x.ravel(), y.ravel(), np.repeat(zs, steps)])
+    faces = []
+    for r in range(rows - 1):
+        for c in range(steps):
+            a, b = r * steps + c, r * steps + (c + 1) % steps
+            faces += [(a, b, b + steps), (a, b + steps, a + steps)]
+    bottom, top = len(vertices), len(vertices) + 1
+    vertices = np.vstack([vertices, [(0, 0, z0), (0, 0, z1)]])
+    for c in range(steps):
+        faces.append((bottom, (c + 1) % steps, c))
+        last = (rows - 1) * steps
+        faces.append((top, last + c, last + (c + 1) % steps))
+    return trimesh.Trimesh(vertices, np.array(faces), process=True)
+
+
 def m3_screw(m, dims):
+    """Shank tip at z = 0, head on top, as the CAD screw (craftors.geometry) and every placement assume."""
     w, d, h = dims
-    head = 1.8
-    m.cylinder("metal", "head", "#b9bdc2", w / 2, head - 0.4, (0, 0, (head - 0.4) / 2), sections=36)
-    m.cylinder("metal", "head", "#b9bdc2", w / 2 - 0.5, 0.4, (0, 0, head - 0.2), sections=36)
-    m.box("plastic", "cross recess", "#2a2d31", (2.6, 0.6, 0.05), (0, 0, -0.02))
-    m.box("plastic", "cross recess", "#2a2d31", (0.6, 2.6, 0.05), (0, 0, -0.02))
-    m.cylinder("metal", "shank", "#a9aeb4", 1.25, h - head, (0, 0, head + (h - head) / 2), sections=24)
-    z = head + 0.5
-    while z < h - 0.3:
-        m.cylinder("metal", "thread", "#c3c7cc", 1.5, 0.22, (0, 0, z), sections=24)
-        z += 0.5
+    shank = M3_SHANK
+    head = max(1.6, h - shank)
+    tip = 0.3
+    m.add("metal", "thread", "#b4b9bf", thread(3.0, 0.5, tip, shank + 0.05))
+    m.cylinder("metal", "thread", "#b4b9bf", 1.15, tip, (0, 0, tip / 2), sections=24)
+    # Pan head: a short cylinder with a rounded crown (a squashed sphere cap), then a cross recess.
+    side = head * 0.55
+    m.cylinder("metal", "head", "#c8ccd1", w / 2, side, (0, 0, shank + side / 2), sections=48)
+    t = np.linspace(0, np.pi / 2, 12)
+    profile = np.array([(0.0, 0.0)] + [((w / 2) * np.cos(a), (head - side) * np.sin(a)) for a in t[:-1]]
+                       + [(0.0, head - side)])
+    crown = trimesh.creation.revolve(profile, sections=48)
+    if crown.volume < 0:
+        crown.invert()
+    crown.apply_translation((0, 0, shank + side))
+    m.add("metal", "head", "#c8ccd1", crown)
+    for size in ((2.9, 0.62), (0.62, 2.9)):
+        m.box("plastic", "cross recess", "#2a2d31", (*size, 0.05), (0, 0, shank + head + 0.005))
 
 
 def bearing(m, dims):
