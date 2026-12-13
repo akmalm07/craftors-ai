@@ -13,11 +13,39 @@ from craftors.catalog import CATALOG
 from craftors.engineering_types import SystemRequest
 from craftors.geometry import export_glb, placed_anchors
 
-MODELED = ["esp32-devkit", "oled-128x64", "ir-beam-emitter", "ir-beam-receiver", "bme280-board", "soil-sensor-i2c",
-           "pump-3v", "servo-sg92r", "tact-switch", "power-bus", "npn-driver"]
-# Details drawn past the envelope on purpose: header pins under the DevKitC, switch legs, wire stubs.
-OUTSIDE = {"esp32-devkit": ("header", "pins"), "tact-switch": ("legs",), "pump-3v": ("wire", "inlet"),
-           "servo-sg92r": ("wire",)}
+MODELED = sorted(CATALOG)
+# Details drawn past the envelope on purpose: header pins under boards, switch and LED legs, wire stubs.
+OUTSIDE = {"esp32-devkit": ("header", "pins"), "arduino-nano": ("header",), "oled-096": ("header",),
+           "display": ("header",), "tact-switch": ("legs",), "button": ("legs",), "switch": ("legs",),
+           "led": ("legs",), "connector": ("legs",), "pump-3v": ("wire", "inlet"), "servo-sg92r": ("wire",),
+           "servo": ("wire",), "battery": ("wire",), "compact-battery": ("wire",)}
+
+
+def test_every_catalog_part_has_a_model_and_says_where_it_comes_from():
+    for key in CATALOG:
+        assert visuals.build(key, CATALOG[key]["dimensions"]) is not None, key
+        entry = visuals.SOURCES[key]
+        assert entry["assumed"], key  # Every model states what is drawn for illustration.
+        assert entry["source"] is None or entry["source"].startswith("https://"), key
+
+
+def test_pico_and_nano_follow_their_published_pinouts():
+    pico = visuals.build("rp2040-pico", CATALOG["rp2040-pico"]["dimensions"])
+    xy = lambda name: [tuple(a["p"][:2]) for a in pico.anchors[name]]
+    # 40 pins in two rows 17.78 mm apart at 2.54 mm; pin 1 (GP0) and pin 40 (VBUS) at the USB end, opposite sides.
+    rows = sorted({round(a["p"][1], 2) for name in visuals.PICO_LEFT + visuals.PICO_RIGHT for a in pico.anchors[name]
+                   if abs(a["p"][1]) > 1})  # The SWD ground pad sits on the centre line.
+    assert rows == [-8.89, 8.89]
+    (x1, y1), (x40, y40) = xy("gp0")[0], xy("vbus")[0]
+    assert x1 == x40 == min(p[0] for name in visuals.PICO_LEFT for p in xy(name)) and y1 * y40 < 0
+    assert abs(x1 + 19 * 2.54 / 2) < 1e-6  # 20 pins per side, centred on the 51 mm board.
+    assert abs(xy("gp1")[0][0] - x1 - 2.54) < 1e-6 and len(xy("gnd")) == 8  # Pins 3, 8, 13, 18, 23, 28, 38 and the SWD pad; pin 33 is AGND.
+    nano = visuals.build("arduino-nano", CATALOG["arduino-nano"]["dimensions"])
+    ys = {round(nano.anchors[name][0]["p"][1], 2) for name in visuals.NANO_D13_SIDE + visuals.NANO_D12_SIDE}
+    assert sorted(ys) == [-7.62, 7.62]
+    assert nano.anchors["d13"][0]["p"][0] == nano.anchors["d12"][0]["p"][0] == min(
+        a["p"][0] for points in nano.anchors.values() for a in points)
+    assert len(nano.anchors["gnd"]) == 2
 
 
 def node(model, *words):
@@ -150,3 +178,23 @@ def test_an_unwired_pin_fails():
     broken["nets"] = [row for row in broken["nets"] if not (row["part"] == "button-1" and row["pin"] == "b")]
     rows = [row for row in system.electrical_checks(broken) if row["code"] == "SYS_PIN_CONNECTED" and row["status"] == "FAIL"]
     assert rows and "b" in rows[0]["message"]
+
+
+@pytest.mark.parametrize("name", sorted(BLOCKS))
+def test_every_wire_joins_pins_at_the_same_voltage(name):
+    plan = system.synthesize(SystemRequest(name=name, blocks=BLOCKS[name]))
+    rows = [row for row in system.electrical_checks(plan) if row["code"] == "SYS_WIRE_VOLTAGE"]
+    assert [row["status"] for row in rows] == ["PASS"], rows
+    assert rows[0]["actual"] == len(system.wires(plan))
+
+
+def test_a_wire_between_different_voltages_fails():
+    # Move the servo's supply from the 5 V rail to the 3.3 V rail: the check must name both ends and both levels.
+    plan = system.synthesize(SystemRequest(name="f", blocks=BLOCKS["feeder"]))
+    broken = copy.deepcopy(plan)
+    for row in broken["nets"]:
+        if row["part"] == "servo" and row["pin"] == "vcc":
+            row["peer_pin"] = "v3v3"
+    rows = [row for row in system.electrical_checks(broken) if row["code"] == "SYS_WIRE_VOLTAGE"]
+    assert rows and all(row["status"] == "FAIL" for row in rows)
+    assert "servo.vcc (5 V)" in rows[0]["message"] and "power-bus.v3v3 (3.3 V)" in rows[0]["message"]

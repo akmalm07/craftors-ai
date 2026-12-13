@@ -695,6 +695,7 @@ def electrical_checks(plan):
         checks.append({"code": "SYS_PIN_CONNECTED", "status": "FAIL" if loose else "PASS",
                        "message": f"{row['id']}: " + (f"pin(s) {', '.join(loose)} are not wired to anything." if loose
                                                        else "every pin is wired.")})
+    checks.extend(wire_voltage_checks(plan))
     addresses = plan["i2c"]
     if addresses:
         checks.append({"code": "SYS_I2C_ADDRESSES", "status": "PASS",
@@ -706,6 +707,37 @@ def electrical_checks(plan):
         checks.append({"code": "SYS_POWER_BUDGET", "status": "PASS" if value <= limit else "FAIL",
                        "message": f"{label} {value:g} mA against a {limit:g} mA limit.", "actual": value,
                        "expected": limit, "unit": "mA"})
+    return checks
+
+
+def wires(plan):
+    """Every physical wire as a pair of "part.pin" ends, each listed once."""
+    ends = {tuple(sorted((row["from"], row["to"]))) for row in pin_rows(plan)}
+    for row in plan["nets"]:
+        if "peer" in row:
+            ends.add(tuple(sorted((f"{row['part']}.{row['pin']}", f"{row['peer']}.{row['peer_pin']}"))))
+    return sorted(ends)
+
+
+def wire_voltage_checks(plan):
+    """Both ends of every wire must sit at the same nominal voltage (catalog pin levels, within 0.25 V). A pin with
+    no fixed level (a switch contact, a motor terminal) takes the level of what it connects to, so it passes."""
+    catalog = {row["id"]: row["catalog_id"] for row in plan["parts"]}
+    level = lambda end: CATALOG[catalog[end.split(".")[0]]]["pins"].get(end.split(".", 1)[1])
+    checks, passive, matched = [], 0, 0
+    for a, b in wires(plan):
+        va, vb = level(a), level(b)
+        if va is None or vb is None:
+            passive += 1
+        elif abs(va - vb) > .25:
+            checks.append({"code": "SYS_WIRE_VOLTAGE", "status": "FAIL", "actual": va, "expected": vb, "unit": "V",
+                           "message": f"{a} ({va:g} V) is wired to {b} ({vb:g} V)."})
+        else:
+            matched += 1
+    if not checks:
+        checks.append({"code": "SYS_WIRE_VOLTAGE", "status": "PASS", "actual": matched + passive,
+                       "message": f"{matched} wires join pins at the same voltage; {passive} reach a passive pin "
+                                  "(switch contact or motor terminal) that takes the level it is connected to."})
     return checks
 
 
