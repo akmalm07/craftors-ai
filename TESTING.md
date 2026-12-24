@@ -77,3 +77,11 @@ npx playwright test -g "Library|Production"
 ```
 
 Set `CRAFTORS_SEED_LIBRARY=0` to skip library publishing at startup. The first publish compiles 200 products, which takes about 5 minutes.
+
+## Carrier boards (2026-12-23)
+
+- Python: 304 passed, 6 skipped, 2 expected failures. Five of the skips are KiCad ERC/DRC checks, because `kicad-cli` was not installed.
+- Playwright: all 18 tests passed against a native API and Next.js development server. The "Inside view" test now also opens the Circuit board tab, loads both previews and downloads the fabrication files.
+- `tests/test_carrier_pcb.py` damages a finished board (missing track, short, swapped net, tight gap, copper off the board, overloaded track) and expects the matching check to fail.
+- Run the browser suite with the default plan limits. The Library test expects a guest to reach the project limit.
+- Not verified: opening the files in KiCad, a fabricator's review, or a built board.
