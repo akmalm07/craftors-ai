@@ -71,6 +71,8 @@ def is_cancelled(job_id):
         return not job or job.status == "cancelled"
 
 
+FIRMWARE_TIMEOUT = int(os.environ.get("CRAFTORS_TARGET_BUILD_TIMEOUT", "900")) + 60
+
 async def bounded(coroutine, timeout, job_id=None, message="The operation timed out. Simplify the design and try again."):
     task = asyncio.create_task(coroutine)
     started = time.monotonic()
@@ -150,7 +152,9 @@ class Hooks:
     async def build(self, spec, artifact_id, job_id):
         directory = revision_dir(artifact_id)
         return await bounded(geometry({"action": "build", "spec": spec.model_dump(mode="json"),
-                                       "output": str(directory)}, directory / ".build"), 110, job_id)
+                                       "output": str(directory)}, directory / ".build"),
+                             # A synthesized product's ESP32 build compiles the Arduino core on a cold cache.
+                             FIRMWARE_TIMEOUT if spec.engineering.system else 110, job_id)
 
 
 def verification_note(report):
@@ -158,7 +162,10 @@ def verification_note(report):
     if not summary.get("tests"):
         return ""
     compiles = len(summary.get("iterations", []))
-    text = (f"Verification: {summary['passed']} of {summary['tests']} tests passed"
+    applicable = summary["tests"] - summary.get("not_applicable", 0)
+    if not applicable:
+        return ""
+    text = (f"Verification: {summary['passed']} of {applicable} applicable tests passed"
             f" ({summary['ai_generated']} AI-generated)")
     text += f" after {compiles} design iterations." if compiles > 1 else "."
     if summary["failed"]:
@@ -295,6 +302,10 @@ async def run_job(job_id):
         else:
             confirmation = "Revision saved." if manifest.get("exports") else "Engineering revision saved."
         summary = verification_note(report)
+        if result.engineering.system:
+            # Describe what was built from the specification; the AI's prose may name parts it did not choose.
+            from .system import describe
+            answer, summary = describe(result, report), ""
         finish(job_id, project.id, base_id, revision,
                " ".join(part for part in (answer, gaps, assembly, summary, confirmation) if part).strip()
                if req.prompt else None)

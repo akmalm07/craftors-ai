@@ -123,6 +123,53 @@ class PCBConstraints(EngineeringModel):
     programming_interface: Literal["swd", "usb", "uart", "spi", "none"] | None = None
 
 
+BlockKind = Literal["item_input", "display", "temperature_sensor", "soil_moisture_sensor", "water_pump",
+                    "servo_dispenser", "button"]
+
+
+class CountedItem(EngineeringModel):
+    """A flat object a slot accepts and counts: a coin, token, chip, card or ticket. Its size is not built in: the
+    request states it or research finds it, and source_url records where it came from."""
+    name: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()'-]*$")
+    width_mm: float = Field(ge=6.5, le=80, description="Largest dimension across the slot (a disc's diameter).")
+    thickness_mm: float = Field(ge=0.8, le=20)
+    length_mm: float | None = Field(default=None, ge=6.5, le=100, description=(
+        "Extent in the falling direction when it differs from width_mm (a card standing on its short edge). "
+        "Omit for a disc."))
+    value: int = Field(default=0, ge=0, le=10_000_000, description=(
+        "Value of one item in the smallest unit of the block's value display (cents for US dollars). 0 counts "
+        "items without a value."))
+    source_url: str | None = Field(default=None, max_length=400, description="Where the dimensions were found.")
+
+
+class SystemBlock(EngineeringModel):
+    """One requested function. The synthesizer turns it into parts, pins, firmware and geometry."""
+    kind: BlockKind
+    count: int = Field(default=1, ge=1, le=8)
+    items: list[CountedItem] = Field(default_factory=list, max_length=6, description=(
+        "item_input only: one item per slot, in slot order, each with its measured size."))
+    value_prefix: str | None = Field(default=None, max_length=4, pattern=r'^[^"\x5c]*$', description=(
+        "item_input: printed before the total value, such as $."))
+    value_decimals: int = Field(default=0, ge=0, le=3, description=(
+        "item_input: decimal places of the value unit (2 when values are in cents)."))
+    threshold: float | None = Field(default=None, ge=-40, le=2000, description=(
+        "soil_moisture_sensor: water below this raw reading (200 dry to 2000 wet). temperature_sensor: alert above "
+        "this temperature in °C."))
+    interval_s: int | None = Field(default=None, ge=1, le=604800, description=(
+        "Sampling period for sensors, or the feeding period for servo_dispenser."))
+    run_s: int | None = Field(default=None, ge=1, le=120, description="water_pump: maximum run per watering.")
+    purpose: Literal["manual_feed", "reset_total", "general"] | None = None
+
+
+class SystemRequest(EngineeringModel):
+    """The unified engineering specification: the single source the CAD, wiring, BOM and firmware derive from."""
+    name: str = Field(default="Electromechanical product", min_length=1, max_length=80)
+    blocks: list[SystemBlock] = Field(min_length=1, max_length=10)
+    controller: Literal["esp32-devkit"] = "esp32-devkit"
+    power: Literal["usb"] = "usb"
+    material: Literal["PLA", "PETG", "ABS"] = "PETG"
+
+
 class EngineeringSpec(EngineeringModel):
     subsystems: list[Subsystem] = Field(default_factory=list, max_length=5)
     profile_id: Identifier | None = None
@@ -134,6 +181,7 @@ class EngineeringSpec(EngineeringModel):
     assembly_steps: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=24)
     open_issues: list[Annotated[str, Field(max_length=350)]] = Field(default_factory=list, max_length=20)
     verification_tests: list[VerificationTest] = Field(default_factory=list, max_length=40)
+    system: SystemRequest | None = None
 
 
 class Finding(EngineeringModel):
@@ -154,6 +202,9 @@ class Finding(EngineeringModel):
     rule_id: str | None = None
     source_url: str | None = None
     evidence: str | None = None
+    # Where the check happened, in world millimetres (Z up), so the Verify run can animate it: a falling item's path,
+    # a beam line, an opening. Display data only; the verdict is in status, actual and expected.
+    scene: dict[str, object] | None = None
     suggested_fixes: list[str] = Field(default_factory=list)
     automatic_repair: bool = False
     requires_user_approval: bool = False

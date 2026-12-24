@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
+    "test:unit": "node --test lib/measure.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

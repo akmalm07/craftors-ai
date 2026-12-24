@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Factory, FlaskConical, ArrowLeft, ArrowRight, ArrowUp, Box, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown,
   Circle, CircleAlert, CircuitBoard, Copy, Download, Eye, EyeOff, Focus, GitCompareArrows, Grid3X3, History, Layers3,
   LoaderCircle, Maximize, Move, PanelBottomClose, PanelLeftClose, PanelRightClose, Printer, Redo2, RotateCcw, Ruler,
-  Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
+  Cable, Clapperboard, Paperclip, ScanLine, Settings2, ShieldCheck, Slice, Sparkles, Square, Undo2, Upload, X } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { ApiError, api, asset, docs, guest, json, terminal, type AccountInfo, type Budget, type LimitDetail, type Detail, type Draft, type Job, type MotionPose, type Operation,
   type PreviewPart, type Project, type Revision, type Vector } from "@/lib/api";
@@ -19,11 +19,13 @@ import { BuilderCatalog } from "@/components/builder-catalog";
 import { ModulePicker } from "@/components/module-picker";
 import { MotionWorkspace } from "@/components/motion-study";
 import Viewport from "@/components/viewport";
+import type { LayerCut, MeasurePick, MeasureResult } from "@/components/scene";
 import { Production } from "@/components/production";
 import { LimitDialog, UsageMeter } from "@/components/plans";
 import { PrototypeShipping } from "@/components/prototype-shipping";
 import dynamic from "next/dynamic";
 const TestLab=dynamic(()=>import("@/components/test-lab").then(module=>module.TestLab),{ssr:false});
+const VerifyRun=dynamic(()=>import("@/components/verify-run").then(module=>module.VerifyRun),{ssr:false});
 
 type WorkspaceMode="AI"|"Manual";
 type ManualTool="model"|"wiring"|"print";
@@ -36,8 +38,10 @@ const stages:Record<string,string>={UNDERSTANDING:"Reading your brief",RESEARCHI
   "Repairing design":"Repairing failed tests",VERIFYING_PROPOSAL:"Verifying the proposed change"};
 const viewportTools=[
   {key:"grid",label:"Toggle grid",Icon:Grid3X3},{key:"wire",label:"Wireframe",Icon:ScanLine},{key:"section",label:"Section view",Icon:Square},
-  {key:"exploded",label:"Exploded view",Icon:Layers3},{key:"measure",label:"Measure distance",Icon:Ruler},{key:"gizmo",label:"Move component",Icon:Move},
+  {key:"exploded",label:"Exploded view",Icon:Layers3},{key:"layers",label:"Layer view",Icon:Slice},{key:"wiring",label:"Show wiring",Icon:Cable},
+  {key:"measure",label:"Measure along the surface",Icon:Ruler},{key:"gizmo",label:"Move component",Icon:Move},
 ] as const;
+const AXES:{key:LayerCut["axis"];label:string}[]=[{key:"z",label:"Height"},{key:"x",label:"Width"},{key:"y",label:"Depth"}];
 const suggestions=[
   ["Design a phone stand","Design a desktop smartphone stand with an adjustable width."],
   ["Build a Pi enclosure","Design a Raspberry Pi enclosure with ventilation, mounting holes, and a removable lid."],
@@ -74,17 +78,23 @@ export default function Workspace() {
   const [modulesOpen,setModulesOpen]=useState(false);
   const [motionPose,setMotionPose]=useState<MotionPose|null>(null);
   const [testLab,setTestLab]=useState(false);
+  // starting: Verify pressed, job not seen yet; running: the job is active; done: its results are the revision shown.
+  const [verifyRun,setVerifyRun]=useState<"starting"|"running"|"done"|null>(null);
   const [hidden,setHidden]=useState<string[]>([]);
   const [isolate,setIsolate]=useState(false);
   const [camera,setCamera]=useState("Isometric");
   const [orthographic,setOrthographic]=useState(false);
   const [reset,setReset]=useState(0);
-  const [flags,setFlags]=useState<Flags>({grid:true,wire:false,section:false,exploded:false,measure:false,gizmo:false});
-  const [points,setPoints]=useState<Vector[]>([]);
+  const [flags,setFlags]=useState<Flags>({grid:true,wire:false,section:false,exploded:false,layers:false,wiring:false,measure:false,gizmo:false});
+  const [cut,setCut]=useState<{axis:LayerCut["axis"];fraction:number;flip:boolean;xray:boolean}>({axis:"z",fraction:.6,flip:false,xray:false});
+  const [measureResult,setMeasureResult]=useState<MeasureResult|null>(null);
+  const viewKey=`${flags.exploded}:${flags.measure}`;
+  // An undo step restores its own points, so it must not be cleared here.
+  useEffect(()=>{if(!applying.current)setPoints([]);setMeasureResult(null);},[viewKey]);
+  const [points,setPoints]=useState<MeasurePick[]>([]);
   const [prompt,setPrompt]=useState("");
   const [mode,setMode]=useState<"local"|"provider">("local");
   const [modeTouched,setModeTouched]=useState(false);
-  const [redo,setRedo]=useState<string[]>([]);
   const [compareId,setCompareId]=useState<string|null>(null);
   const [comparison,setComparison]=useState<{revision:Revision;diff:Difference}|null>(null);
   const [exportPart,setExportPart]=useState("assembly");
@@ -103,6 +113,13 @@ export default function Workspace() {
   const hasActive=!!job&&!terminal(job.status);
   const disabled=Boolean(data?.example||busy||hasActive||playback);
   const stage=job&&(stages[job.stage]??job.stage);
+  useEffect(()=>{
+    // begin() marks itself busy in the same update that opens the run, and stores the queued job before it clears busy,
+    // so "not busy and nothing active" means the job never started (an error or a locked revision) or has finished.
+    if(verifyRun==="starting"&&hasActive)setVerifyRun("running");
+    else if(verifyRun==="starting"&&!busy)setVerifyRun("done");
+    else if(verifyRun==="running"&&!hasActive&&!loading)setVerifyRun("done");
+  },[verifyRun,hasActive,loading,busy]);
   const units=session?.user?.settings.units||"mm";
   const provider=session?.providers.find(provider=>provider.name===(session.user?.settings.provider||session.default_provider));
 
@@ -163,7 +180,7 @@ export default function Workspace() {
       stream.close();
       window.clearInterval(timer);
       if(next.status==="failed")setError(next.error||"The design could not be compiled.");
-      if(next.status==="completed"&&next.revision_id){setRedo([]);setCompareId(null);}
+      if(next.status==="completed"&&next.revision_id)setCompareId(null);
       void refresh().then(()=>{
         if(alive)setJob(current=>current?.id===next.id&&!terminal(current.status)?next:current);
         loadBudget();
@@ -276,27 +293,87 @@ export default function Workspace() {
       router.push(`/projects/${target.id}`);
     }catch(e){setError((e as Error).message);}finally{setBusy(false);}
   }
-  async function restore(target:string,action:"restore"|"undo"|"redo"="restore"){
-    if(disabled||!revision||target===revision.id)return;
+  async function restore(target:string){
+    if(disabled||!revision||target===revision.id)return false;
     setBusy(true);setError("");
     try{
       await api(`/projects/${id}/revisions/${target}/restore`,{method:"POST"});
-      if(action==="undo")setRedo(items=>[revision.id,...items]);
-      else if(action==="redo")setRedo(items=>items.slice(1));
-      else setRedo([]);
       setCompareId(null);
       await refresh();
-    }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+      return true;
+    }catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}
   }
+  /* One undo timeline for every change in the workspace: design revisions (builds, edits, restores) and view
+     changes (hidden parts, isolate, view toggles, the layer cut and measuring points). Ctrl+Z undoes the most
+     recent change of either kind; Ctrl+Shift+Z or Ctrl+Y redoes it. A burst of changes, such as dragging the cut
+     slider, is one step. */
+  const view={hidden,isolate,flags,cut,points};
+  type View=typeof view;
+  type Step={kind:"view";state:View}|{kind:"revision";id:string};
+  const [past,setPast]=useState<Step[]>([]);
+  const [future,setFuture]=useState<Step[]>([]);
+  const settled=useRef<View|null>(null);
+  const burst=useRef<number|null>(null);
+  const applying=useRef(false);
+  const lastRevision=useRef<string|null>(null);
+  const revisionMove=useRef(false);
+  const historyKey=JSON.stringify(view);
+  useEffect(()=>{
+    if(settled.current===null||applying.current){settled.current=view;applying.current=false;return;}
+    if(burst.current===null){const before=settled.current;setPast(old=>[...old.slice(-199),{kind:"view",state:before}]);setFuture([]);}
+    else window.clearTimeout(burst.current);
+    burst.current=window.setTimeout(()=>{burst.current=null;settled.current=view;},450);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[historyKey]);
+  useEffect(()=>{
+    const current=revision?.id??null, before=lastRevision.current;
+    lastRevision.current=current;
+    if(revisionMove.current){revisionMove.current=false;return;}
+    if(before&&current&&before!==current){setPast(old=>[...old.slice(-199),{kind:"revision",id:before}]);setFuture([]);}
+  },[revision?.id]);
+  function applyView(state:View){
+    applying.current=JSON.stringify(state)!==historyKey;  // No re-render, no effect to clear the flag.
+    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;}
+    settled.current=state;
+    setHidden(state.hidden);setIsolate(state.isolate);setFlags(state.flags);setCut(state.cut);setPoints(state.points);
+  }
+  async function step(direction:"undo"|"redo"){
+    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;settled.current=view;}
+    const from=direction==="undo"?past:future, setFrom=direction==="undo"?setPast:setFuture,
+          setTo=direction==="undo"?setFuture:setPast;
+    let next=from[from.length-1];
+    // With nothing recorded yet (for example after a reload), undo steps back to the parent revision.
+    if(!next&&direction==="undo"&&revision?.parent_id)next={kind:"revision",id:revision.parent_id};
+    if(!next)return;
+    if(next.kind==="view"){
+      setTo(old=>[...old,{kind:"view",state:view}]);setFrom(old=>old.slice(0,-1));applyView(next.state);return;
+    }
+    if(disabled||!revision)return;
+    const here=revision.id;
+    revisionMove.current=true;
+    if(await restore(next.id)){setTo(old=>[...old,{kind:"revision",id:here}]);setFrom(old=>old.slice(0,-1));}
+    else revisionMove.current=false;
+  }
+  const canUndo=past.length>0||Boolean(revision?.parent_id);
+  const canRedo=future.length>0;
+  const undoBlocked=(direction:"undo"|"redo")=>{
+    const next=(direction==="undo"?past:future).at(-1)??(direction==="undo"&&revision?.parent_id?{kind:"revision"}:null);
+    return !next||(next.kind==="revision"&&disabled);
+  };
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       const target=e.target as HTMLElement;
-      if(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable)return;
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){
-        const previous=e.shiftKey?redo[0]:revision?.parent_id;
-        if(previous&&!disabled){e.preventDefault();void restore(previous,e.shiftKey?"redo":"undo");}
+      const typing=target.tagName==="TEXTAREA"||target.tagName==="SELECT"||target.isContentEditable||
+        (target.tagName==="INPUT"&&!["range","checkbox","radio","button"].includes((target as HTMLInputElement).type));
+      if(typing)return;  // Text fields keep their own undo.
+      const key=e.key.toLowerCase();
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(key==="z"||key==="y")){
+        e.preventDefault();
+        void step(key==="y"||e.shiftKey?"redo":"undo");
+        return;
       }
       if(e.key==="Escape"){setExportOpen(false);setPoints([]);setFlags(old=>({...old,measure:false,gizmo:false}));}
+      if(e.key==="Backspace"&&flags.measure&&points.length){e.preventDefault();setPoints(old=>old.slice(0,-1));}
       if(e.key==="0"){setCamera("Isometric");setReset(n=>n+1);}
     }
     window.addEventListener("keydown",shortcut);
@@ -330,7 +407,17 @@ export default function Workspace() {
   const visibleParts=draftParts??parts;
   const hiddenParts=draftParts?[]:isolate&&selected?parts.filter(part=>part.id!==selected).map(part=>part.id):hidden;
   const formats=exportPart==="assembly"?revision?.manifest.exports:parts.find(part=>part.id===exportPart)?.formats;
-  const measured=points.length===2?Math.hypot(...points[0].map((value,index)=>value-points[1][index])):null;
+  const scale=units==="in"?25.4:1;
+  const length=(mm:number)=>`${(mm/scale).toFixed(2)} ${units}`;
+  // Layer view: the cut runs across the visible parts' combined bounds, in assembly millimetres.
+  const shown=visibleParts.filter(part=>!hiddenParts.includes(part.id)&&part.world_bounds);
+  const axisIndex={x:0,y:1,z:2}[cut.axis];
+  const span=shown.length?[Math.min(...shown.map(part=>part.world_bounds![0][axisIndex])),Math.max(...shown.map(part=>part.world_bounds![1][axisIndex]))]:[0,0];
+  const cutValue=span[0]+(span[1]-span[0])*cut.fraction;
+  const layer:LayerCut|null=flags.layers&&!draftParts&&shown.length?{axis:cut.axis,value:cutValue,flip:cut.flip,xray:cut.xray}:null;
+  const atCut=layer?shown.filter(part=>part.world_bounds![0][axisIndex]<=cutValue&&part.world_bounds![1][axisIndex]>=cutValue):[];
+  const hasPins=parts.some(part=>part.pins&&Object.keys(part.pins).length);
+  const connections=revision?.design.graph.connections??[];
   const displayedReport=(job?.status==="failed" || (job?.status==="completed" && !job.revision_id)) && job.report
     && (!job.report.verified_revision_id || job.report.verified_revision_id===revision?.id)?job.report:revision?.manifest.engineering_report;
   if(loading)return <div className="workspace-root"><header className="workspace-header"><Brand/></header><Loading/></div>;
@@ -351,12 +438,16 @@ export default function Workspace() {
       <div className="workspace-actions">
         {data.example&&<button className="button" onClick={()=>void copy()} disabled={busy}><Copy size={15}/> {data.example?.startsWith("lib:")?"Use this design":"Make a copy"}</button>}
         <button className="button primary verify-button" disabled={disabled||!revision} onClick={()=>{
-          if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));void begin([],"",undefined,true);
+          if(manualTool!=="model")changeMode("Manual");setBottom("Validation");setLayout(old=>({...old,bottom:true}));
+          setVerifyRun("starting");void begin([],"",undefined,true);
         }} title={revision?"Run engineering checks for the saved revision":"Build a revision to verify"}><ShieldCheck size={17}/> Verify</button>
         <button className="button" disabled={!revision||!revision.manifest.verification?.length} onClick={()=>setTestLab(true)}
           title={revision?.manifest.verification?.length?"Watch simulations of the physical tests":"Build a verified revision to test"}>
           <FlaskConical size={16}/> Test</button>
         {testLab&&revision&&<TestLab project={id} revision={revision} onClose={()=>setTestLab(false)}/>}
+        {verifyRun&&revision&&<VerifyRun project={id} revision={revision} stage={stage||null}
+          running={verifyRun!=="done"} failed={verifyRun!=="done"?null:job?.status==="failed"?(job.error||"the checks could not run"):error||null}
+          onClose={()=>setVerifyRun(null)}/>}
         {revision&&<div className="export-control"><button className="button" aria-expanded={exportOpen} onClick={()=>setExportOpen(!exportOpen)}>
           <Download size={15}/> Export <ChevronDown size={13}/></button>
           {exportOpen&&<div className="export-menu">
@@ -473,10 +564,11 @@ export default function Workspace() {
               </aside>
             </div>:<><Viewport project={id} revision={playback?playback.base:revision}
               draftParts={draftParts} draftKey={playback?.draft.token} onDraftReady={setReadyDraft} {...flags}
-              {...(draftParts?{exploded:false,gizmo:false,measure:false}:null)}
+              {...(draftParts?{exploded:false,gizmo:false,measure:false}:null)} layer={layer} measurePoints={points}
+              onMeasureResult={setMeasureResult}
               view={camera} orthographic={orthographic} reset={reset} selected={selected} hidden={hiddenParts}
               motionPose={draftParts?null:motionPose} onSelect={setSelected}
-              onMeasure={point=>setPoints(old=>old.length===1?[old[0],point]:[point])}
+              onMeasure={pick=>setPoints(old=>[...old.slice(-11),pick])}
               onMove={(part,position)=>{
                 if(!revision)return;
                 const stored=revision.design.graph.components.find(item=>item.id===part);
@@ -491,8 +583,25 @@ export default function Workspace() {
               <span><Circle size={8} fill="currentColor"/> Live draft</span>
               <strong>{frame.action} · {frame.part.name}</strong>
             </div>}
+            {layer&&<div className="layer-panel" role="group" aria-label="Layer view">
+              <div className="layer-axes">{AXES.map(axis=><button key={axis.key} aria-pressed={cut.axis===axis.key}
+                onClick={()=>setCut(old=>({...old,axis:axis.key}))}>{axis.label}</button>)}</div>
+              <label><span>Cut at <strong data-testid="layer-value">{length(cutValue-span[0])}</strong> of {length(span[1]-span[0])}</span>
+                <input type="range" min={0} max={1} step={.005} value={cut.fraction} aria-label="Cut position"
+                  onChange={e=>setCut(old=>({...old,fraction:+e.target.value}))}/></label>
+              <div className="layer-options">
+                <label><input type="checkbox" checked={cut.flip} onChange={e=>setCut(old=>({...old,flip:e.target.checked}))}/> Keep the other side</label>
+                <label><input type="checkbox" checked={cut.xray} onChange={e=>setCut(old=>({...old,xray:e.target.checked}))}/> See-through housing</label>
+              </div>
+              <p data-testid="layer-contents"><span>At this cut</span>{atCut.length?atCut.map(part=>part.name).join(", "):"Nothing"}</p>
+            </div>}
             <div className="viewport-caption">{visibleParts.length>0?`${visibleParts.length} PART${visibleParts.length===1?"":"S"} · ${units.toUpperCase()}`:"ASSEMBLY ORIGIN"}
-              {!draftParts&&flags.measure&&<span> · {measured!==null?`${(measured/(units==="in"?25.4:1)).toFixed(2)} ${units}`:points.length===1?"Pick the second point":"Pick the first point"}</span>}
+              {!draftParts&&flags.measure&&<span data-testid="measure-readout"> · {measureResult?
+                `Along surface ${length(measureResult.surface)} · straight ${length(measureResult.straight)} · ${measureResult.points} points`+
+                (measureResult.onSurface?"":" · part of the path is not on one surface"):
+                points.length===1?"Click the next point":"Click a point on the model"}</span>}
+              {!draftParts&&flags.wiring&&<span> · {flags.exploded?"Wiring hides in the exploded view":!connections.length?"No wiring in this design":
+                hasPins?`${connections.length} wires`:"Rebuild this revision to show wires in 3D"}</span>}
             </div>
           </div>
           <div className="builder-bottom">
@@ -583,10 +692,10 @@ export default function Workspace() {
     <footer className="workspace-footer"><span><Circle size={8} fill="currentColor"/> {hasActive?stage:"Engineering workspace"}</span>
       {hasActive&&!waitingApproval&&workspaceMode==="Manual"&&<button className="button" onClick={()=>{if(job)api<Job>(`/jobs/${job.id}/cancel`,{method:"POST"}).then(next=>{setPlayback(null);setJob(next);void refresh();}).catch(e=>setError(e.message));}}>Cancel job</button>}
       <div>
-        <button className="icon-button" aria-label="Undo revision" title="Undo revision (Ctrl+Z)" disabled={disabled||!revision?.parent_id}
-          onClick={()=>{if(revision?.parent_id)void restore(revision.parent_id,"undo");}}><Undo2 size={15}/></button>
-        <button className="icon-button" aria-label="Redo revision" title="Redo revision (Ctrl+Shift+Z)" disabled={disabled||!redo.length}
-          onClick={()=>{if(redo[0])void restore(redo[0],"redo");}}><Redo2 size={15}/></button>
+        <button className="icon-button" aria-label="Undo" title="Undo the last change (Ctrl+Z)" disabled={!canUndo||undoBlocked("undo")}
+          onClick={()=>void step("undo")}><Undo2 size={15}/></button>
+        <button className="icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled={!canRedo||undoBlocked("redo")}
+          onClick={()=>void step("redo")}><Redo2 size={15}/></button>
         <span>{units.toUpperCase()}</span>
       </div>
     </footer>

@@ -26,7 +26,7 @@ test("A, D, E, F · Generate, edit, reject invalid input, restore and export",as
   await page.getByLabel("Width",{exact:true}).fill("100");
   await page.getByRole("button",{name:"Regenerate design"}).click();
   await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Undo revision"})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Undo",exact:true})).toBeEnabled();
   await page.getByRole("button",{name:"Export",exact:true}).click();
   const modelDownload=page.waitForEvent("download");
   await page.getByRole("link",{name:"STL",exact:true}).click();
@@ -440,4 +440,163 @@ test("Production · hand off first articles under the customer's NDA",async({pag
   expect(await panel.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThan(2);
   await zip.scrollIntoViewIfNeeded();
   await page.screenshot({path:"output/playwright/manufacturer-handoff-mobile.png"});
+});
+
+test("Inside view · measure along the surface, cut through layers and show the wiring",async({page})=>{
+  // A synthesized product also compiles its firmware, which takes minutes rather than seconds.
+  test.setTimeout(720_000);
+  await create(page,"Plant waterer inside view");
+  await page.getByLabel("Design mode").selectOption("local");
+  await page.getByRole("textbox",{name:"Message Craftors"}).fill("An automatic plant watering system that waters my plant when the soil is dry, with a display.");
+  await page.getByRole("button",{name:"Send message",exact:true}).click();
+  await expect(page.getByText(/Revision saved\./).last()).toBeVisible({timeout:660_000});
+  const canvas=page.locator(".viewport-shell canvas");
+  const caption=page.locator(".viewport-caption");
+  await expect(canvas).toBeVisible();
+
+  // Wiring: every wire is drawn in 3D and names both of its ends on hover.
+  const wiring=page.getByRole("button",{name:"Show wiring"});
+  await wiring.click();
+  await expect(caption).toContainText(/\d+ wires/);
+  const wires=Number((await caption.textContent())!.match(/(\d+) wires/)![1]);
+  expect(wires).toBeGreaterThan(5);
+  await page.screenshot({path:"output/playwright/inside-wiring.png"});
+  await wiring.click();
+  await expect(caption).not.toContainText(/wires/);
+
+  // Layers: each axis cuts the model and lists the parts at the cut.
+  await page.getByRole("button",{name:"Layer view"}).click();
+  const panel=page.getByRole("group",{name:"Layer view"});
+  const slider=panel.getByRole("slider",{name:"Cut position"});
+  const value=page.getByTestId("layer-value"), contents=page.getByTestId("layer-contents");
+  for(const axis of ["Height","Width","Depth"]){
+    await panel.getByRole("button",{name:axis,exact:true}).click();
+    await expect(panel.getByRole("button",{name:axis,exact:true})).toHaveAttribute("aria-pressed","true");
+    await slider.fill("0");
+    await expect(value).toHaveText("0.00 mm");
+    // Parts can stand apart (a pump outside the enclosure), so a cut may fall in a gap; some cut must meet parts.
+    let met=false;
+    for(const fraction of ["0.5","0.35","0.65","0.2","0.8"]){
+      await slider.fill(fraction);
+      await expect(value).not.toHaveText("0.00 mm");
+      if(!/Nothing/.test((await contents.textContent())||"")){met=true;break;}
+    }
+    expect(met).toBe(true);
+    await expect(contents).toContainText(/At this cut\S/);
+  }
+  await panel.getByRole("button",{name:"Height",exact:true}).click();
+  await slider.fill("0.3");
+  await panel.getByLabel("See-through housing").check();
+  await page.screenshot({path:"output/playwright/inside-layers.png"});
+  await panel.getByLabel("Keep the other side").check();
+  await expect(panel.getByLabel("Keep the other side")).toBeChecked();
+  await page.getByRole("button",{name:"Layer view"}).click();
+  await expect(panel).toBeHidden();
+
+  // Measuring: select a part first (clicks must still reach the model), then place points on the model.
+  // Isolating the shell leaves it alone in view, so every point lands on one part.
+  await page.getByRole("button",{name:"Enclosure shell",exact:true}).click();
+  await page.getByRole("button",{name:"Isolate selection"}).click();
+  await page.getByRole("button",{name:"Measure along the surface"}).click();
+  await expect(caption).toContainText("Click a point on the model");
+  const box=(await canvas.boundingBox())!;
+  const readout=page.getByTestId("measure-readout");
+  const place=async(x:number,y:number)=>page.mouse.click(box.x+box.width*x,box.y+box.height*y);
+  // Points on empty background place nothing, so walk a grid until two land on the model.
+  const grid=[.5,.42,.58,.34,.66].flatMap(y=>[.5,.42,.58,.34,.66,.26,.74].map(x=>[x,y]));
+  for(const [x,y] of grid){
+    await place(x,y);
+    await page.waitForTimeout(150);
+    if(/2 points/.test((await readout.textContent())||""))break;
+  }
+  await expect(readout).toContainText("2 points");
+  await expect(readout).not.toContainText("not on one surface");
+  const [surface,straight]=((await readout.textContent())!.match(/Along surface ([\d.]+) mm · straight ([\d.]+) mm/)||[]).slice(1).map(Number);
+  expect(straight).toBeGreaterThan(0);
+  expect(surface).toBeGreaterThanOrEqual(straight-.01);
+  await page.screenshot({path:"output/playwright/inside-measure.png"});
+  await page.keyboard.press("Backspace");
+  await expect(readout).toContainText("Click the next point");
+  await page.keyboard.press("Escape");
+  await expect(readout).toBeHidden();
+});
+
+test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on one timeline",async({page})=>{
+  test.setTimeout(180_000);
+  await create(page,"Undo timeline stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Stand body",exact:true}).click();
+  await page.getByLabel("Width",{exact:true}).fill("100");
+  await page.getByRole("button",{name:"Regenerate design"}).click();
+  await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("100");
+  // Three view changes after the edit: open the layer view, drag the cut (one step however long), hide the part.
+  await page.getByRole("button",{name:"Layer view",exact:true}).click();
+  const slider=page.getByRole("slider",{name:"Cut position"});
+  await slider.focus();
+  for(let i=0;i<6;i++) await slider.press("ArrowRight");
+  const moved=await slider.inputValue();
+  expect(Number(moved)).toBeGreaterThan(0.6);
+  await page.waitForTimeout(600);
+  await page.getByRole("button",{name:"Hide Stand body"}).click();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button",{name:"Hide Stand body"})).toBeVisible();
+  // Focus on the slider must not block the shortcut.
+  await slider.focus();
+  await page.keyboard.press("Control+z");
+  await expect(slider).toHaveValue("0.6");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("group",{name:"Layer view"})).toHaveCount(0);
+  // Next back is the design edit itself.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("80");
+  // Redo walks forward through the same steps, with either shortcut.
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByLabel("Width",{exact:true})).toHaveValue("100");
+  await page.keyboard.press("Control+y");
+  await expect(page.getByRole("group",{name:"Layer view"})).toBeVisible();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByRole("slider",{name:"Cut position"})).toHaveValue(moved);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
+  // Typing in a text field keeps the browser's own undo.
+  const box=page.getByLabel("Width",{exact:true});
+  await box.fill("120");
+  await box.press("Control+z");
+  await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
+});
+
+test("Verify run · Verify plays a 3D scene per check family from the real results",async({page})=>{
+  test.setTimeout(240_000);
+  await create(page,"Verify run stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await page.getByRole("button",{name:"Verify",exact:true}).click();
+  const run=page.getByRole("dialog",{name:"Verification run"});
+  await expect(run).toBeVisible();
+  // A stand verifies in about a second, so the run may already be playing; it ends on a summary.
+  await expect(run.getByTestId("verify-stage")).toContainText(/Showing 1 of|Running|Compiling|Starting/,{timeout:60_000});
+  await expect(run.getByTestId("verify-stage")).toContainText("Finished: 3 passed, 0 failed",{timeout:120_000});
+  // Replay plays the results again, one family at a time, each ticked as its scene starts.
+  await run.getByRole("button",{name:"Replay from the start"}).click();
+  await expect(run.getByTestId("verify-stage")).toContainText("Showing 1 of 3: Fit and collisions");
+  await expect(run.getByTestId("verify-print")).toHaveAttribute("data-status","WAIT");
+  await expect(run.getByTestId("verify-scene")).toHaveAttribute("data-scene","fit");
+  await expect(run.getByTestId("verify-fit")).toHaveAttribute("data-status","PASS");
+  await expect(run.getByTestId("verify-fit")).toContainText("1 solid part, no overlaps");
+  await expect(run.locator("canvas")).toBeVisible();
+  await page.screenshot({path:"output/playwright/verify-run-fit.png"});
+  // Families with no check for a stand are listed but skipped.
+  await expect(run.getByTestId("verify-item")).toHaveAttribute("data-status","NONE");
+  await expect(run.getByTestId("verify-fw")).toHaveAttribute("data-status","NONE");
+  // Next steps to the following family; clicking a row jumps to it.
+  await run.getByRole("button",{name:"Next check"}).click();
+  await expect(run.getByTestId("verify-scene")).not.toHaveAttribute("data-scene","fit");
+  await page.screenshot({path:"output/playwright/verify-run-next.png"});
+  await run.getByTestId("verify-fit").getByRole("button").click();
+  await expect(run.getByTestId("verify-scene")).toHaveAttribute("data-scene","fit");
+  await page.keyboard.press("Escape");
+  await expect(run).toHaveCount(0);
 });

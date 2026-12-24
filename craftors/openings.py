@@ -16,7 +16,8 @@ import math
 from .schema import CapSpec, Component, Feature
 
 # US Mint specifications: diameter and thickness in mm.
-COINS = {"quarter": (24.26, 1.75), "dime": (17.91, 1.35), "nickel": (21.21, 1.95), "penny": (19.05, 1.52)}
+COINS = {"quarter": (24.26, 1.75), "dime": (17.91, 1.35), "nickel": (21.21, 1.95), "penny": (19.05, 1.52),
+         "half_dollar": (30.61, 2.15), "dollar": (26.49, 2.00)}
 COIN_LENGTH_MARGIN, COIN_WIDTH_MARGIN = 1.5, 1.0
 LIP_WALL, LIP_MAX = 1.2, 3.0
 TRAY_RADIUS = 6.0

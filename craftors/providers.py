@@ -116,6 +116,27 @@ penny) or a slot of [length, width] mm, and keeps the cap fitted when the host i
 or cover for an existing opening from primitives or by guessing coordinates. A divided tray template names its
 compartments <tray id>.compartment-1 to -3 from -X to +X, so fit_lid can follow create_project_specification in the
 same plan. Every printable part must touch the assembly; verification fails parts that float or hang off their host.
+Electromechanical products: when the request needs functions (slots that detect, count or total inserted items, a
+display, temperature sensing, soil moisture and automatic watering, a scheduled servo food dispenser, buttons), build
+the whole product with the single operation {"tool":"create_system_product","system":{"name":"<short product name>",
+"blocks":[{"kind":"item_input","count":2,"value_prefix":"<unit symbol>","value_decimals":<0-3>,"items":[{"name":
+"<item>","width_mm":<n>,"thickness_mm":<n>,"value":<n>,"source_url":"<page the size came from>"}, ...]},
+{"kind":"display"}]}}.
+Block kinds: item_input (one item per slot: name, width_mm across the slot, thickness_mm, length_mm only when the
+falling extent differs from the width, value per item in the smallest unit, source_url; value_prefix and
+value_decimals format the total), display, temperature_sensor (threshold alert °C, interval_s),
+soil_moisture_sensor (threshold raw 200-2000), water_pump (run_s), servo_dispenser (interval_s between feedings),
+button (purpose manual_feed, reset_total or general).
+Item sizes and values are not built into the tool. Take them from the request, or research the official
+specification (web_search) and put the page in source_url; never guess them. When the request implies items without
+naming them (for example coin denominations of an unstated currency), do not ask: choose the most likely set (the
+currency the request's wording suggests, else US dollars), build it with the sizes your research found, state the
+choice in the message so the user can change it, and cite each size. Ask only when research found no size.
+The tool derives the parts, controller pin map, wiring, power budget, enclosure with slots, chutes, sensor pockets,
+display window and port openings, firmware and bill of materials from these blocks, so do not add hardware or
+primitives for these functions yourself. The context's system_candidate lists the blocks detected in the request
+and, under research_needed, what you must find before building: start from it, correct it when the request says
+otherwise, and never drop a requested function.
 Requested functions: list every function the user asked for in engineering.open_issues when this plan does not
 build it, for example counting, sensing, a display, lights or printed text labels, and say so in the message.
 Never describe an unbuilt function as integrated or prepared. Text labels cannot be modeled yet.

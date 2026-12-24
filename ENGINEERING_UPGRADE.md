@@ -94,5 +94,5 @@ Raw benchmark reports and downloaded ZIPs go under the output directory. The JSO
 | Knowledge and validation | `craftors/knowledge.py`, `craftors/knowledge_data/documents.json`, `craftors/knowledge_data/profiles.json`, `craftors/validation.py` | `craftors/catalog.py`, `craftors/geometry.py` |
 | Builds and handoff | `craftors/firmware.py`, `craftors/prototype.py` | `Dockerfile.backend` |
 | Workspace | `components/engineering-validation.tsx` | `app/projects/[id]/page.tsx`, `app/globals.css`, `lib/api.ts`, `components/scene.tsx` |
-| Verification and documentation | `tests/test_manufacturing.py`, `benchmarks/prompts.json`, `benchmarks/run.py`, `benchmarks/memory.py`, `ENGINEERING_UPGRADE.md`, `ENGINEERING_RESULTS.md` | `tests/test_api.py`, `e2e/workspace.spec.ts`, `README.md`, `AI_ENGINE.md` |
+| Verification and documentation | `tests/test_manufacturing.py`, `benchmarks/prompts.json`, `benchmarks/run.py`, `benchmarks/memory.py`, `ENGINEERING_UPGRADE.md`, `MVP_ACCEPTANCE.md` | `tests/test_api.py`, `e2e/workspace.spec.ts`, `README.md`, `AI_ENGINE.md` |
 
