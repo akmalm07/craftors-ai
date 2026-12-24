@@ -192,7 +192,38 @@ def test_a_failed_check_withholds_the_fabrication_files(tmp_path, monkeypatch):
 def test_kicad_accepts_every_board(routed, tmp_path):
     plan, _ = routed
     summary, rows = pcb_files.build(plan, tmp_path)
-    assert summary["kicad_checked"], [row for row in rows if row["code"].startswith("PCB_KICAD")]
+    found = [row for row in rows if row["code"].startswith("PCB_KICAD")]
+    assert summary["kicad_checked"] and len(found) == 2, found
+    assert all(row["message"].endswith("no errors.") for row in found), found  # No warnings either.
+
+
+@pytest.mark.skipif(not pcb_files.kicad_cli(), reason="kicad-cli is not installed")
+@pytest.mark.parametrize("suffix, pattern, replacement, code, kind", [
+    ("pcb", r"(?m)^\s*\(segment .*$", "", "PCB_KICAD_DRC", "unconnected_items"),
+    ("pcb", r"(\(segment .*?\(width )[\d.]+", r"\g<1>1.5", "PCB_KICAD_DRC", "shorting_items"),
+    ("sch", r'(\((?:global_)?label ")I2C_SDA"', r'\1I2C_SCL"', "PCB_KICAD_DRC", "net_conflict"),
+    ("sch", r"(?m)^\s*\(no_connect .*$", "", "PCB_KICAD_ERC", "pin_not_connected"),
+], ids=["missing tracks", "shorted tracks", "schematic differs", "loose pins"])
+def test_kicad_rejects_a_damaged_board(plant, tmp_path, suffix, pattern, replacement, code, kind):
+    pcb_files.build(plant[0], tmp_path)
+    path = tmp_path / f"carrier.kicad_{suffix}"
+    text, count = re.subn(pattern, replacement, path.read_text(encoding="utf-8"))
+    assert count
+    path.write_text(text, encoding="utf-8")
+    row = next(row for row in pcb_files.kicad_checks(tmp_path, "carrier") if row["code"] == code)
+    assert row["status"] == "FAIL" and kind in row["message"], row
+
+
+def test_kicad_is_found_in_either_install_folder(tmp_path, monkeypatch):
+    monkeypatch.delenv("CRAFTORS_KICAD_CLI", raising=False)
+    monkeypatch.setattr(pcb_files.shutil, "which", lambda _: None)
+    monkeypatch.setenv("PROGRAMFILES", str(tmp_path / "all"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "me"))
+    assert pcb_files.kicad_cli() is None
+    for folder in ("all/KiCad/9.0", "me/Programs/KiCad/10.0"):
+        (tmp_path / folder / "bin").mkdir(parents=True)
+        (tmp_path / folder / "bin" / "kicad-cli.exe").touch()
+    assert "10.0" in pcb_files.kicad_cli()
 
 
 def test_saved_requests_keep_their_jumper_wiring():

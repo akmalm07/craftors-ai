@@ -67,10 +67,10 @@
 - A family passes when its measured checks pass. Checks the software cannot decide (UNKNOWN or PHYSICAL_TEST_REQUIRED) are counted as "to check by hand" rather than shown as failures. A family made only of those reads "Needs a physical test".
 - Pressing Verify on an unchanged revision re-runs the tests against its stored report, so the run replays that revision's results.
 
-## Carrier boards (2026-12-23, `cadquery-2.7.0-craftors-18`)
+## Carrier boards (2026-12-23, `cadquery-2.7.0-craftors-19`)
 
 - **No board has been built.** Routing, files and enclosure fit are checked by computation only. Order the smallest quantity first and follow `electronics/pcb/README.md`.
-- **KiCad's checks need `kicad-cli`.** Without it, `PCB_KICAD_ERC` and `PCB_KICAD_DRC` report UNKNOWN and the fabrication files are still offered with that warning. The generated KiCad files have been checked for structure only; they have not yet been opened in KiCad. The Docker image does not include KiCad.
+- **KiCad's checks need `kicad-cli`.** Without it, `PCB_KICAD_ERC` and `PCB_KICAD_DRC` report UNKNOWN and the fabrication files are still offered with that warning. With KiCad 10.0.9, the five test products pass both with no errors or warnings. The Docker image does not include KiCad.
 - **One controller.** The sockets fit the Espressif ESP32-DevKitC V4 (two 19-pin rows, 25.4 mm apart). Many boards sold as "ESP32 DevKit" have other row spacings or pin orders. The row spacing comes from Espressif's drawing and the pin sides from its pinout image.
 - **Socket height is nominal.** The enclosure assumes 11 mm from the board to the DevKitC underside (8.5 mm socket plus 2.5 mm spacer). Another socket height moves the USB port against its opening.
 - **Land patterns are ours.** Drill and pad sizes derive from nominal lead sizes (`pcb.LANDS`), not from manufacturer footprints. Leads of the TO-92 transistor are formed to 2.54 mm.

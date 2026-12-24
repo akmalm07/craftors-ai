@@ -80,8 +80,11 @@ Set `CRAFTORS_SEED_LIBRARY=0` to skip library publishing at startup. The first p
 
 ## Carrier boards (2026-12-23)
 
-- Python: 304 passed, 6 skipped, 2 expected failures. Five of the skips are KiCad ERC/DRC checks, because `kicad-cli` was not installed.
-- Playwright: all 18 tests passed against a native API and Next.js development server. The "Inside view" test now also opens the Circuit board tab, loads both previews and downloads the fabrication files.
+- Python: 314 passed, 1 skipped, 2 expected failures, with KiCad 10.0.9 installed. The KiCad tests are skipped without `kicad-cli`.
+- KiCad: ERC and DRC report no errors or warnings on the five test products, and reject boards with missing tracks, shorts, a schematic mismatch or loose pins.
+- Playwright: all 18 tests have passed, not all in one run, against a native API and Next.js development server. The "Inside view" test now also opens the Circuit board tab, loads both previews and downloads the fabrication files.
 - `tests/test_carrier_pcb.py` damages a finished board (missing track, short, swapped net, tight gap, copper off the board, overloaded track) and expects the matching check to fail.
 - Run the browser suite with the default plan limits. The Library test expects a guest to reach the project limit.
-- Not verified: opening the files in KiCad, a fabricator's review, or a built board.
+- Right after a compiler version bump the cache is empty, and three browser tests exceeded their 35 s wait when two groups ran at once. They passed when rerun alone.
+- The Undo test is intermittent. With slow rendering, more than 450 ms can pass between two slider key presses, which records two undo steps instead of one.
+- Not verified: a fabricator's review or a built board.

@@ -37,4 +37,4 @@ KiCad CLI can import and validate its native board and schematic documents and e
 
 `craftors/pcb_files.py` writes the KiCad 8 project, Gerbers, drills, assembly and cable lists, and SVG previews. `PCB_FILES_MATCH` reads the Gerber and drill files back with a separate parser and rebuilds the nets from them. `fabrication.zip` is written only when no check fails.
 
-Install KiCad, or set `CRAFTORS_KICAD_CLI` to the `kicad-cli` path, to run KiCad's ERC and DRC on every build. Set it to an empty value to turn them off.
+Install KiCad, or set `CRAFTORS_KICAD_CLI` to the `kicad-cli` path, to run KiCad's ERC and DRC on every build. Any difference between board and schematic fails the check, even where KiCad only warns. Set it to an empty value to turn them off.

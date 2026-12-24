@@ -59,6 +59,8 @@ def legend(routed):
     for item in routed["footprints"]:
         x, y = item["at"]
         w, d = item["body"]
+        if item["kind"] == "transistor":
+            w = 2 * max(abs(pad["x"] - x) + pad["size"] / 2 + 0.25 for pad in item["pads"])  # Clear of the pads.
         lines.append([(x - w / 2, y - d / 2), (x + w / 2, y - d / 2), (x + w / 2, y + d / 2), (x - w / 2, y + d / 2),
                       (x - w / 2, y - d / 2)])
         if item["part"] == "controller":
@@ -77,7 +79,7 @@ def legend(routed):
             lines.append([(x - w / 2 + 0.3, y - d / 2 + 0.3), (x + w / 2 - 0.3, y - d / 2 + 0.3)])  # Flat side.
         elif item["kind"] == "capacitor":
             texts.append(("+", item["pads"][0]["x"] - 2.6, y, 1.0))
-            texts.append((item["ref"], x, y + math.copysign(3.8, y), 0.75))
+            texts.append((item["ref"], x + w / 2 + 1.0, y, 0.75))
         else:
             texts.append((f"{item['ref']} {item['value']}", x, y + 1.95, 0.8))
             if item["kind"] == "diode":  # The band marks the cathode, pad 1.
@@ -344,12 +346,18 @@ def kicad_board(routed, name):
     return "\n".join([*out, ")", ""])
 
 
+PARITY = ("net_conflict", "missing_footprint", "extra_footprint", "duplicate_footprints", "footprint_symbol_mismatch")
+
+
 def kicad_project(name):
     return json.dumps({
         "board": {"design_settings": {"rules": {
             "min_clearance": pcb.CLEARANCE, "min_copper_edge_clearance": pcb.EDGE_CLEARANCE, "min_track_width": pcb.SIGNAL_W,
             "min_via_diameter": pcb.VIA_D, "min_through_hole_diameter": 0.3, "min_hole_to_hole": pcb.HOLE_SPACING,
-            "min_via_annular_width": 0.15}}},
+            "min_via_annular_width": 0.15},
+            # A board that differs from its schematic is an error. Parts are embedded, so no library is configured.
+            "rule_severities": {**{kind: "error" for kind in PARITY}, "lib_footprint_issues": "ignore"}}},
+        "erc": {"rule_severities": {"lib_symbol_issues": "ignore", "footprint_link_issues": "ignore"}},
         "meta": {"filename": f"{name}.kicad_pro", "version": 1},
         "net_settings": {"classes": [{"name": "Default", "clearance": pcb.CLEARANCE, "track_width": pcb.SIGNAL_W,
                                        "via_diameter": pcb.VIA_D, "via_drill": pcb.VIA_DRILL, "wire_width": 6, "bus_width": 12}],
@@ -365,8 +373,12 @@ def kicad_cli():
     found = shutil.which("kicad-cli")
     if found:
         return found
-    root = Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "KiCad"
-    return next((str(path) for path in sorted(root.glob("*/bin/kicad-cli.exe"), reverse=True)), None) if root.is_dir() else None
+    # The Windows installer uses Program Files for everyone or the local app data folder for one user.
+    roots = [Path(base) / tail for base, tail in ((os.environ.get("PROGRAMFILES"), "KiCad"),
+                                                  (os.environ.get("LOCALAPPDATA"), "Programs/KiCad")) if base]
+    versions = [path for root in roots for path in root.glob("*/bin/kicad-cli.exe")]
+    number = lambda path: [int(part) if part.isdigit() else 0 for part in path.parent.parent.name.split(".")]
+    return str(max(versions, key=number)) if versions else None
 
 
 def kicad_checks(folder, name):
@@ -384,7 +396,7 @@ def kicad_checks(folder, name):
         report = folder / Path(artifact).name
         report.unlink(missing_ok=True)
         # The report path comes before the input file, which must stay the last argument.
-        command = [cli, *args[:-1], "--severity-error", "--format", "json", "--output", str(report), args[-1]]
+        command = [cli, *args[:-1], "--severity-error", "--severity-warning", "--format", "json", "--output", str(report), args[-1]]
         env = {key: value for key, value in os.environ.items() if key.upper() in {
             "PATH", "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LANG"}}
         done = None
@@ -396,13 +408,16 @@ def kicad_checks(folder, name):
             rows.append({"code": code, "status": "FAIL", "message": f"KiCad could not complete the {label}: {detail or error}"})
             continue
         found = [row for sheet in data.get("sheets", []) for row in sheet.get("violations", [])]
-        for key in ("violations", "unconnected_items", "schematic_parity"):
+        for key in ("violations", "unconnected_items"):
             found += data.get(key, [])
-        found = [row for row in found if row.get("severity") == "error"]
+        # KiCad rates some differences between board and schematic as warnings; none are acceptable here.
+        parity = data.get("schematic_parity", [])
+        warnings = sum(row.get("severity") != "error" for row in found)
+        found = [row for row in found if row.get("severity") == "error"] + parity
         kinds = sorted({row.get("type", "unknown") for row in found})
         rows.append({"code": code, "status": "FAIL" if found else "PASS", "actual": len(found), "expected": 0,
                      "artifact": artifact, "message": f"KiCad {data.get('kicad_version', '')} {label}: " +
-                     (f"{len(found)} errors ({', '.join(kinds)})." if found else "no errors.")})
+                     (f"{len(found)} errors ({', '.join(kinds)})" if found else "no errors") + (f", {warnings} warnings." if warnings else ".")})
     return rows
 
 
