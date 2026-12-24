@@ -77,3 +77,9 @@ npx playwright test -g "Library|Production"
 ```
 
 Set `CRAFTORS_SEED_LIBRARY=0` to skip library publishing at startup. The first publish compiles 200 products, which takes about 5 minutes.
+
+## Undo timeline
+
+- View changes are grouped by interaction, not by elapsed time. An interaction runs from a press, click or key to the next one, so a slow drag or a held key is one undo step, and two quick clicks are two.
+- Consecutive arrow, Page, Home and End presses on the same slider are one step. Any other key, click or press, including Ctrl+Z, ends it.
+- The "Undo ·" test covers view changes and revisions on one timeline. The "Undo steps ·" test puts pauses inside key runs and drags, and presses Ctrl+Z during a drag and right after one. Neither test depends on rendering speed.

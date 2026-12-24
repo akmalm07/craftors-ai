@@ -529,6 +529,8 @@ test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on
   await page.getByRole("button",{name:"Stand body",exact:true}).click();
   await page.getByLabel("Width",{exact:true}).fill("100");
   await page.getByRole("button",{name:"Regenerate design"}).click();
+  // The first build already shows "Revision saved"; the form is enabled again only once this edit has finished.
+  await expect(page.getByRole("button",{name:"Regenerate design"})).toBeEnabled();
   await expect(page.getByText("Revision saved",{exact:true})).toBeVisible();
   await expect(page.getByLabel("Width",{exact:true})).toHaveValue("100");
   // Three view changes after the edit: open the layer view, drag the cut (one step however long), hide the part.
@@ -567,6 +569,71 @@ test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on
   await box.press("Control+z");
   await expect(page.getByRole("button",{name:"Show Stand body"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Redo",exact:true})).toBeDisabled();
+});
+
+test("Undo steps · One interaction is one step at any speed, and quick separate actions stay separate",async({page})=>{
+  test.setTimeout(180_000);
+  await create(page,"Undo interaction stand");
+  await prompt(page,"Create an adjustable desktop phone stand.");
+  await page.getByRole("button",{name:"Layer view",exact:true}).click();
+  const slider=page.getByRole("slider",{name:"Cut position"});
+  const undo=()=>page.keyboard.press("Control+z");
+  // Key presses on one slider with long pauses between them are one step.
+  await slider.focus();
+  for(let i=0;i<3;i++){await slider.press("ArrowRight");await page.waitForTimeout(700);}
+  await expect(slider).toHaveValue("0.615");
+  await undo();
+  await expect(slider).toHaveValue("0.6");
+  // A pointer drag with long pauses is one step.
+  const box=(await slider.boundingBox())!;
+  const drag=(fraction:number)=>page.mouse.move(box.x+box.width*fraction,box.y+box.height/2,{steps:3});
+  await drag(.3);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await drag(.4);
+  await page.waitForTimeout(700);
+  await drag(.2);
+  await page.mouse.up();
+  const first=await slider.inputValue();
+  expect(Number(first)).toBeLessThan(.3);
+  // A second drag straight after it is another step, and Ctrl+Z works right after the release.
+  await drag(.7);
+  await page.mouse.down();
+  await drag(.8);
+  await page.mouse.up();
+  await undo();
+  await expect(slider).toHaveValue(first);
+  await undo();
+  await expect(slider).toHaveValue("0.6");
+  // Ctrl+Z during a drag goes back to its start; the rest of the drag is one new step.
+  await drag(.3);
+  await page.mouse.down();
+  await drag(.4);
+  await expect(slider).not.toHaveValue("0.6");
+  await undo();
+  await expect(slider).toHaveValue("0.6");
+  await drag(.8);
+  await page.waitForTimeout(700);
+  await drag(.9);
+  await page.mouse.up();
+  expect(Number(await slider.inputValue())).toBeGreaterThan(.8);
+  await undo();
+  await expect(slider).toHaveValue("0.6");
+  // Two clicks in quick succession, dispatched together, are two steps.
+  await page.evaluate(()=>{for(const text of ["Keep the other side","See-through housing"])
+    [...document.querySelectorAll("label")].find(label=>label.textContent?.includes(text))!.querySelector("input")!.click();});
+  const flip=page.getByLabel("Keep the other side"), xray=page.getByLabel("See-through housing");
+  await expect(flip).toBeChecked();
+  await expect(xray).toBeChecked();
+  await undo();
+  await expect(xray).not.toBeChecked();
+  await expect(flip).toBeChecked();
+  await undo();
+  await expect(flip).not.toBeChecked();
+  await expect(page.getByRole("group",{name:"Layer view"})).toBeVisible();
+  // The layer view itself is the first step.
+  await undo();
+  await expect(page.getByRole("group",{name:"Layer view"})).toHaveCount(0);
 });
 
 test("Verify run · Verify plays a 3D scene per check family from the real results",async({page})=>{

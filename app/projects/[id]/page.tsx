@@ -305,40 +305,64 @@ export default function Workspace() {
   }
   /* One undo timeline for every change in the workspace: design revisions (builds, edits, restores) and view
      changes (hidden parts, isolate, view toggles, the layer cut and measuring points). Ctrl+Z undoes the most
-     recent change of either kind; Ctrl+Shift+Z or Ctrl+Y redoes it. A burst of changes, such as dragging the cut
-     slider, is one step. */
+     recent change of either kind; Ctrl+Shift+Z or Ctrl+Y redoes it. All view changes from one interaction are one
+     step, however long it takes: an interaction runs from a press, click or key to the next one, so a whole drag or
+     a held key is one step. Consecutive key presses that move the same slider also count as one interaction. */
   const view={hidden,isolate,flags,cut,points};
   type View=typeof view;
   type Step={kind:"view";state:View}|{kind:"revision";id:string};
   const [past,setPast]=useState<Step[]>([]);
   const [future,setFuture]=useState<Step[]>([]);
-  const settled=useRef<View|null>(null);
-  const burst=useRef<number|null>(null);
+  const latest=useRef<View|null>(null);
+  const recorded=useRef(false);  // The current interaction already has its undo step.
+  const nudging=useRef<EventTarget|null>(null);  // The slider the current interaction moves by keyboard.
   const applying=useRef(false);
   const lastRevision=useRef<string|null>(null);
   const revisionMove=useRef(false);
   const historyKey=JSON.stringify(view);
   useEffect(()=>{
-    if(settled.current===null||applying.current){settled.current=view;applying.current=false;return;}
-    if(burst.current===null){const before=settled.current;setPast(old=>[...old.slice(-199),{kind:"view",state:before}]);setFuture([]);}
-    else window.clearTimeout(burst.current);
-    burst.current=window.setTimeout(()=>{burst.current=null;settled.current=view;},450);
+    const before=latest.current;
+    latest.current=view;
+    if(applying.current){applying.current=false;return;}
+    if(before===null||JSON.stringify(before)===historyKey||recorded.current)return;
+    recorded.current=true;
+    setPast(old=>[...old.slice(-199),{kind:"view",state:before}]);setFuture([]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[historyKey]);
   useEffect(()=>{
+    function start(slider:EventTarget|null=null){nudging.current=slider;recorded.current=false;}
+    function press(e:PointerEvent){if(e.isPrimary)start();}
+    // Keyboard and assistive-technology clicks have no pointer press before them.
+    function click(e:MouseEvent){if(e.detail===0)start();}
+    function key(e:KeyboardEvent){
+      if(e.repeat||["Control","Shift","Alt","Meta"].includes(e.key))return;
+      const slider=e.target instanceof HTMLInputElement&&e.target.type==="range"&&
+        /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/.test(e.key)?e.target:null;
+      if(!slider||slider!==nudging.current)start(slider);
+    }
+    // Capture on window, so an interaction starts before any handler changes the view.
+    window.addEventListener("pointerdown",press,true);
+    window.addEventListener("click",click,true);
+    window.addEventListener("keydown",key,true);
+    return ()=>{
+      window.removeEventListener("pointerdown",press,true);
+      window.removeEventListener("click",click,true);
+      window.removeEventListener("keydown",key,true);
+    };
+  },[]);
+  useEffect(()=>{
     const current=revision?.id??null, before=lastRevision.current;
     lastRevision.current=current;
+    recorded.current=false;  // View changes after a revision belong after it on the timeline.
     if(revisionMove.current){revisionMove.current=false;return;}
     if(before&&current&&before!==current){setPast(old=>[...old.slice(-199),{kind:"revision",id:before}]);setFuture([]);}
   },[revision?.id]);
   function applyView(state:View){
     applying.current=JSON.stringify(state)!==historyKey;  // No re-render, no effect to clear the flag.
-    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;}
-    settled.current=state;
+    recorded.current=false;  // A drag that continues after Ctrl+Z records a new step.
     setHidden(state.hidden);setIsolate(state.isolate);setFlags(state.flags);setCut(state.cut);setPoints(state.points);
   }
   async function step(direction:"undo"|"redo"){
-    if(burst.current!==null){window.clearTimeout(burst.current);burst.current=null;settled.current=view;}
     const from=direction==="undo"?past:future, setFrom=direction==="undo"?setPast:setFuture,
           setTo=direction==="undo"?setFuture:setPast;
     let next=from[from.length-1];
