@@ -107,7 +107,13 @@ def build_product(spec, output):
     if spec.engineering.system:
         from .firmware_gen import build
         summary, checks = build(spec, output / "firmware")
-        return {"firmware": summary, "firmware_checks": checks}
+        result = {"firmware": summary, "firmware_checks": checks}
+        if spec.engineering.system.interconnect == "carrier_pcb":
+            from .pcb_files import build as build_board
+            from .system import synthesize
+            result["pcb"], result["pcb_checks"] = build_board(synthesize(spec.engineering.system),
+                                                              output / "electronics" / "pcb")
+        return result
     fw = spec.engineering.firmware
     if fw:
         parts = {part.id: part for part in spec.graph.components}

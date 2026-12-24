@@ -346,6 +346,12 @@ svg{flex-shrink:0}
 .wire-form select{font-size:11px;max-width:190px}
 .wire-list>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
 .table-scroll{overflow:auto}
+.pcb-toolbar,.pcb-downloads{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pcb-toolbar>span{font-size:12px}
+.pcb-status{margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.pcb-status.failed{border-color:currentColor;font-weight:600}
+.pcb-canvas{border:1px solid var(--line);border-radius:8px;background:#fbfbf8;padding:8px}
+.pcb-canvas img{display:block;width:100%;max-height:62vh;object-fit:contain}
 table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}
 th,td{padding:9px;border-bottom:1px solid var(--line)}
 th{color:var(--accent-hot);font-weight:680;background:var(--panel)}
@@ -404,7 +410,9 @@ td{color:var(--muted)}
   .builder-chat{min-height:240px}
   .viewport-toolbar .icon-button{width:25px}
   .status-rows{height:75px}
-  .hardware-layout,.print-layout{grid-template-columns:1fr}
+  .hardware-layout,.print-layout{grid-template-columns:minmax(0,1fr)}
+  .hardware-main .mode-header,.hardware-main .segmented{flex-wrap:wrap}
+  .hardware-main .segmented{width:auto}
   .hardware-catalog,.print-settings{border:0;border-bottom:1px solid var(--line)}
   .hardware-main,.print-viewport{overflow:visible}
   .wiring-canvas{height:300px}

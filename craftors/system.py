@@ -86,6 +86,7 @@ def synthesize(request):
 
 def _plan(request):
     blocks = list(request.blocks)
+    carrier = request.interconnect == "carrier_pcb"
     kinds = [block.kind for block in blocks]
     if kinds.count("display") > 1:
         raise ValueError("Use one display block.")
@@ -222,10 +223,17 @@ def _plan(request):
         addresses[address] = part_id
         wire(part_id, "sda", ESP32_PINS["i2c"]["sda"], "I2C_SDA", "i2c")
         wire(part_id, "scl", ESP32_PINS["i2c"]["scl"], "I2C_SCL", "i2c")
-    add("power-bus", "power-bus", None, "power bus strip")
-    nets = power_nets(parts)
+    if not carrier:
+        add("power-bus", "power-bus", None, "power bus strip")
+    nets = power_nets(parts, "controller" if carrier else "power-bus")
     power = budget(parts)
-    layout = enclosure(parts, items, firmware)
+    layout = enclosure(parts, items, firmware, {"parts": parts, "pins": pins, "nets": nets} if carrier else None)
+    if carrier:
+        requirements.append(requirement("req-carrier", "Connect the modules through a carrier circuit board.",
+                                        "Every net of the pin map is routed in copper with no shorts, and the board's "
+                                        "clearances meet the fabrication rules (exact geometric checks).", None))
+        assumptions.append("The carrier board fits the Espressif ESP32-DevKitC V4: two 19-pin rows 25.4 mm apart. Many "
+                           "ESP32 boards have other row spacings or pin orders and do not fit. Measure yours first.")
     requirements.append(requirement("req-power", "Run from USB power.",
                                     f"Total load stays within the {power['usb_limit_ma']:g} mA 5 V source and the 3V3 rail "
                                     f"stays under {RAIL_3V3_LIMIT_MA:g} mA.", None))
@@ -241,11 +249,11 @@ HEADER_PINS = {"v3v3": 1, "vin": 1, "gnd": 3}  # DevKitC header: one 3V3, one 5V
 BUS_POSITIONS = 12  # Positions per rail on the power bus strip.
 
 
-def power_nets(parts):
+def power_nets(parts, hub="power-bus"):
     """Supply and ground connections. Servos take 5 V from VIN (USB); everything else runs from 3V3.
 
     One jumper fits one header pin, so every supply and ground runs to a power bus strip, which takes one wire
-    per rail from the board."""
+    per rail from the board. On a carrier board the hub is the controller itself: copper joins the rail."""
     nets = []
     rails = set()
     for row in parts:
@@ -256,19 +264,19 @@ def power_nets(parts):
         if supply:
             rail = "vin" if row["catalog_id"] == "servo-sg92r" else "v3v3"
             rails.add(rail)
-            nets.append({"part": row["id"], "pin": supply, "peer": "power-bus", "peer_pin": rail,
+            nets.append({"part": row["id"], "pin": supply, "peer": hub, "peer_pin": rail,
                          "net": "VIN_5V" if rail == "vin" else "3V3"})
         if "gnd" in pins:
             rails.add("gnd")
-            nets.append({"part": row["id"], "pin": "gnd", "peer": "power-bus", "peer_pin": "gnd", "net": "GND"})
+            nets.append({"part": row["id"], "pin": "gnd", "peer": hub, "peer_pin": "gnd", "net": "GND"})
         if row["catalog_id"] == "pump-3v":
             rails.add("v3v3")
-            nets.append({"part": row["id"], "pin": "positive", "peer": "power-bus", "peer_pin": "v3v3", "net": "3V3"})
+            nets.append({"part": row["id"], "pin": "positive", "peer": hub, "peer_pin": "v3v3", "net": "3V3"})
         if row["catalog_id"] == "tact-switch":
             # The switch shorts its signal leg to ground; the GPIO's internal pull-up holds it high otherwise.
             rails.add("gnd")
-            nets.append({"part": row["id"], "pin": "b", "peer": "power-bus", "peer_pin": "gnd", "net": "GND"})
-    for rail in sorted(rails):
+            nets.append({"part": row["id"], "pin": "b", "peer": hub, "peer_pin": "gnd", "net": "GND"})
+    for rail in sorted(rails) if hub == "power-bus" else ():
         nets.append({"part": "power-bus", "pin": rail, "controller_pin": rail,
                      "net": {"vin": "VIN_5V", "v3v3": "3V3", "gnd": "GND"}[rail]})
     for row in parts:
@@ -302,8 +310,10 @@ def budget(parts):
                       "board regulates them from USB 5 V. Regulator loss is ignored."}
 
 
-def enclosure(parts, items, firmware):
-    """Enclosure dimensions and the position of every interface, in assembly millimeters."""
+def enclosure(parts, items, firmware, wiring=None):
+    """Enclosure dimensions and the position of every interface, in assembly millimeters.
+
+    wiring holds the parts, pins and nets when a carrier board connects them; its connectors set the depth."""
     columns = []
     for item in items:
         width, thickness = item.width_mm, item.thickness_mm
@@ -321,6 +331,9 @@ def enclosure(parts, items, firmware):
     block_half = pocket_outer + CHUTE_WALL
     soil_or_pump = firmware["soil"] or firmware["pump"]
     inner_y = math.ceil(max(2 * block_half, 44.0))
+    if wiring:
+        from .pcb import depth as carrier_depth
+        inner_y, board_half = carrier_depth(wiring, inner_y)
     inner_x = bin_x + (PARTITION if columns else 0) + BAY_X
     height = BASE + BIN_HEIGHT + chute_len + TOP if columns else 0
     display = any(row["catalog_id"] == "oled-128x64" for row in parts)
@@ -359,14 +372,21 @@ def enclosure(parts, items, firmware):
         "cable_hole": None,
         "bus": {"x": round(controller_x, 3), "y": round(inner_y / 2 - 6.5, 3), "z": BASE + 0.05},
     }
+    if wiring:
+        from .pcb import STACK, THICKNESS
+        top = BASE + CARRIER_H - STACK
+        layout["carrier"] = {"x": layout["controller"]["x"], "y": 0.0, "z": round(top - THICKNESS, 3),
+                             "top": round(top, 3), "half": board_half,
+                             "bosses": [[round(x - controller_x, 3), y, SCREW_BOSS_R] for x, y in layout["screws"]]}
+        layout["bus"] = None
     if display:
         center_x = (bay_left + inner_x / 2) / 2
         z_center = height - TOP - 0.2 - 26.7 / 2
         layout["display"] = {"x": round(center_x, 3), "y": round(-inner_y / 2 + 0.1 + 6.2, 3), "z": round(z_center, 3),
                              "window": [28.6, 21.0]}
     if soil_or_pump:
-        layout["cable_hole"] = {"x": round((bay_left + inner_x / 2) / 2 - 12, 3), "z": round(BASE + 8, 3),
-                                "radius": CABLE_HOLE_R}
+        layout["cable_hole"] = {"x": round((bay_left + inner_x / 2) / 2 - 12, 3), "z": round(BASE + (20 if wiring else 8), 3),
+                                "radius": CABLE_HOLE_R}  # Above the carrier board when there is one.
     if firmware["temperature"]:
         shelf_z = round(controller_top + 1.5, 3)  # Above the controller, against the back wall.
         layout["vents"] = {"x": round(bay_left + 10, 3), "z": shelf_z, "count": 4, "pitch": 6.0}
@@ -375,6 +395,8 @@ def enclosure(parts, items, firmware):
     if firmware["pump"]:
         # Clear of the corner screw boss.
         layout["driver"] = {"x": round(bay_left + 22, 3), "y": round(-inner_y / 2 + 4.6, 3), "z": BASE}
+        if wiring:  # Soldered on the board, under the controller.
+            layout["driver"] = {"x": round(controller_x + 5.21, 3), "y": 0.0, "z": layout["carrier"]["top"]}
     if firmware["buttons"]:
         layout["buttons"] = [{"x": round(bay_left + 10 + 16 * i, 3), "z": round(button_z, 3)}
                              for i in range(len(firmware["buttons"]))]
@@ -454,7 +476,13 @@ def build(request, product=None):
         base.append(cyl(HEAD_R, 2.4, x, y, -0.01, cut=True))
     controller = L["controller"]
     cx = controller["x"]
-    for sign in (-1, 1):
+    carrier = L.get("carrier")
+    if carrier:
+        from .pcb import HOLES, HOLE_D, PITCH, STACK, THICKNESS, X_MAX, X_MIN, place
+        for x, y in HOLES:
+            base.append(cyl(3.5, carrier["z"] - BASE + 0.5 - 0.02, cx + x, y, BASE - 0.5))
+            base.append(cyl(PILOT_R, carrier["z"] - 2.5 + 1, cx + x, y, 2.5, cut=True))  # 1.5 mm floor remains.
+    for sign in (-1, 1) if not carrier else ():
         post_x = cx + sign * (27.5 - CARRIER_LEDGE + CARRIER_W / 2)
         base.append(box(CARRIER_W, 30.0, CARRIER_H + (2.8 if sign < 0 else 0) + 0.5, post_x, 0, BASE - 0.5))
         if sign < 0:  # The antenna end is captured in a notch; the USB end rests on its ledge.
@@ -478,13 +506,37 @@ def build(request, product=None):
         z = L["beam_z"] - POCKET[2] / 2
         placed[f"beam-tx-{column['item']}"] = ((column["x"], -y, z), (0, 0, 0))
         placed[f"beam-rx-{column['item']}"] = ((column["x"], y, z), (0, 0, 0))
-    placed["power-bus"] = ((L["bus"]["x"], L["bus"]["y"], L["bus"]["z"]), (0, 0, 0))
+    if carrier:
+        placement = place(plan, carrier["half"], [tuple(b) for b in carrier["bosses"]])
+        half = carrier["half"]
+        features = [box(X_MAX - X_MIN, 2 * half, THICKNESS, (X_MAX + X_MIN) / 2, 0)]
+        for bx, by, r in carrier["bosses"]:  # The same corner notches as the board outline.
+            sx, sy = (1 if bx > 0 else -1), (1 if by > 0 else -1)
+            edge_x, nx, ny = (X_MAX if sx > 0 else X_MIN), bx - sx * (r + 0.4), by - sy * (r + 0.4)
+            if [round(nx, 3), round(ny, 3)] in [list(p) for p in placement["outline"]]:
+                features.append(box(abs(edge_x - nx) + 1, abs(half - abs(ny)) + 1, THICKNESS + 2,
+                                    (edge_x + nx + sx) / 2, (sy * half + ny + sy) / 2, -1, cut=True))
+        features += [cyl(HOLE_D / 2, THICKNESS + 2, x, y, -1, cut=True) for x, y in HOLES]
+        for item in placement["footprints"]:
+            if item["kind"] == "header":  # Sockets reach the controller; module headers show their plastic base.
+                tall = STACK if item["part"] == "controller" else 2.5
+                features.append(box(item["body"][0], 2.5, tall + 0.1, *item["at"], THICKNESS - 0.1))
+        components.append(Component(id="carrier-pcb", name="Carrier circuit board", shape="custom", material="PCB",
+                                    color="#1d6b4a", features=features, printable=False, dependencies=["base"],
+                                    position=(cx, 0, carrier["z"]), dimensions=(X_MAX - X_MIN, 2 * half, THICKNESS)))
+        if len(plan["parts"]) + len(components) + len(HOLES) <= 32:
+            for index, (x, y) in enumerate(HOLES, 1):
+                components.append(hardware("m3-screw", f"pcb-screw-{index}",
+                                           (round(cx + x, 3), y, round(carrier["top"] - M3_SHANK, 3)),
+                                           f"M3 x 8 board screw {index}"))
+    else:
+        placed["power-bus"] = ((L["bus"]["x"], L["bus"]["y"], L["bus"]["z"]), (0, 0, 0))
     if display:
         placed["display"] = ((display["x"], display["y"], display["z"]), (90, 0, 0))
     if sensor:
         placed["temperature"] = ((sensor["x"], sensor["y"], sensor["z"]), (0, 0, 0))
     if driver:
-        placed["pump-driver"] = ((driver["x"], driver["y"], BASE + 0.05), (0, 0, 0))
+        placed["pump-driver"] = ((driver["x"], driver["y"], driver["z"] + 0.05), (0, 0, 0))
     for index, button in enumerate(L.get("buttons", []), 1):
         placed[f"button-{index}"] = ((button["x"], -iy / 2 + 8.5 - 0.0, button["z"]), (90, 0, 0))
     outside = -W / 2 - 50
@@ -542,10 +594,22 @@ def assembly(plan):
     if L.get("cable_hole"):
         steps.append("Pass the external sensor and pump cables through the back-wall cable hole and add a strain "
                      "relief knot inside.")
-    steps.append("Wire every connection in electronics/pin-map.csv with female jumper wires on the DevKitC header "
-                 "pins. Connect each supply to the rail named in the net column.")
-    steps.append("Slide the ESP32 DevKitC sideways into the carrier: antenna end under the notch, USB end on the "
-                 "ledge facing the opening. Fix the USB end with a cable tie or hot glue.")
+    if L.get("carrier"):
+        steps += [
+            "Order the board from electronics/pcb/fabrication.zip (2 layers, 1.6 mm FR-4, 1 oz copper). Before "
+            "soldering, check with a multimeter that 3V3, 5V and GND are not shorted.",
+            "Solder the low parts first (electronics/pcb/assembly.csv), then the pin headers, then the two 19-pin "
+            "sockets. Plug the DevKitC into the sockets while soldering so they stay parallel. The cathode band of D1, "
+            "the flat side of Q1 and the + lead of C1 must match the silkscreen.",
+            "Fix the board to the four posts on the base with M3 x 8 screws, then plug in the ESP32 DevKitC with its "
+            "antenna at the end marked ANT and its USB port at the end marked USB.",
+            "Connect each module to its labeled header with female jumper wires, following electronics/pcb/cables.csv. "
+            "Match the pin names: module boards order their pins differently."]
+    else:
+        steps.append("Wire every connection in electronics/pin-map.csv with female jumper wires on the DevKitC header "
+                     "pins. Connect each supply to the rail named in the net column.")
+        steps.append("Slide the ESP32 DevKitC sideways into the carrier: antenna end under the notch, USB end on the "
+                     "ledge facing the opening. Fix the USB end with a cable tie or hot glue.")
     steps.append("Flash the firmware over USB (firmware/README.md), then check every function with the bench tests "
                  "in validation/feasibility.md before closing the box.")
     steps.append("Fit the base into the shell and fasten it with two M3 x 8 thread-forming screws into the corner "
@@ -569,12 +633,28 @@ def bom(plan):
             entry["quantity"] += 1
         entry["catalog_ids"] = sorted({*entry["catalog_ids"], row["catalog_id"]})
     L = plan["layout"]
-    rows["m3-screw"] = {"item": "M3 x 8 thread-forming pan-head screw for plastic", "quantity": len(L["screws"]),
+    carrier = L.get("carrier")
+    if carrier:
+        from .pcb import HOLES, THICKNESS, X_MAX, X_MIN, cables, parts_list
+        rows.pop("npn-driver", None)  # Its three parts are listed one by one below.
+        rows["carrier-pcb"] = {
+            "item": f"Carrier circuit board, 2 layers, {X_MAX - X_MIN:g} x {2 * carrier['half']:g} x {THICKNESS} mm, 1 oz",
+            "quantity": 1, "manufacturer": "Standard process, any two-layer PCB fabricator",
+            "mpn": "electronics/pcb/fabrication.zip", "supplier": None, "datasheet": None, "verified": {},
+            "assumed": ["Fabricators set a minimum order quantity, often five boards."], "catalog_ids": ["carrier-pcb"]}
+        for item in parts_list(plan):
+            rows[f"board-{item['mpn']}"] = {
+                "item": f"{item['item']} ({', '.join(item['refs'])})", "quantity": item["quantity"],
+                "manufacturer": "Standard part, any maker", "mpn": item["mpn"], "supplier": None, "datasheet": None,
+                "verified": {}, "assumed": ["Check that the P2N2222A variant is not supplied: its pin order is reversed."]
+                if item["mpn"] == "PN2222A" else [], "catalog_ids": ["carrier-part"]}
+    rows["m3-screw"] = {"item": "M3 x 8 thread-forming pan-head screw for plastic",
+                        "quantity": len(L["screws"]) + (len(HOLES) if carrier else 0),
                         "manufacturer": "Standard part", "mpn": "ISO 7045 M3x8 or thread-forming equivalent",
                         "supplier": None, "datasheet": "https://www.iso.org/standard/53587.html", "verified": {},
                         "assumed": ["Any M3 x 8 pan head screw; the 2.5 mm pilot hole suits thread-forming screws."],
                         "catalog_ids": ["m3-screw"]}
-    wires = len(plan["pins"]) + sum(1 for row in plan["nets"])
+    wires = len(cables(plan)) if carrier else len(plan["pins"]) + sum(1 for row in plan["nets"])
     rows["jumpers"] = {"item": "Female jumper wire, 150 mm", "quantity": wires, "manufacturer": "Standard part",
                        "mpn": "Dupont female-female 2.54 mm, 150 mm", "supplier": None, "datasheet": None,
                        "verified": {}, "assumed": ["One jumper per connection; break-beam leads may need a 2.54 mm "
@@ -595,7 +675,10 @@ def bom(plan):
 
 
 def shared_bus_pins(plan):
-    """Controller pins that more than one I2C device connects to: they are wired through the bus strip."""
+    """Controller pins that more than one I2C device connects to: they are wired through the bus strip. A carrier
+    board joins them in copper, so none need a strip."""
+    if plan["layout"].get("carrier"):
+        return set()
     count = {}
     for row in plan["pins"]:
         if row["mode"] == "i2c":
@@ -674,6 +757,12 @@ def electrical_checks(plan):
                        "message": f"The {rail.upper()} rail feeds {count} part pins from the power bus strip "
                                   f"({BUS_POSITIONS} positions); the board header carries one wire per rail.",
                        "actual": count, "expected": BUS_POSITIONS})
+    if plan["layout"].get("carrier"):
+        from .pcb import cables
+        ends = [row["from"] for row in cables(plan)]
+        checks.append({"code": "SYS_PIN_FANOUT", "status": "PASS" if len(set(ends)) == len(ends) else "FAIL",
+                       "message": f"Each of the {len(ends)} module wires has its own header pin on the carrier board.",
+                       "actual": len(ends), "expected": len(set(ends))})
     direct = {}
     for row in plan["nets"]:
         if "controller_pin" in row:
@@ -970,10 +1059,12 @@ def request_from_prompt(prompt):
         return None
     if re.search(DISPLAY, text) or re.search(r"\bshow(?:s|ing)?\b.*\b(?:total|value|reading|temperature)\b", text):
         blocks.append({"kind": "display"})
+    loose = re.search(r"\bjumpers?\b|\bbreadboards?\b|\b(?:no|without)\s+(?:an?\s+)?(?:custom\s+)?(?:pcb|circuit board)\b", text)
     name = re.sub(r"\s+", " ", re.sub(r"^(?:i want to|please|can you|i need|i'd like to)?\s*(?:create|make|build|design)?"
                                       r"\s*(?:me\s+)?(?:an?\s+)?", "", text).split(",")[0])
     name = re.split(r"\s+(?:with|that|which|when|for my|to)\s+", name)[0].strip()
-    return SystemRequest(name=(name[:1].upper() + name[1:60]) if name else "Electromechanical product", blocks=blocks)
+    return SystemRequest(name=(name[:1].upper() + name[1:60]) if name else "Electromechanical product", blocks=blocks,
+                         interconnect="jumpers" if loose else "carrier_pcb")
 
 
 def stated_items(text, count):
@@ -1040,7 +1131,7 @@ def describe(spec, report):
     L, power = plan["layout"], plan["power"]
     parts = []
     for row in bom(plan):
-        if row["catalog_ids"] and row["catalog_ids"] != ["m3-screw"] and not row["item"].startswith(("Power bus", "Power and I2C bus")):
+        if row["catalog_ids"] and row["catalog_ids"][0] not in {"m3-screw", "carrier-pcb", "carrier-part"} and not row["item"].startswith(("Power bus", "Power and I2C bus")):
             parts.append(f"{row['quantity']} x {row['item']} ({row['manufacturer']} {row['mpn']})")
     items = plan["firmware"]["items"]
     lines = [f"Built {plan['name']} from one engineering specification."]
@@ -1052,6 +1143,14 @@ def describe(spec, report):
     lines.append(f"Enclosure {L['width']} x {L['depth']} x {L['height']} mm in {plan['material']} with a removable "
                  f"base. USB powered: {power['usb_peak_ma']:g} mA peak of {power['usb_limit_ma']:g} mA.")
     findings = report.get("findings", [])
+    if carrier := L.get("carrier"):
+        from .pcb import X_MAX, X_MIN
+        kicad = [row for row in findings if row["code"].startswith("PCB_KICAD")]
+        lines.append(f"A {X_MAX - X_MIN:g} x {2 * carrier['half']:g} mm two-layer carrier board replaces the jumper harness; the "
+                     "DevKitC plugs into it. " + ("KiCad's electrical and design rule checks pass."
+                     if kicad and all(row["status"] == "PASS" for row in kicad) else
+                     "KiCad's own checks report errors, so do not order it." if any(row["status"] == "FAIL" for row in kicad) else
+                     "KiCad's own checks have not run, so run them before ordering boards."))
     failed = [row for row in findings if row["status"] == "FAIL"]
     passed = sum(row["status"] == "PASS" for row in findings)
     bench = sum(row["status"] == "PHYSICAL_TEST_REQUIRED" for row in findings)

@@ -167,6 +167,10 @@ class SystemRequest(EngineeringModel):
     blocks: list[SystemBlock] = Field(min_length=1, max_length=10)
     controller: Literal["esp32-devkit"] = "esp32-devkit"
     power: Literal["usb"] = "usb"
+    # Revisions saved before carrier boards existed have no value here and keep their jumper wiring.
+    interconnect: Literal["jumpers", "carrier_pcb"] = Field(default="jumpers", description=(
+        "carrier_pcb: a routed two-layer board the controller plugs into, with a labeled header per module. Use it "
+        "for new products unless the user asks for jumper wires, a breadboard or no PCB. jumpers: loose wires."))
     material: Literal["PLA", "PETG", "ABS"] = "PETG"
 
 

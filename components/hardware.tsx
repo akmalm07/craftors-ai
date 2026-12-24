@@ -34,11 +34,15 @@ export function Hardware({project,revision,disabled,apply}:{project:Project;revi
   const [pinB,setPinB]=useState("");
   const [partA,setPartA]=useState("");
   const [partB,setPartB]=useState("");
-  const [tab,setTab]=useState<"diagram"|"bom"|"placement">("diagram");
+  const [tab,setTab]=useState<"diagram"|"board"|"bom"|"placement">("diagram");
   const [location,setLocation]=useState<Vector>(defaultPosition("battery"));
   const [rotation,setRotation]=useState<Vector>([0,0,0]);
   useEffect(()=>{api<Catalog[]>("/catalog").then(setCatalog).catch(e=>setError(e.message));},[]);
+  const [boardView,setBoardView]=useState<"board"|"schematic">("board");
   const entry=catalog.find(item=>item.id===selection);
+  const board=revision?.manifest.engineering_report?.builds?.pcb;
+  const boardFile=(name:string)=>`/api/projects/${project.id}/revisions/${revision?.id}/pcb/${name}`;
+  const view=tab==="board"&&!board?.files?.length?"diagram":tab;
   const hardware=revision?.design.graph.components.filter(part=>part.catalog_id)??[];
   const pinned=hardware.filter(part=>Object.keys(catalog.find(item=>item.id===part.catalog_id)?.pins||{}).length>0);
   const connections=revision?.design.graph.connections??[];
@@ -83,11 +87,33 @@ export function Hardware({project,revision,disabled,apply}:{project:Project;revi
     </aside>
     <section className="hardware-main">
       <div className="mode-header"><div className="segmented">
-        <button aria-pressed={tab==="diagram"} onClick={()=>setTab("diagram")}><Cable size={15}/> Wiring</button>
-        <button aria-pressed={tab==="placement"} onClick={()=>setTab("placement")}><Move3D size={15}/> Placement</button>
-        <button aria-pressed={tab==="bom"} onClick={()=>setTab("bom")}>Bill of materials</button></div>
+        <button aria-pressed={view==="diagram"} onClick={()=>setTab("diagram")}><Cable size={15}/> Wiring</button>
+        {!!board?.files?.length&&<button aria-pressed={view==="board"} onClick={()=>setTab("board")}><CircuitBoard size={15}/> Circuit board</button>}
+        <button aria-pressed={view==="placement"} onClick={()=>setTab("placement")}><Move3D size={15}/> Placement</button>
+        <button aria-pressed={view==="bom"} onClick={()=>setTab("bom")}>Bill of materials</button></div>
       {revision&&<a href={docs(project.id,revision.id,"csv")} className="button"><Download size={15}/> BOM CSV</a>}</div>
-      {tab==="diagram"?<>
+      {view==="board"&&board?<>
+        <div className="pcb-toolbar">
+          <div className="segmented">
+            <button aria-pressed={boardView==="board"} onClick={()=>setBoardView("board")}>Layout</button>
+            <button aria-pressed={boardView==="schematic"} onClick={()=>setBoardView("schematic")}>Schematic</button></div>
+          <span>{board.size_mm?.join(" × ")} mm · {board.layers} layers · {board.parts} parts · {board.vias} {board.vias===1?"via":"vias"}</span>
+        </div>
+        <p className={`pcb-status ${board.fabrication?board.kicad_checked?"ready":"review":"failed"}`} role="status">
+          {!board.fabrication?"A board check failed, so the fabrication files are withheld. See the failed findings in Verify.":
+            board.kicad_checked?"KiCad's electrical and design rule checks report no errors. Build and test one board before ordering more.":
+            "Our geometric checks pass, but KiCad's own checks have not run. Open the project in KiCad and run both before you order."}</p>
+        <div className="pcb-canvas"><img src={boardFile(`${boardView}.svg`)} alt={boardView==="board"?
+          "Carrier board seen from the component side. Top copper is red, bottom copper is blue.":"Carrier board schematic"}/></div>
+        <div className="pcb-downloads">
+          {board.fabrication&&<a className="button primary" href={boardFile("fabrication.zip")}><Download size={15}/> Gerbers and drills</a>}
+          <a className="button" href={boardFile("carrier.kicad_pro")}>KiCad project</a>
+          <a className="button" href={boardFile("carrier.kicad_sch")}>KiCad schematic</a>
+          <a className="button" href={boardFile("carrier.kicad_pcb")}>KiCad board</a>
+          <a className="button" href={boardFile("cables.csv")}>Cable list</a>
+          <a className="button" href={boardFile("assembly.csv")}>Assembly list</a>
+        </div>
+      </>:view==="diagram"?<>
         <div className="wiring-canvas" aria-label="Wiring diagram">
           {nodes.length?<ReactFlow key={revision?.id} nodeTypes={nodeTypes} defaultNodes={nodes} defaultEdges={edges} fitView fitViewOptions={{padding:.25}}
             nodesConnectable={false} colorMode="dark" minZoom={.3}>
@@ -110,7 +136,7 @@ export function Hardware({project,revision,disabled,apply}:{project:Project;revi
           <span>{hardware.find(p=>p.id===wire.component_a)?.name} · {wire.pin_a} → {hardware.find(p=>p.id===wire.component_b)?.name} · {wire.pin_b}</span>
           <button className="icon-button" aria-label="Remove connection" disabled={disabled} onClick={()=>saveWire(connections.filter((_,i)=>i!==index))}><Trash2 size={15}/></button>
         </div>)}</div>}
-      </>:tab==="placement"?<>
+      </>:view==="placement"?<>
         <div className="hardware-placement-scene" onDragOver={event=>{
           if(!disabled && event.dataTransfer.types.includes("application/x-craftors-component")){
             event.preventDefault();event.dataTransfer.dropEffect="copy";

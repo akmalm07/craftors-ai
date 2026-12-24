@@ -58,7 +58,7 @@ RESEARCHED_MONEY_BOX = {"tool": "create_system_product", "system": {"name": "Mon
         {"name": "Dime", "width_mm": 17.91, "thickness_mm": 1.35, "value": 10, "source_url": US_COINS},
         {"name": "Quarter", "width_mm": 24.26, "thickness_mm": 1.75, "value": 25, "source_url": US_COINS},
         {"name": "Dollar coin", "width_mm": 26.49, "thickness_mm": 2.0, "value": 100, "source_url": US_COINS}]},
-    {"kind": "display"}]}}
+    {"kind": "display"}], "interconnect": "carrier_pcb"}}
 
 
 def build(client, prompt, operations=None):
@@ -120,6 +120,16 @@ def common(revision, files, kinds):
     pins = list(csv.DictReader(StringIO(files["electronics/pin-map.csv"].decode())))
     signal = [row for row in pins if row["mode"] in {"input_pullup", "output"}]
     assert len({row["from"] for row in signal}) == len(signal)  # One GPIO per signal.
+    if system["interconnect"] == "carrier_pcb":
+        for code in ("PCB_CONNECTIVITY", "PCB_NETLIST_MATCH", "PCB_CLEARANCE", "PCB_FILES_MATCH"):
+            assert findings(revision, code, "PASS"), code
+        assert {"electronics/pcb/fabrication.zip", "electronics/pcb/carrier.kicad_pcb"} <= set(files)
+        board = revision["_client"].get(f"{revision['_path']}/pcb/board.svg")
+        assert board.status_code == 200 and board.headers["content-type"].startswith("image/svg+xml")
+        assert revision["_client"].get(f"{revision['_path']}/pcb/board.json").status_code == 404  # Not on the list.
+        with TestClient(app) as stranger:  # Private artifacts need the owner's session.
+            stranger.post("/api/auth/guest")
+            assert stranger.get(f"{revision['_path']}/pcb/board.svg").status_code in {403, 404}
     # 5. Firmware: generated from the same pins, well-formed, logic tested.
     config = files["firmware/include/config.h"].decode()
     for row in signal:

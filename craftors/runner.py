@@ -97,7 +97,8 @@ async def geometry(request, directory):
     request_path = directory / "input.json"
     request_path.write_text(json.dumps(request), encoding="utf-8")
     env = {k: v for k, v in os.environ.items()
-           if k.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LD_LIBRARY_PATH", "LANG", "SYSTEMDRIVE", "USERPROFILE"}}
+           if k.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LD_LIBRARY_PATH", "LANG", "SYSTEMDRIVE", "USERPROFILE",
+                            "PROGRAMFILES", "CRAFTORS_KICAD_CLI"}}
     env.update({"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "PYTHONUTF8": "1",
                 "XDG_CONFIG_HOME": str(directory), "MPLCONFIGDIR": str(directory)})
     stdout_path = directory / "kernel.log"

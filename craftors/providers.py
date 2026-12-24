@@ -127,6 +127,8 @@ falling extent differs from the width, value per item in the smallest unit, sour
 value_decimals format the total), display, temperature_sensor (threshold alert °C, interval_s),
 soil_moisture_sensor (threshold raw 200-2000), water_pump (run_s), servo_dispenser (interval_s between feedings),
 button (purpose manual_feed, reset_total or general).
+Set "interconnect":"carrier_pcb" on the system (beside "blocks") for every new product: the tool then routes a two-layer
+carrier board with a header per module. Use "jumpers" only when the user asks for loose wires, a breadboard or no PCB.
 Item sizes and values are not built into the tool. Take them from the request, or research the official
 specification (web_search) and put the page in source_url; never guess them. When the request implies items without
 naming them (for example coin denominations of an unstated currency), do not ask: choose the most likely set (the

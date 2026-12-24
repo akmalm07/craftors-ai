@@ -264,6 +264,11 @@ def system_findings(spec, evidence, builds, prompt=""):
         add(row, "mechanical")
     for row in builds.get("firmware_checks", []):
         add(row, "firmware")
+    for row in builds.get("pcb_checks", []):
+        add(row, "electronics")
+    if measured := builds.get("pcb", {}).get("metrics"):
+        profile = next(row for row in profiles() if row["id"] == "jlcpcb-fr4-2l-1oz")
+        results.extend(evaluate_profile(profile, measured))
     for text in plan["assumptions"]:
         results.append(finding("SYS_DESIGN_ASSUMPTION", "PHYSICAL_TEST_REQUIRED", "requirements", text))
     for kind in dict.fromkeys(block.kind for block in spec.engineering.system.blocks):

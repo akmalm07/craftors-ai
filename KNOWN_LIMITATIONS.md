@@ -2,7 +2,7 @@
 
 - The editable CAD vocabulary is bounded, with a subset of operations exposed in direct controls. Templates are the quickest path for the five included design families. The sketch system handles simple closed polygons and supports selected model operations without persistent topological face references.
 - Clearance warnings use bounding envelopes. They can report false positives and do not model harness routing, mechanical loads, assembly motion, or fastener thread strength. Catalog dimensions require comparison with your physical parts.
-- The hardware wiring validator checks nominal values and endpoint use. Detailed ERC, PCB design rules, official part library search, Gerber generation, and routing are outside this release.
+- The hardware wiring validator checks nominal values and endpoint use. PCB output is limited to generated carrier boards (see the last section). Manual wiring edits, templates and imported designs produce no board. Official part library search is outside this release.
 - Printability is geometric. The app reports topology, size, overhang area, and estimates and exports an oriented mesh. Slicing, toolpaths, G-code, exact print-time estimates, and arbitrary-solid wall thickness analysis are unavailable. The enclosure and organizer templates expose specified wall dimensions.
 - The browser supports placement gizmos, a fixed clipping plane, and point-to-point measurements on tessellated geometry. Camera views and visual sectioning are for inspection. The print plate previews model placement from bounding geometry, while the download uses the exact minimum of the oriented mesh.
 - Curved STEP imports have bounded upload and output sizes. Individual native parsers may reject advanced CAD constructs. DXF exports one detected upward planar face. Mesh-only work cannot export as a STEP assembly.
@@ -66,3 +66,17 @@
 - Geometry checks now store the coordinates they measured (`Finding.scene`): each coin's slot x, size and drop height, each beam's line, the bin box, the display window and the USB opening with its reach. `tests/test_mvp_acceptance.py` checks that these land on the compiled parts. Revisions compiled before craftors-17 have no scene data; their openings and item-path scenes show only the measured values.
 - A family passes when its measured checks pass. Checks the software cannot decide (UNKNOWN or PHYSICAL_TEST_REQUIRED) are counted as "to check by hand" rather than shown as failures. A family made only of those reads "Needs a physical test".
 - Pressing Verify on an unchanged revision re-runs the tests against its stored report, so the run replays that revision's results.
+
+## Carrier boards (2026-12-23, `cadquery-2.7.0-craftors-18`)
+
+- **No board has been built.** Routing, files and enclosure fit are checked by computation only. Order the smallest quantity first and follow `electronics/pcb/README.md`.
+- **KiCad's checks need `kicad-cli`.** Without it, `PCB_KICAD_ERC` and `PCB_KICAD_DRC` report UNKNOWN and the fabrication files are still offered with that warning. The generated KiCad files have been checked for structure only; they have not yet been opened in KiCad. The Docker image does not include KiCad.
+- **One controller.** The sockets fit the Espressif ESP32-DevKitC V4 (two 19-pin rows, 25.4 mm apart). Many boards sold as "ESP32 DevKit" have other row spacings or pin orders. The row spacing comes from Espressif's drawing and the pin sides from its pinout image.
+- **Socket height is nominal.** The enclosure assumes 11 mm from the board to the DevKitC underside (8.5 mm socket plus 2.5 mm spacer). Another socket height moves the USB port against its opening.
+- **Land patterns are ours.** Drill and pad sizes derive from nominal lead sizes (`pcb.LANDS`), not from manufacturer footprints. Leads of the TO-92 transistor are formed to 2.54 mm.
+- **Trace current uses IPC-2221** for external 1 oz copper at a 10 °C rise. Voltage drop, inrush and servo noise are not simulated.
+- **Pull-ups.** The board adds 4.7 kΩ to SDA and SCL. Modules with their own pull-ups lower the total; check signal levels when several share the bus.
+- **3D view.** Wires are still drawn from the controller pin to the module, not from the carrier header. The board shows its outline, sockets and header bases, not its tracks or small parts.
+- **Production release.** The release BOM lists the board and one through-hole kit. It does not attach the fabrication files to a supplier package; take them from the prototype package. The pump driver appears both as its own line and in the kit, so order it once. Synthesized modules (soil sensor, pump, driver, OLED) still need buyer part numbers there, because the production BOM does not read the sourcing records in `craftors/parts.py`.
+- **Existing projects.** Saved revisions keep their jumper wiring. New products use a carrier board unless the request asks for jumper wires, a breadboard or no PCB.
+- **Shell feature limit.** Six item slots with a display, a sensor and buttons exceed the 40-feature limit of a custom part and are refused, with either kind of wiring.

@@ -807,6 +807,25 @@ def download_prototype(key: str, revision: str, request: Request, db: Db):
     return FileResponse(path, media_type="application/zip", filename="craftors-prototype.zip")
 
 
+PCB_FILES = {"board.svg": "image/svg+xml", "schematic.svg": "image/svg+xml", "fabrication.zip": "application/zip",
+             "carrier.kicad_sch": "application/octet-stream", "carrier.kicad_pcb": "application/octet-stream",
+             "carrier.kicad_pro": "application/octet-stream", "cables.csv": "text/csv", "assembly.csv": "text/csv"}
+
+
+@app.get("/api/projects/{key}/revisions/{revision}/pcb/{name}")
+def pcb_file(key: str, revision: str, name: str, request: Request, db: Db):
+    """One file of the revision's carrier board. Only the listed names are served."""
+    r = revision_for(db, project_for(db, request, key), revision)
+    path = revision_dir(r.artifact_id) / "electronics" / "pcb" / name
+    if name not in PCB_FILES or not path.is_file():
+        raise HTTPException(404, "This revision has no such board file.")
+    headers = {"Cache-Control": "private, no-store"}
+    if name.endswith(".svg"):
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+        return FileResponse(path, media_type=PCB_FILES[name], headers=headers)
+    return FileResponse(path, media_type=PCB_FILES[name], filename=name, headers=headers)
+
+
 @app.get("/api/projects/{key}/revisions/{revision}/documentation/{fmt}")
 def documentation(key: str, revision: str, fmt: str, request: Request, db: Db):
     r = revision_for(db, project_for(db, request, key), revision)
