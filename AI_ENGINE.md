@@ -27,7 +27,7 @@ Prompt jobs run through a LangGraph state graph in `craftors/pipeline.py`:
 - **plan_tests** asks the model for additional declarative tests through `create_verification_plan`. These tests are data, not code. Product defaults always run and cannot be removed or weakened. Individually invalid proposals, such as a minimum above its maximum, are dropped.
 - **compile / verify** run the CAD subprocess, which also executes every test against the compiled solids (`craftors/fitted.py`). Results become `TEST_*` findings and a `verification` summary in the report.
 - **repair** sends failed tests to the model. A change-only answer is composed onto the previous plan. If the model cannot produce an applicable plan, deterministic engineering rules (`verification.auto_repair`) continue from the last compiled candidate. An explicitly requested material is kept, and a conflict is reported rather than silently changed. The loop is bounded to five compiles and three AI repairs.
-- **approve**: edits to an existing design are verified and repaired first. Consent is then requested once for the final candidate, together with its verification summary.
+- **approve**: the user is asked only when an AI change would overwrite a value they set with the Manual tools, or remove something they added. `approval.py` finds the last author of each value from the saved revisions. Other AI changes apply directly and can be undone. The candidate is verified and repaired first, and consent covers the overwritten values, so a repair elsewhere does not ask again. Typed local commands and templates do not count as hand edits.
 
 ## Design library (RAG)
 

@@ -316,14 +316,15 @@ def test_feature_clearance_repair_moves_toward_the_allowed_range(tmp_path):
     assert 0.5 <= rows["button-gap"]["actual"] <= 1.2
 
 
-def test_case_parameter_edits_require_consent():
+def test_hand_set_case_parameters_require_consent():
     from craftors.approval import proposal_for
     from craftors.designs import edit
     spec = device_case(CaseSpec(device_id="iphone-18-pro"))
     edited, _ = edit(spec, [Operation(tool="set_case_parameters", parameters={"bumper": 3.5})])
-    proposal = proposal_for(spec, edited)
+    assert proposal_for(spec, edited, set()) is None
+    proposal = proposal_for(spec, edited, {("part", "case", "case.bumper")})
     assert proposal and proposal["parts"][0]["id"] == "case"
-    assert "Case bumper: 2.0 → 3.5" in proposal["parts"][0]["changes"]
+    assert "Bumper: 2 → 3.5" in proposal["parts"][0]["changes"]
 
 
 def test_explicit_material_is_never_silently_substituted(tmp_path):

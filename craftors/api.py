@@ -25,6 +25,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from starlette.background import BackgroundTask
 
+from .approval import hand_edits
 from .catalog import CATALOG
 from .engineering_types import RequirementInput
 from .config import ENV, MAX_UPLOAD, ROOT
@@ -381,7 +382,8 @@ def duplicate(key: str, request: Request, db: Db):
         r = revision_for(db, p, p.head_id)
         target = uid()
         revision = Revision(id=uid(), project_id=copy.id, artifact_id=target,
-                            instruction=f"Copied from {p.name}.", design=r.design, manifest=r.manifest,
+                            instruction=f"Copied from {p.name}.", design=r.design,
+                            manifest={**r.manifest, "hand_edits": sorted(map(list, hand_edits(db, r.id)))},
                             operations=[], provider="manual")
         db.flush()
         try:

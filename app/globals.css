@@ -188,16 +188,19 @@ svg{flex-shrink:0}
 .color-row label{display:flex;align-items:center;gap:6px}
 .color-row input[type=color]{width:34px;height:27px;padding:2px;cursor:pointer}
 .color-row .button{min-height:26px;padding:4px 7px;font-size:10px}
-.approval-panel{display:flex;gap:17px;justify-content:space-between;align-items:start;border-bottom:1px solid var(--line);
-  background:var(--raised);padding:12px 16px;color:var(--text)}
-.approval-description{min-width:0;max-height:clamp(98px,21vh,203px);overflow:auto}
-.approval-description h2{display:flex;align-items:center;gap:7px;font-size:15px;margin:0 0 5px}
-.approval-description h2 svg{color:var(--accent)}
-.approval-description p,.approval-description li{font-size:12px}
-.approval-description ul{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
-.approval-description li{display:flex;flex-wrap:wrap;gap:4px 10px}
-.approval-description li span{color:var(--muted);overflow-wrap:anywhere}
-.approval-actions{display:flex;gap:6px}
+.approval-backdrop{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:rgba(14,26,43,0.30)}
+.approval-panel{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:grid;gap:12px;padding:22px;color:var(--text);
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 24px 60px rgba(14,26,43,0.30)}
+.approval-panel h2{display:flex;align-items:center;gap:8px;font-family:var(--heading);font-size:19px;margin:0}
+.approval-panel h2 svg{color:var(--accent);flex:none}
+.approval-panel p{font-size:13px;margin:0;color:var(--muted)}
+.approval-panel ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.approval-panel li{display:grid;gap:3px;padding:10px 12px;font-size:13px;background:var(--raised);border:1px solid var(--line);border-radius:8px}
+.approval-panel li span{color:var(--muted);overflow-wrap:anywhere}
+.approval-panel summary{font-size:12px;cursor:pointer}
+.approval-panel details p{font-size:12px;margin-top:6px}
+.approval-panel .approval-note{font-size:12px}
+.approval-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .status-rows.motion-panel{height:clamp(190px,27vh,285px);padding:9px 13px}
 .motion-workbench{display:grid;gap:9px}
 .motion-heading,.motion-keyframes,.motion-inputs,.motion-transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -397,8 +400,7 @@ td{color:var(--muted)}
   .workspace-tabs{grid-row:2;grid-column:1/-1;min-height:35px;justify-content:center}
   .workspace-tabs button{padding-inline:13px;font-size:12px}
   .workspace-actions>.button:not(.verify-button){display:none}
-  .approval-panel{flex-direction:column;gap:9px;padding:10px}
-  .approval-actions{align-self:flex-end}
+  .approval-panel{padding:16px}
   .status-rows.motion-panel{height:255px}
   .builder-layout,.builder-layout.hide-left,.builder-layout.hide-right{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;transition:none}
   .builder-center{grid-row:1}

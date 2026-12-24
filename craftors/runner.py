@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from . import pipeline
 from .agent import checkpoint
+from .approval import edit_summary
 from .config import JOB_TIMEOUT, ROOT
 from .db import Job, Message, Project, Revision, Session, User, now, uid
 from .drafts import draft_dir, reap_drafts
@@ -290,7 +291,8 @@ async def run_job(job_id):
             return
         await bounded(asyncio.to_thread(prototype_package, result, manifest, directory, cache_dir() / project.id),
                       JOB_TIMEOUT, job_id)
-        instruction = req.prompt or ", ".join(op.tool.replace("_", " ") for op in ops) or "Change manufacturing profile"
+        instruction = req.prompt or edit_summary(spec, result, [op.model_dump(mode="json") for op in ops]) or \
+            "Change manufacturing profile"
         revision = Revision(id=uid(), project_id=project.id, parent_id=base_id, artifact_id=artifact_id,
                             instruction=instruction, design=result.model_dump(mode="json"), manifest=manifest,
                             provider=name, model=model, usage=usage, operations=[op.model_dump(mode="json") for op in ops])

@@ -62,7 +62,7 @@ use replace_feature with component_id, zero-based feature_index and a complete f
 to remove a custom feature while keeping a valid starting solid.
 Supply explicit component IDs when editing. place_hardware_component requires catalog_id and XYZ position.
 Attached parts are the user's explicitly referenced components. Prefer their exact IDs when the request
-refers to "this part" or a selected component. An existing part change is proposed for user approval.
+refers to "this part" or a selected component. The user is asked first only when a change would overwrite their own manual edit.
 Use set_part_color with component_id and a six-digit hex color such as "#44dac4". Color is independent of material.
 Use set_motion_study with a motion object for interactive previews. Animation uses component_id,
 kind animation, and ordered keyframes with seconds (starts at zero), offset in mm and rotation in degrees.

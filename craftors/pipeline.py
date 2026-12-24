@@ -11,7 +11,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from . import agent
-from .approval import proposal_for
+from .approval import hand_edits, proposal_for
 from .catalog import CATALOG
 from .db import Revision, Session, uid
 from .designs import CASE_WORDS, ELECTRONICS_WORDS, edit, environment_from_text, local_plan, modules_in
@@ -553,7 +553,10 @@ async def apply(state):
     pending = None
     # Finishing was explicitly requested and only repairs the design, so it needs no second consent.
     if provider_mode(state) and not req.finish:
-        proposal = proposal_for(spec, result)
+        # Only values the person set by hand need their consent. Everything else applies and can be undone.
+        with Session() as db:
+            mine = hand_edits(db, job.payload.get("head"))
+        proposal = proposal_for(spec, result, mine) if mine else None
         if proposal and proposal["id"] != job.payload.get("checkpoint", {}).get("approved_digest"):
             # The candidate is verified and repaired first. Consent is requested for the final candidate.
             pending = proposal
@@ -699,7 +702,7 @@ def after_verify(state):
 
 
 async def approve(state):
-    """Ask for consent once, with the verification result of the candidate being approved."""
+    """Ask once before overwriting hand edits, with the verification result of the candidate."""
     from .runner import verification_note
     note = verification_note(state["report"])
     summary = " ".join(filter(None, [state.get("answer"), note]))[:1600]

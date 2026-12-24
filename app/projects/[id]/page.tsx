@@ -464,17 +464,18 @@ export default function Workspace() {
     {error&&<ErrorNote error={error} onClose={()=>setError("")}/>}
     {data.example&&<div className="example-banner"><Box size={14}/><span>Example project. Make a copy to edit its design.</span>
       <button onClick={()=>void copy()} disabled={busy}>Make a copy <ArrowRight size={13}/></button></div>}
-    {waitingApproval&&job.approval&&<section className="approval-panel" aria-label="Review AI changes">
-      <div className="approval-description">
-        <h2><ShieldCheck size={18}/> Review AI changes</h2>
-        {job.approval.summary&&<p>{job.approval.summary}</p>}
-        <ul>{job.approval.parts.map(part=><li key={part.id}><strong>{part.name}</strong><span>{part.changes.join(" · ")}</span></li>)}
-          {!!job.approval.configuration.length&&<li><strong>Engineering configuration</strong><span>{job.approval.configuration.join(", ")}</span></li>}
-          {!!job.approval.added.length&&<li><strong>New parts</strong><span>{job.approval.added.join(", ")}</span></li>}</ul>
-      </div>
-      <div className="approval-actions"><button className="button" disabled={busy} onClick={()=>void decide(false)}>Decline</button>
-        <button className="button primary" disabled={busy} onClick={()=>void decide(true)}>Approve changes</button></div>
-    </section>}
+    {waitingApproval&&job.approval&&<div className="approval-backdrop">
+      <section className="approval-panel" role="dialog" aria-modal="true" aria-labelledby="approval-title" aria-describedby="approval-text">
+        <h2 id="approval-title"><ShieldCheck size={19}/> Replace your manual edits?</h2>
+        <p id="approval-text">This AI change would overwrite values you set by hand.</p>
+        <ul>{job.approval.parts.map(part=><li key={part.id}><strong>{part.name}</strong>
+          {part.changes.map(change=><span key={change}>{change}</span>)}</li>)}</ul>
+        {job.approval.summary&&<details><summary>About the whole change</summary><p>{job.approval.summary}</p></details>}
+        <p className="approval-note">Keeping your edits discards this AI change. If you allow it, you can still undo it.</p>
+        <div className="approval-actions"><button className="button" autoFocus disabled={busy} onClick={()=>void decide(false)}>Keep my edits</button>
+          <button className="button primary" disabled={busy} onClick={()=>void decide(true)}>Allow change</button></div>
+      </section>
+    </div>}
 
     {workspaceMode==="Manual"&&manualTool!=="model"&&<div className="manual-tool-back">
       <button className="button" onClick={()=>changeMode("Manual")}><ArrowLeft size={14}/> Back to assembly</button>
@@ -527,7 +528,7 @@ export default function Workspace() {
               <div><span>{r.id===revision?.id?"Current revision":`Revision ${data.history.length-i}`}</span>
                 <small>{new Date(r.created_at).toLocaleString()}</small></div>
               <strong>{r.instruction}</strong>
-              <small>{r.model||r.provider}{typeof r.usage.input_tokens==="number"&&` · ${r.usage.input_tokens+(r.usage.output_tokens||0)} tokens`}</small>
+              <small>{r.provider==="manual"?"Edited by you":r.provider==="local"?"Typed command":r.model||r.provider}{typeof r.usage.input_tokens==="number"&&` · ${r.usage.input_tokens+(r.usage.output_tokens||0)} tokens`}</small>
               {r.id!==revision?.id&&<div className="split-buttons">
                 <button className="button" onClick={()=>setCompareId(compareId===r.id?null:r.id)}>{compareId===r.id?"Close comparison":"Compare"}</button>
                 <button className="button" disabled={disabled} onClick={()=>void restore(r.id)}>Restore</button>

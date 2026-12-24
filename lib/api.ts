@@ -69,7 +69,7 @@ export type Detail = Project & {revision:Revision|null;history:Summary[];
   messages:{id:string;role:string;content:string}[];active_job:Job|null;latest_job?:Job|null};
 export type Catalog = {id:string;name:string;category:string;dimensions:Vector;pins:Record<string,number|null>;
   mounting_points:[number,number][];connectors:{label:string;at:Vector}[];color:string;provenance:string};
-export type Approval = {id:string;summary?:string|null;parts:{id:string;name:string;changes:string[]}[];configuration:string[];added:string[]};
+export type Approval = {id:string;summary?:string|null;parts:{id:string;name:string;changes:string[]}[]};
 export type Job = {id:string;status:"queued"|"running"|"awaiting_approval"|"completed"|"failed"|"cancelled";stage:string;error:string|null;
   revision_id:string|null;events:{stage:string;status:string;message:string|null;at:string}[];report?:EngineeringReport|null;approval?:Approval|null;
   draft?:Draft|null;plan_summary?:string|null};

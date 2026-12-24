@@ -30,7 +30,7 @@ The worker saves planning, generation, and tool checkpoints in the job payload. 
 
 ## Assembly editing and motion
 
-The Builder uses one project assembly for CAD and catalog hardware. Manual mode exposes part placement, color, dimensions and solid features. In AI mode, attach a selected part to send its exact component ID and saved definition with the prompt. AI edits affecting an existing component, wiring, an existing study or engineering configuration pause before compilation. The proposal is bound to the saved revision and exact candidate. Approval resumes the job. Declining leaves the previous revision available.
+The Builder uses one project assembly for CAD and catalog hardware. Manual mode exposes part placement, color, dimensions and solid features. In AI mode, attach a selected part to send its exact component ID and saved definition with the prompt. AI edits pause for consent only when they would overwrite a value the user set with the Manual tools. The proposal is bound to the saved revision and the overwritten values. Approval resumes the job. Declining leaves the previous revision available.
 
 **Verify** reruns the deterministic engineering checks against the saved revision's compiled evidence and the active requirements. It leaves revision history intact. Design colors are independent from materials and are stored in the revision and its part and assembly GLB exports. STL remains geometry-only.
 

@@ -42,7 +42,7 @@ test("A, D, E, F · Generate, edit, reject invalid input, restore and export",as
   await page.getByRole("button",{name:"Dismiss error"}).click();
   await page.getByRole("button",{name:"History",exact:true}).click();
   await page.getByRole("button",{name:"Compare",exact:true}).first().click();
-  await expect(page.getByText("width: 80 → 100 mm")).toBeVisible();
+  await expect(page.getByText("width: 80 → 100 mm",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Close comparison",exact:true}).last().click();
   await page.getByRole("button",{name:"Restore",exact:true}).first().click();
   await expect(page.getByLabel("Width",{exact:true})).toHaveValue("80");

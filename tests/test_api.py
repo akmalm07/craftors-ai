@@ -210,7 +210,7 @@ def test_blank_ai_product_streams_solids_and_keeps_drafts_private(client, monkey
     assert client.get(draft_url).status_code == 404
 
 
-def test_ai_edit_requires_bound_consent_colored_exports_and_verification(client, monkeypatch):
+def test_ai_asks_only_before_overwriting_a_hand_edit_and_history_is_saved(client, monkeypatch):
     from craftors.engineering_types import EngineeringPlan
     from craftors.schema import Decision, Operation
 
@@ -237,8 +237,14 @@ def test_ai_edit_requires_bound_consent_colored_exports_and_verification(client,
     }))["revision_id"]
     prompt = {"prompt": "Apply orange to this part and add a gravity study.", "context_parts": ["stand"], "base_revision": first}
     assert client.post(path + "/jobs", json={**prompt, "context_parts": ["unknown"]}).status_code == 422
+    # Nobody edited the color by hand, so the AI change applies without a question.
+    direct = complete(client, client.post(path + "/jobs", json=prompt))
+    assert not any(event["status"] == "awaiting_approval" for event in direct["events"])
+    first = complete(client, client.post(path + "/jobs", json={"base_revision": direct["revision_id"], "operations": [
+        {"tool": "set_part_color", "component_id": "stand", "color": "#112233"}]}))["revision_id"]
+    prompt["base_revision"] = first
     rejected = complete(client, client.post(path + "/jobs", json=prompt), "awaiting_approval")
-    assert rejected["approval"]["parts"][0]["id"] == "stand"
+    assert [row["id"] for row in rejected["approval"]["parts"]] == ["stand"]
     assert rejected["draft"] is None
     events = client.get(f"/api/jobs/{rejected['id']}/events")
     assert "awaiting_approval" in events.text
@@ -261,6 +267,18 @@ def test_ai_edit_requires_bound_consent_colored_exports_and_verification(client,
     part = current["manifest"]["components"][0]
     assert part["color"].casefold() == "#f3ad67"
     assert len(part["world_bounds"]) == 2
+    # The allowed change now belongs to the AI, so repeating it does not ask again.
+    again = complete(client, client.post(path + "/jobs", json={**prompt, "base_revision": revision}))
+    assert not any(event["status"] == "awaiting_approval" for event in again["events"])
+    # Every edit is a saved revision with its author, newest first, and the old designs stay readable.
+    history = client.get(path).json()["history"]
+    assert [row["provider"] for row in history] == ["openai", "openai", "manual", "openai", "manual"]
+    assert [row["parent_id"] for row in history] == [row["id"] for row in history[1:]] + [None]
+    saved = client.get(path + f"/revisions/{first}").json()
+    assert saved["design"]["graph"]["components"][0]["color"].casefold() == "#112233"
+    assert saved["operations"][0]["tool"] == "set_part_color"
+    assert saved["instruction"].casefold().endswith("color: #f3ad67 → #112233")
+    revision = again["revision_id"]
     for target in ("stand", "assembly"):
         url = f"{path}/revisions/{revision}/assets/{target}/glb"
         scene = trimesh.load(BytesIO(client.get(url).content), file_type="glb")
