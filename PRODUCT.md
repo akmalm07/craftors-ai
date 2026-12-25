@@ -24,5 +24,5 @@ Craftors.ai is a dark, precision-oriented engineering studio with cool graphite 
 
 ## Capabilities and constraints
 
-The MVP focuses on bounded physical prototyping. Supplier and fulfillment workflows, autonomous board routing, and certification belong outside this release.
+The MVP focuses on bounded physical prototyping. It includes autonomously routed two-layer carrier boards that connect supported modules to an ESP32-DevKitC. Free-form schematic capture, custom chip-level boards, controlled-impedance or RF routing, more than two layers, supplier and fulfillment workflows, and certification belong outside this release.
 

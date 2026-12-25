@@ -205,6 +205,8 @@ class Release:
                           "supplier_kind": "printing", "source_components": [part.id]})
         hardware = {}
         for part in self.spec.graph.components:
+            if part.id == "carrier-pcb":
+                hardware[part.id] = [part.id]
             if part.shape != "hardware":
                 continue
             hardware.setdefault(part.catalog_id, []).append(part.id)
@@ -212,7 +214,8 @@ class Release:
             entry = CATALOG.get(key, {})
             sourcing = {**SOURCING.get(key, {}), **self.override(key)}
             lines.append({"line": len(lines) + 1, "key": key, "part_number": self.part_number(key),
-                          "description": entry.get("name", key), "category": "fastener" if key == "m3-screw" else
+                          "description": "Carrier circuit board" if key == "carrier-pcb" else entry.get("name", key),
+                          "category": "fastener" if key == "m3-screw" else
                           "electronics", "quantity": len(ids), "unit": "pcs",
                           "manufacturer": sourcing.get("manufacturer"), "mpn": sourcing.get("mpn"),
                           "datasheet": sourcing.get("datasheet") or entry.get("datasheet"),
@@ -284,6 +287,8 @@ class Release:
                     and self.spec.mounts and self.spec.family in {"pi", "sensor", "enclosure"})
         if holes:
             rows.append(("standoff-screw", holes, "One screw per module mounting hole on a printed standoff."))
+        if any(part.id == "carrier-pcb" for part in self.spec.graph.components):
+            rows.append(("carrier-kit", 1, "Sockets, headers and discrete parts soldered to the carrier board."))
         if self.spec.graph.connections:
             rows.append(("wire", len(self.spec.graph.connections), "One wire per design connection."))
         return rows
@@ -546,6 +551,10 @@ class Release:
             steps.append({"text": "Seat each module on its standoffs and fasten with the M2.5 x 6 thread-forming "
                                   "screws to 0.25 N·m (hand tight). Do not overtighten plastic bosses.",
                           "bom_lines": [implied["standoff-screw"]["line"]], "torque_nm": 0.25})
+        if "carrier-kit" in implied:
+            steps.append({"text": "Solder the through-hole parts to the carrier board per electronics/pcb/assembly.csv, "
+                                  "then check that 3V3, 5V and GND are not shorted.",
+                          "bom_lines": [implied["carrier-kit"]["line"]]})
         if "wire" in implied:
             steps.append({"text": "Wire the connections listed in the wiring table. Check continuity before power.",
                           "bom_lines": [implied["wire"]["line"]]})

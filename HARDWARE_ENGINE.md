@@ -6,7 +6,7 @@ Add catalog entries through the Hardware screen, select a component in the Build
 
 Revision artifacts include a bill of materials with source metadata. The workspace exports the BOM as CSV and the complete design graph as JSON.
 
-KiCad CLI can import and validate its native board and schematic documents and export production formats, including STEP and Gerber. This release supports an exported KiCad STEP as rigid assembly geometry. It ships neither KiCad binaries nor its symbol or footprint libraries. The wiring canvas does not produce schematic or PCB manufacturing files. [KiCad CLI documentation](https://docs.kicad.org/10.0/en/cli/cli.html) · [KiCad library licensing](https://www.kicad.org/libraries/license/).
+KiCad CLI can import and validate its native board and schematic documents and export production formats, including STEP and Gerber. This release supports an exported KiCad STEP as rigid assembly geometry. It ships neither KiCad binaries nor its symbol or footprint libraries. The wiring canvas does not produce schematic or PCB manufacturing files; synthesized products do, through the carrier board below. [KiCad CLI documentation](https://docs.kicad.org/10.0/en/cli/cli.html) · [KiCad library licensing](https://www.kicad.org/libraries/license/).
 
 ## Electronics modules and fitted enclosures
 
@@ -24,3 +24,17 @@ KiCad CLI can import and validate its native board and schematic documents and e
 - **Runtime:** battery runtime uses 80 % of the rated capacity.
 - **Supply voltage:** boards that need 5 V are flagged when the only supply is a bare Li-ion cell.
 - **Not modeled:** inrush current, brown-out and cable drop.
+
+## Carrier boards
+
+`SystemRequest.interconnect` selects how a synthesized product is wired. `carrier_pcb` replaces the jumper harness with a routed two-layer board; `jumpers` keeps loose wires and is the default for saved revisions.
+
+`craftors/pcb.py` derives the circuit from the same plan as the firmware pin map:
+
+1. **Placement:** the DevKitC plugs into two 1 x 19 sockets. Each module gets a labeled header along the front or back edge, in one or two rows. The pump driver, I2C pull-ups and servo capacitor sit under the controller or beside the headers. The number of rows sets the enclosure depth.
+2. **Routing:** A* on a 0.254 mm grid over both layers. Signals are 0.3 mm wide, supplies 0.6 mm. A net that fails moves to the front of the order and routing restarts, up to 40 times. Failure is reported as `PCB_ROUTING`.
+3. **Checks:** connectivity, shorts, netlist, clearance (0.2 mm), edge clearance (0.5 mm), drill spacing, annular ring, body overlap and trace current, measured on the final copper with exact distances.
+
+`craftors/pcb_files.py` writes the KiCad 8 project, Gerbers, drills, assembly and cable lists, and SVG previews. `PCB_FILES_MATCH` reads the Gerber and drill files back with a separate parser and rebuilds the nets from them. `fabrication.zip` is written only when no check fails.
+
+Install KiCad, or set `CRAFTORS_KICAD_CLI` to the `kicad-cli` path, to run KiCad's ERC and DRC on every build. Any difference between board and schematic fails the check, even where KiCad only warns. Set it to an empty value to turn them off.

@@ -47,7 +47,7 @@ def prototype_package(spec, manifest, directory, cache):
                 writer.writerow({key: "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@"))
                                  else value for key, value in row.items()})
             archive.writestr("electronics/bom.csv", buffer.getvalue())
-        for subsystem in ("firmware", "software"):
+        for subsystem in ("firmware", "software", "electronics"):
             for file in sorted((directory / subsystem).rglob("*")):
                 if file.is_file():
                     archive.write(file, file.relative_to(directory).as_posix())
@@ -103,10 +103,13 @@ def system_files(archive, spec, report, add_json):
     nets = {}
     for row in rows:
         nets.setdefault(row["net"], set()).update({row["from"], row["to"]})
+    carrier = plan["layout"].get("carrier")
     archive.writestr("electronics/wiring.md", "\n".join(
         ["# Wiring", "", "Generated from the engineering specification. The firmware's config.h uses the same pins.",
          "", "| Net | Connects |", "|---|---|"] +
         [f"| {net} | {', '.join(sorted(points))} |" for net, points in sorted(nets.items())] +
+        (["", "The carrier board in electronics/pcb/ makes these connections in copper. Its cables.csv lists the wire from "
+              "each header pin to its module."] if carrier else []) +
         ["", "Supply: USB 5 V into the DevKitC Micro-USB port. 3V3 loads draw from the board regulator; the servo "
              "(if any) from the 5V pin.", "",
          f"Power budget: USB peak {plan['power']['usb_peak_ma']} mA of {plan['power']['usb_limit_ma']:g} mA; "
@@ -119,6 +122,8 @@ def system_files(archive, spec, report, add_json):
         "| engineering-specification.json | The single source: requirements, parts, pins, nets, power, layout |",
         "| mechanical/ | STEP for CAD, STL and 3MF for printing, the assembly |",
         "| electronics/ | bom.csv with suppliers, pin-map.csv, wiring.md |",
+        *(["| electronics/pcb/ | Carrier board: KiCad project, fabrication.zip, cables.csv, previews. Read its README first |"]
+          if carrier else []),
         "| firmware/ | PlatformIO project for the ESP32, host tests, build report |",
         "| manufacturing/ | Assembly instructions |",
         "| validation/ | feasibility.md: verified, unverified, assumptions and bench tests |", ""]))

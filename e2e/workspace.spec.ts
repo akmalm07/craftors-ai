@@ -519,6 +519,24 @@ test("Inside view · measure along the surface, cut through layers and show the 
   await expect(readout).toContainText("Click the next point");
   await page.keyboard.press("Escape");
   await expect(readout).toBeHidden();
+
+  // Circuit board: the same product carries a routed board with previews and downloads.
+  await page.getByRole("button",{name:"Manual",exact:true}).click();
+  await page.getByRole("button",{name:"Wiring & BOM"}).click();
+  await page.getByRole("button",{name:"Circuit board"}).click();
+  const preview=page.locator(".pcb-canvas img");
+  const loaded=()=>preview.evaluate((image:HTMLImageElement)=>image.complete&&image.naturalWidth>0);
+  await expect.poll(loaded).toBe(true);
+  await expect(page.locator(".pcb-status")).toContainText(/KiCad/);
+  await page.screenshot({path:"output/playwright/circuit-board.png"});
+  await page.getByRole("button",{name:"Schematic",exact:true}).click();
+  await expect(preview).toHaveAttribute("src",/schematic\.svg$/);
+  await expect.poll(loaded).toBe(true);
+  const fabrication=page.waitForEvent("download");
+  await page.getByRole("link",{name:"Gerbers and drills"}).click();
+  expect((await fabrication).suggestedFilename()).toBe("fabrication.zip");
+  await page.setViewportSize({width:375,height:812});
+  expect(await page.locator(".hardware-layout").evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThan(2);
 });
 
 test("Undo · Ctrl+Z and Ctrl+Shift+Z step through view changes and revisions on one timeline",async({page})=>{

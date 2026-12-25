@@ -78,6 +78,16 @@ npx playwright test -g "Library|Production"
 
 Set `CRAFTORS_SEED_LIBRARY=0` to skip library publishing at startup. The first publish compiles 200 products, which takes about 5 minutes.
 
+## Carrier boards (2026-12-23)
+
+- Python: 314 passed, 1 skipped, 2 expected failures, with KiCad 10.0.9 installed. The KiCad tests are skipped without `kicad-cli`.
+- KiCad: ERC and DRC report no errors or warnings on the five test products, and reject boards with missing tracks, shorts, a schematic mismatch or loose pins.
+- Playwright: all 18 tests have passed, not all in one run, against a native API and Next.js development server. The "Inside view" test now also opens the Circuit board tab, loads both previews and downloads the fabrication files.
+- `tests/test_carrier_pcb.py` damages a finished board (missing track, short, swapped net, tight gap, copper off the board, overloaded track) and expects the matching check to fail.
+- Run the browser suite with the default plan limits. The Library test expects a guest to reach the project limit.
+- Right after a compiler version bump the cache is empty, and three browser tests exceeded their 35 s wait when two groups ran at once. They passed when rerun alone.
+- Not verified: a fabricator's review or a built board.
+
 ## Undo timeline
 
 - View changes are grouped by interaction, not by elapsed time. An interaction runs from a press, click or key to the next one, so a slow drag or a held key is one undo step, and two quick clicks are two.

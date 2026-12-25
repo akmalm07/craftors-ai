@@ -27,7 +27,9 @@ export type Requirement = {id:string;status:string;text:string;category:string;c
 export type VerificationSummary = {tests:number;passed:number;failed:number;unverified:number;ai_generated:number;
   computational_checks_passed:boolean;physical_tests_required:string[];
   iterations:{compile:number;status:string;failed:string[];operations:string[]}[]};
-export type EngineeringReport = {status:string;findings:EngineeringFinding[];compatibility:{profile_id:string;status:string}[];
+export type BoardBuild = {status:string;kicad_checked?:boolean;fabrication?:boolean;size_mm?:[number,number];layers?:number;
+  tracks?:number;vias?:number;parts?:number;files:string[]};
+export type EngineeringReport = {status:string;builds?:{pcb?:BoardBuild};findings:EngineeringFinding[];compatibility:{profile_id:string;status:string}[];
   verified_revision_id?:string;verification?:VerificationSummary};
 export type VerificationResult = {id:string;kind:string;title:string;origin:string;status:string;message:string;
   component_id?:string|null;feature?:string|null;actual?:unknown;expected?:unknown;unit?:string|null;

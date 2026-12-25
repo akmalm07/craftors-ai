@@ -245,6 +245,9 @@ def module_solid(cq, part):
 # breakout modules (chargers, converters, relay boards) vary by vendor, so the buyer supplies their part number.
 # Lifecycle values come from catalog review and must be confirmed with a distributor before ordering.
 SOURCING = {
+    "carrier-pcb": {"manufacturer": "Standard two-layer PCB process", "mpn": "electronics/pcb/fabrication.zip",
+                    "lifecycle": "standard", "alternates": ["Any fabricator with 0.2 mm track and gap or finer"],
+                    "datasheet": "https://jlcpcb.com/capabilities/pcb-capabilities/"},
     "esp32-devkit": {"manufacturer": "Espressif Systems", "mpn": "ESP32-DevKitC-32E", "lifecycle": "active",
                      "alternates": ["ESP32-DevKitC-VE"]},
     "arduino-nano": {"manufacturer": "Arduino", "mpn": "A000005", "lifecycle": "active",
@@ -285,4 +288,9 @@ IMPLIED = {
     "wire": {"name": "Hook-up wire, 26 AWG silicone, 100 mm", "manufacturer": "Standard",
              "mpn": "UL3135 26 AWG 100 mm", "lifecycle": "standard", "alternates": ["UL1007 26 AWG"],
              "datasheet": "https://www.ul.com/", "unit": "pcs"},
+    "carrier-kit": {"name": "Through-hole parts for the carrier board, per electronics/pcb/assembly.csv",
+                    "manufacturer": "Standard", "mpn": "Kit per assembly.csv (sockets, pin headers, discretes)",
+                    "lifecycle": "standard", "alternates": ["Any maker with the listed values and lead pitch"],
+                    "datasheet": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html",
+                    "unit": "kit"},
 }
